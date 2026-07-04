@@ -224,8 +224,6 @@ void gps_app_update(void) {
     snprintf(b, sizeof(b), "%.1f", instance.gps.hdop.hdop());
     lv_label_set_text(lbl_hdop, b);
 
-
-
     static uint32_t last_print = 0;
     if (millis() - last_print > 5000) {
         last_print = millis();

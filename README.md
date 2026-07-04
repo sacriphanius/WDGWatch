@@ -194,6 +194,11 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 *   **Active Interaction:** Automatically connects to selected targets, attempts characteristic discovery, and listens for unauthorized notification streams, flagging devices as `[VULNERABLE]` or `[SAFE]`.
 *   **Audit Logging:** Logs all interaction attempts and outcomes directly to the SD card under `/whisper/audit_log.json` for later analysis.
 
+### 15. 📡 Wi-Fi CSI Human Radar (Motion Detection)
+*   **Real-time Signal Analysis:** Sniffs Wi-Fi beacons to analyze amplitude variations and detect nearby human movement.
+*   **Centered Radar UI:** Displays a dynamically expanding/contracting multi-ring sonar wave radar aligned precisely to the round AMOLED layout.
+*   **Interactive Navigation:** Seamlessly accessible via a dedicated "HUMAN RADAR" button in the Sensor App menu.
+
 ---
 
 ## 📊 Feature Matrix (English)
@@ -232,6 +237,7 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 | 💡 **Flashlight & Timers** | 🟢 Yes | 🔴 No | — | Haptic Alarms |
 | 🪧 **LED Sign Controller** | 🟢 Yes | 🔴 No | — | WiFi Broadcasting |
 | 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
+| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | Motion Detection |
 
 ---
 
@@ -555,6 +561,11 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 *   **Aktif Etkileşim:** Seçilen hedeflere otomatik olarak bağlanır, karakteristik keşfi yapar ve yetkisiz bildirim (notification) sızıntılarını dinleyerek cihazları `[VULNERABLE]` (Savunmasız) veya `[SAFE]` (Güvenli) olarak işaretler.
 *   **Denetim Günlüğü:** Tüm etkileşim denemelerini ve sonuçlarını daha sonra analiz edilmek üzere SD karttaki `/whisper/audit_log.json` dosyasına kaydeder.
 
+### 15. 📡 Wi-Fi CSI İnsan Radarı (Hareket Algılama)
+*   **Gerçek Zamanlı Sinyal Analizi:** Çevredeki Wi-Fi işaretçilerini (beacon) koklayarak genlik değişimlerini analiz eder ve yakınlardaki insan hareketlerini tespit eder.
+*   **Ortalanmış Radar Arayüzü:** AMOLED ekranın dairesel yerleşimine mükemmel uyum sağlayan, dinamik olarak genişleyen ve daralan çok halkalı bir sonar dalga radarı görüntüler.
+*   **Kolay Erişim:** Sensör Uygulaması (Sensor App) menüsüne eklenen özel "HUMAN RADAR" butonu ile arayüze doğrudan ve kararlı bir şekilde geçiş imkanı.
+
 ---
 
 ## 📊 Özellik Tablosu (Türkçe)
@@ -593,6 +604,7 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 | 💡 **El Feneri ve Sayaçlar** | 🟢 Evet | 🔴 Hayır | — | Titreşimli Alarmlar |
 | 🪧 **LED Tabela Kontrolcüsü** | 🟢 Evet | 🔴 Hayır | — | WiFi Yayın Desteği |
 | 🕵️‍♂️ **BLE Whisper Pair Denetleyicisi** | 🟢 Evet | 🔴 Hayır | — | Zafiyet Testi |
+| 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | Hareket Algılama |
 
 ---
 

@@ -8,6 +8,7 @@
 #include <Preferences.h>
 #include <bosch/bhy2_parse.h>
 #include "app_common.h"
+#include "../app_manager.h"
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_batt = nullptr;
@@ -295,6 +296,31 @@ void sensor_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(cl, D, 0);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
     lv_obj_center(cl);
+
+    
+    lv_obj_t *hs_btn = lv_button_create(scr);
+    lv_obj_set_size(hs_btn, 110, 55);
+    lv_obj_set_pos(hs_btn, SCREEN_WIDTH - SAFE_RIGHT - 110, 50);
+    lv_obj_set_style_bg_color(hs_btn, BG, 0);
+    lv_obj_set_style_bg_opa(hs_btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(hs_btn, D, 0);
+    lv_obj_set_style_border_width(hs_btn, 1, 0);
+    lv_obj_set_style_radius(hs_btn, 8, 0);
+    lv_obj_add_flag(hs_btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(hs_btn, G, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(hs_btn, 50, LV_STATE_PRESSED);
+    
+    lv_obj_t *hsl = lv_label_create(hs_btn);
+    lv_label_set_text(hsl, "HUMAN\nRADAR");
+    lv_obj_set_style_text_color(hsl, G, 0);
+    lv_obj_set_style_text_font(hsl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_align(hsl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(hsl);
+
+    lv_obj_add_event_cb(hs_btn, [](lv_event_t *e) {
+        haptic_click();
+        app_manager_show(APP_CSI_RADAR);
+    }, LV_EVENT_CLICKED, nullptr);
 
     load_calibration();
     start_imu();

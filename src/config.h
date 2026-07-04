@@ -56,5 +56,6 @@ enum AppId {
     APP_RF,
     APP_PET,
     APP_BOOT,
+    APP_CSI_RADAR,
     APP_COUNT
 };

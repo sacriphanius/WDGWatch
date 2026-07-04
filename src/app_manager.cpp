@@ -14,6 +14,7 @@
 #include "apps/settings_app.h"
 #include "apps/tools_app.h"
 #include "apps/audio_app.h"
+#include "apps/csi_radar_app.h"
 #include "hal/rf_service.h"
 #include "hal/haptic.h"
 #include <SD.h>
@@ -46,9 +47,7 @@ static const AppId menu_app_ids[] = {
 };
 static const int MENU_ITEM_COUNT = sizeof(menu_app_ids) / sizeof(menu_app_ids[0]);
 
-static void cleanup_app(void) {
-    if (scr_app == nullptr) return;
-
+static void destroy_current_app_logic(void) {
     switch (current_app) {
         case APP_GPS:      gps_app_destroy();  break;
         case APP_LORA:     lora_app_destroy(); break;
@@ -62,49 +61,9 @@ static void cleanup_app(void) {
         case APP_SETTINGS: settings_app_destroy(); break;
         case APP_TOOLS:    tools_app_destroy(); break;
         case APP_AUDIO:    audio_app_destroy(); break;
+        case APP_CSI_RADAR: csi_radar_app_destroy(); break;
         default: break;
     }
-
-    lv_obj_delete(scr_app);
-    scr_app = nullptr;
-}
-
-static void launch_app(AppId app) {
-
-    cleanup_app();
-
-    scr_app = lv_obj_create(nullptr);
-    lv_obj_set_style_bg_color(scr_app, PIPBOY_BG_16, 0);
-    lv_obj_set_style_bg_opa(scr_app, LV_OPA_COVER, 0);
-    lv_obj_set_scrollbar_mode(scr_app, LV_SCROLLBAR_MODE_OFF);
-
-    switch (app) {
-        case APP_GPS:      gps_app_create(scr_app);    break;
-        case APP_LORA:     lora_app_create(scr_app);   break;
-        case APP_NFC:      nfc_app_create(scr_app);    break;
-        case APP_SENSOR:   sensor_app_create(scr_app); break;
-        case APP_RECON:    recon_app_create(scr_app);  break;
-        case APP_WIFI:     wifi_app_create(scr_app);   break;
-        case APP_HID:      hid_app_create(scr_app);    break;
-        case APP_RF:       rf_app_create(scr_app);     break;
-        case APP_PET:      pet_app_create(scr_app);    break;
-        case APP_SETTINGS: settings_app_create(scr_app); break;
-        case APP_TOOLS:    tools_app_create(scr_app); break;
-        case APP_AUDIO:    audio_app_create(scr_app); break;
-        default: break;
-    }
-
-    lv_obj_add_event_cb(scr_app, [](lv_event_t *e) {
-        if (current_app == APP_BOOT) return;
-        lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
-        if (dir == LV_DIR_RIGHT || dir == LV_DIR_BOTTOM) {
-            app_manager_back();
-        }
-    }, LV_EVENT_GESTURE, nullptr);
-
-    lv_screen_load(scr_app);
-    current_app = app;
-    haptic_click();
 }
 
 static void watchface_gesture_cb(lv_event_t *e) {
@@ -314,18 +273,22 @@ void app_manager_show(AppId app) {
         previous_app = current_app;
     }
 
+    lv_obj_t *old_scr = nullptr;
+
     if (current_app == APP_WATCHFACE && scr_watchface != nullptr) {
         watchface_destroy();
-        lv_obj_delete(scr_watchface);
+        old_scr = scr_watchface;
         scr_watchface = nullptr;
     } else if (current_app == APP_MENU && scr_menu != nullptr) {
-        lv_obj_delete(scr_menu);
+        old_scr = scr_menu;
         scr_menu = nullptr;
     } else if (current_app == APP_BOOT && scr_boot != nullptr) {
-        lv_obj_delete(scr_boot);
+        old_scr = scr_boot;
         scr_boot = nullptr;
     } else if (current_app != APP_WATCHFACE && current_app != APP_MENU && current_app != APP_BOOT) {
-        cleanup_app();
+        destroy_current_app_logic();
+        old_scr = scr_app;
+        scr_app = nullptr;
     }
 
     switch (app) {
@@ -345,9 +308,47 @@ void app_manager_show(AppId app) {
             current_app = APP_MENU;
             break;
         default:
-            launch_app(app);
+            scr_app = lv_obj_create(nullptr);
+            lv_obj_set_style_bg_color(scr_app, PIPBOY_BG_16, 0);
+            lv_obj_set_style_bg_opa(scr_app, LV_OPA_COVER, 0);
+            lv_obj_set_scrollbar_mode(scr_app, LV_SCROLLBAR_MODE_OFF);
+
+            switch (app) {
+                case APP_GPS:      gps_app_create(scr_app);    break;
+                case APP_LORA:     lora_app_create(scr_app);   break;
+                case APP_NFC:      nfc_app_create(scr_app);    break;
+                case APP_SENSOR:   sensor_app_create(scr_app); break;
+                case APP_RECON:    recon_app_create(scr_app);  break;
+                case APP_WIFI:     wifi_app_create(scr_app);   break;
+                case APP_HID:      hid_app_create(scr_app);    break;
+                case APP_RF:       rf_app_create(scr_app);     break;
+                case APP_PET:      pet_app_create(scr_app);    break;
+                case APP_SETTINGS: settings_app_create(scr_app); break;
+                case APP_TOOLS:    tools_app_create(scr_app); break;
+                case APP_AUDIO:    audio_app_create(scr_app); break;
+                case APP_CSI_RADAR: csi_radar_app_create(scr_app); break;
+                default: break;
+            }
+
+            lv_obj_add_event_cb(scr_app, [](lv_event_t *e) {
+                if (current_app == APP_BOOT) return;
+                lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+                if (dir == LV_DIR_RIGHT || dir == LV_DIR_BOTTOM) {
+                    app_manager_back();
+                }
+            }, LV_EVENT_GESTURE, nullptr);
+
+            lv_screen_load(scr_app);
+            current_app = app;
+            haptic_click();
             break;
     }
+
+    if (old_scr != nullptr) {
+        lv_obj_delete(old_scr);
+    }
+
+    lv_obj_invalidate(lv_screen_active());
 
     app_transitioning = false;
 }
@@ -389,6 +390,7 @@ void app_manager_update(void) {
         case APP_RF:     rf_app_update();     break;
         case APP_PET:    pet_app_update();    break;
         case APP_AUDIO:  audio_app_update();  break;
+        case APP_CSI_RADAR: csi_radar_app_update(); break;
     }
 }
 

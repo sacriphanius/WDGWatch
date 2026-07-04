@@ -20,7 +20,6 @@
 
 static void led_restore_wifi_state();
 
-// ── IP TRC state ─────────────────────────────────────────────────────────────
 static lv_obj_t  *ip_trc_input_modal  = nullptr;
 static lv_obj_t  *ip_trc_result_modal = nullptr;
 static lv_obj_t  *ip_trc_ta           = nullptr;
@@ -28,7 +27,6 @@ static lv_obj_t  *ip_trc_ip_bar_lbl   = nullptr;
 static lv_obj_t  *ip_trc_status_lbl   = nullptr;
 static String     ip_trc_csv          = "";
 static bool       ip_trc_wifi_we_connected = false;
-// ─────────────────────────────────────────────────────────────────────────────
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_status = nullptr;
@@ -163,6 +161,9 @@ static void adsb_destroy_overlay(void) {
     adsb_data_panel = adsb_lbl_page = adsb_lbl_title = adsb_lbl_data = adsb_ac_dot = nullptr;
     for (int i = 0; i < ADSB_SWEEP_TRAILS; i++) {
         adsb_sweep_lines[i] = nullptr;
+    }
+    if (scr) {
+        lv_obj_invalidate(scr);
     }
 }
 
@@ -438,6 +439,7 @@ static void adsb_airport_select_cb(lv_event_t *e) {
 static void adsb_modal_close_cb(lv_event_t *e) {
     (void)e; haptic_click();
     if (adsb_airport_modal) { lv_obj_delete(adsb_airport_modal); adsb_airport_modal = nullptr; }
+    if (scr) lv_obj_invalidate(scr);
 }
 
 static void ta_coords_event_cb(lv_event_t *e) {
@@ -458,6 +460,7 @@ static void coords_cancel_btn_cb(lv_event_t *e) {
         lv_obj_delete(adsb_coords_modal);
         adsb_coords_modal = nullptr;
     }
+    if (scr) lv_obj_invalidate(scr);
     adsb_btn_cb(nullptr);
 }
 
@@ -694,6 +697,7 @@ static void ip_select_cb(lv_event_t *e) {
     lv_obj_t* item = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
+    if (scr) lv_obj_invalidate(scr);
 }
 
 static void close_modal_cb(lv_event_t *e) {
@@ -701,6 +705,7 @@ static void close_modal_cb(lv_event_t *e) {
     lv_obj_t* btn = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(btn));
     lv_obj_delete(modal);
+    if (scr) lv_obj_invalidate(scr);
 }
 
 static void rec_btn_cb(lv_event_t *e) {
@@ -940,8 +945,9 @@ static void whisper_close_cb(lv_event_t* e) {
         whisper_status_lbl = nullptr;
     }
     whisper_dev_count = 0;
-    
-    
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
 }
 
 class WhisperScanCB : public NimBLEScanCallbacks {
@@ -1683,9 +1689,11 @@ static void led_close_cb(lv_event_t* e) {
         led_log_label = nullptr;
         led_list = nullptr;
     }
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
 }
 
-// ── IP TRC IMPLEMENTATION ───────────────────────────────────────────────────
 static void ip_trc_cleanup(void) {
     if (ip_trc_input_modal)  { lv_obj_delete(ip_trc_input_modal);  ip_trc_input_modal = nullptr; }
     if (ip_trc_result_modal) { lv_obj_delete(ip_trc_result_modal); ip_trc_result_modal = nullptr; }
@@ -1693,6 +1701,9 @@ static void ip_trc_cleanup(void) {
     ip_trc_ip_bar_lbl = nullptr;
     ip_trc_status_lbl = nullptr;
     ip_trc_csv = "";
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
 }
 
 static void ip_trc_close_cb(lv_event_t *e) {
@@ -2438,6 +2449,7 @@ static void kb_event_cb(lv_event_t *e) {
         }
         ta_input = nullptr;
         original_ta = nullptr;
+        if (scr) lv_obj_invalidate(scr);
     } else if (code == LV_EVENT_CANCEL) {
         haptic_click();
         if (kbd_container) {
@@ -2446,6 +2458,7 @@ static void kb_event_cb(lv_event_t *e) {
         }
         ta_input = nullptr;
         original_ta = nullptr;
+        if (scr) lv_obj_invalidate(scr);
     }
 }
 

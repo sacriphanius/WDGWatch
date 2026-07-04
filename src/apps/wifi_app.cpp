@@ -175,6 +175,9 @@ static void scan_list_close_cb(lv_event_t *e) {
     }
     if (lbl_status) lv_label_set_text(lbl_status, "WIFI OFF");
     if (lbl_ip) lv_label_set_text(lbl_ip, "");
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
 }
 
 static void show_password_keyboard(void);
@@ -272,6 +275,10 @@ static void kb_event_cb(lv_event_t *e) {
             kb_password = nullptr;
         }
 
+        if (scr) {
+            lv_obj_invalidate(scr);
+        }
+
         wifi_connect_attempt(selected_ssid, pwd.c_str());
 
     } else if (code == LV_EVENT_CANCEL) {
@@ -284,6 +291,9 @@ static void kb_event_cb(lv_event_t *e) {
         }
         if (lbl_status) lv_label_set_text(lbl_status, "WIFI OFF");
         if (lbl_ip) lv_label_set_text(lbl_ip, "");
+        if (scr) {
+            lv_obj_invalidate(scr);
+        }
     }
 }
 
@@ -394,6 +404,9 @@ static void city_list_close_cb(lv_event_t *e) {
         lv_obj_delete(clock_city_list);
         clock_city_list = nullptr;
     }
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
 }
 
 static void city_select_cb(lv_event_t *e) {
@@ -411,6 +424,9 @@ static void city_select_cb(lv_event_t *e) {
     if (clock_city_list) {
         lv_obj_delete(clock_city_list);
         clock_city_list = nullptr;
+    }
+    if (scr) {
+        lv_obj_invalidate(scr);
     }
 }
 
