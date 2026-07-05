@@ -115,9 +115,10 @@ struct AdsbAircraft {
     float bearing;
 };
 
+#define MAX_ADSB_AIRCRAFT 4
 void recon_request_adsb_track(double lat, double lon, const char* name);
 bool recon_is_adsb_tracking(void);
 bool recon_adsb_has_aircraft(void);
-const AdsbAircraft* recon_get_adsb_aircraft(void);
+const AdsbAircraft* recon_get_adsb_aircraft(int idx = 0);
+int recon_get_adsb_aircraft_count(void);
 const char* recon_get_adsb_status(void);
-

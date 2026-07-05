@@ -369,10 +369,10 @@ static void toggle_wifi_cb(lv_event_t *e) {
 
         bool found_saved = false;
         String saved_ssid, saved_password;
-        
+
         time_sync_load_networks();
         int saved_count = time_sync_get_saved_network_count();
-        
+
         for (int i = 0; i < n; i++) {
             String s = WiFi.SSID(i);
             for (int j = 0; j < saved_count; j++) {
@@ -574,7 +574,6 @@ void wifi_app_create(lv_obj_t *parent) {
 void wifi_app_update(void) {
     if (!scr) return;
 
-    
     if (conn_state == WIFI_CONN_START) {
         conn_ble_was_adv = false;
         if (NimBLEDevice::isInitialized() && NimBLEDevice::getAdvertising()->isAdvertising()) {
@@ -587,7 +586,7 @@ void wifi_app_update(void) {
         WiFi.begin(connect_ssid.c_str(), connect_password.c_str());
         conn_start_time = millis();
         conn_state = WIFI_CONN_WAITING;
-    } 
+    }
     else if (conn_state == WIFI_CONN_WAITING) {
         if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
             if (lbl_status) lv_label_set_text(lbl_status, "CONNECTED");
@@ -597,18 +596,18 @@ void wifi_app_update(void) {
                 lv_label_set_text(lbl_ip, b);
             }
             time_sync_save_network(connect_ssid.c_str(), connect_password.c_str(), false);
-            
+
             if (conn_ble_was_adv && NimBLEDevice::isInitialized()) {
                 NimBLEDevice::getAdvertising()->start();
             }
             conn_state = WIFI_CONN_IDLE;
-        } 
-        else if (millis() - conn_start_time >= 15000UL) { 
+        }
+        else if (millis() - conn_start_time >= 15000UL) {
             WiFi.disconnect(false);
             WiFi.mode(WIFI_OFF);
             if (lbl_status) lv_label_set_text(lbl_status, "NO CONNECTION");
             if (lbl_ip) lv_label_set_text(lbl_ip, "FAILED");
-            
+
             if (conn_ble_was_adv && NimBLEDevice::isInitialized()) {
                 NimBLEDevice::getAdvertising()->start();
             }

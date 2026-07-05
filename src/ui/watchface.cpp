@@ -173,10 +173,10 @@ static void ring_btn_click_cb(lv_event_t *e) {
         }
     }
     if (idx == -1) return;
-    
+
     btn_states[idx] = !btn_states[idx];
     haptic_click();
-    
+
     if (btn_states[idx]) {
         lv_obj_set_style_bg_color(btn, G, 0);
         lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
@@ -184,7 +184,7 @@ static void ring_btn_click_cb(lv_event_t *e) {
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
     }
-    
+
     if (btn_states[0] && btn_states[1] && btn_states[2]) {
         dismiss_alarm_cb(nullptr);
     }
@@ -194,34 +194,34 @@ static void trigger_alarm(void) {
     if (power_hal_screen_is_off()) {
         power_hal_screen_toggle();
     }
-    
+
     haptic_alarm();
     alarm_active_ringing = true;
     bell_flash_state = true;
     for (int i = 0; i < 3; i++) btn_states[i] = false;
-    
+
     alarm_ring_win = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(alarm_ring_win);
     lv_obj_set_size(alarm_ring_win, 410, 502);
     lv_obj_set_style_bg_color(alarm_ring_win, BG, 0);
     lv_obj_set_style_bg_opa(alarm_ring_win, LV_OPA_COVER, 0);
     lv_obj_center(alarm_ring_win);
-    
+
     lv_obj_add_flag(alarm_ring_win, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(alarm_ring_win, LV_OBJ_FLAG_SCROLLABLE);
-    
+
     alarm_ring_bell = lv_label_create(alarm_ring_win);
     lv_label_set_text(alarm_ring_bell, "WAKE UP!");
     lv_obj_set_style_text_color(alarm_ring_bell, G, 0);
     lv_obj_set_style_text_font(alarm_ring_bell, &lv_font_montserrat_48, 0);
     lv_obj_align(alarm_ring_bell, LV_ALIGN_CENTER, 0, -80);
-    
+
     lv_obj_t *lbl_title = lv_label_create(alarm_ring_win);
     lv_label_set_text(lbl_title, "DEACTIVATE PROTOCOL");
     lv_obj_set_style_text_color(lbl_title, G, 0);
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_align(lbl_title, LV_ALIGN_CENTER, 0, 10);
-    
+
     int start_x = CX - 85;
     for (int i = 0; i < 3; i++) {
         ring_btns[i] = lv_button_create(alarm_ring_win);
@@ -234,7 +234,7 @@ static void trigger_alarm(void) {
         style_button_by_position(ring_btns[i], 310, 50);
         lv_obj_add_event_cb(ring_btns[i], ring_btn_click_cb, LV_EVENT_CLICKED, nullptr);
     }
-    
+
     biohazard_phase = 0;
     alarm_timer = lv_timer_create(alarm_timer_cb, 250, nullptr);
 }
@@ -310,7 +310,7 @@ static lv_obj_t* make_adjust_btn(lv_obj_t *par, int x, int y, const char *txt, l
     lv_obj_set_style_border_width(btn, 1, 0);
     style_button_by_position(btn, y, 40);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
-    
+
     lv_obj_t *l = lv_label_create(btn);
     lv_label_set_text(l, txt);
     lv_obj_set_style_text_color(l, G, 0);
@@ -322,7 +322,7 @@ static lv_obj_t* make_adjust_btn(lv_obj_t *par, int x, int y, const char *txt, l
 static void alarm_bell_click_cb(lv_event_t *e) {
     haptic_click();
     if (alarm_win) return;
-    
+
     alarm_win = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(alarm_win);
     lv_obj_set_size(alarm_win, 300, 340);
@@ -332,18 +332,18 @@ static void alarm_bell_click_cb(lv_event_t *e) {
     lv_obj_set_style_border_width(alarm_win, 2, 0);
     lv_obj_set_style_radius(alarm_win, 20, 0);
     lv_obj_center(alarm_win);
-    
+
     lv_obj_add_flag(alarm_win, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(alarm_win, LV_OBJ_FLAG_SCROLLABLE);
-    
+
     lv_obj_t *title = lv_label_create(alarm_win);
     lv_label_set_text(title, "[ ALARM SETTINGS ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 20);
-    
+
     make_adjust_btn(alarm_win, 60, 65, LV_SYMBOL_UP, hour_up_cb);
-    
+
     lbl_alarm_hour = lv_label_create(alarm_win);
     char hbuf[4]; snprintf(hbuf, sizeof(hbuf), "%02d", alarm_hour);
     lv_label_set_text(lbl_alarm_hour, hbuf);
@@ -352,17 +352,17 @@ static void alarm_bell_click_cb(lv_event_t *e) {
     lv_obj_set_size(lbl_alarm_hour, 60, 40);
     lv_obj_set_style_text_align(lbl_alarm_hour, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(lbl_alarm_hour, 60, 115);
-    
+
     make_adjust_btn(alarm_win, 60, 165, LV_SYMBOL_DOWN, hour_down_cb);
-    
+
     lv_obj_t *colon = lv_label_create(alarm_win);
     lv_label_set_text(colon, ":");
     lv_obj_set_style_text_color(colon, G, 0);
     lv_obj_set_style_text_font(colon, &lv_font_montserrat_28, 0);
     lv_obj_set_pos(colon, 145, 115);
-    
+
     make_adjust_btn(alarm_win, 180, 65, LV_SYMBOL_UP, min_up_cb);
-    
+
     lbl_alarm_min = lv_label_create(alarm_win);
     char mbuf[4]; snprintf(mbuf, sizeof(mbuf), "%02d", alarm_min);
     lv_label_set_text(lbl_alarm_min, mbuf);
@@ -371,21 +371,21 @@ static void alarm_bell_click_cb(lv_event_t *e) {
     lv_obj_set_size(lbl_alarm_min, 60, 40);
     lv_obj_set_style_text_align(lbl_alarm_min, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(lbl_alarm_min, 180, 115);
-    
+
     make_adjust_btn(alarm_win, 180, 165, LV_SYMBOL_DOWN, min_down_cb);
-    
+
     btn_alarm_toggle = lv_button_create(alarm_win);
     lv_obj_set_size(btn_alarm_toggle, 220, 45);
     lv_obj_set_pos(btn_alarm_toggle, 40, 225);
     style_button_by_position(btn_alarm_toggle, 225, 45);
     lv_obj_set_style_border_width(btn_alarm_toggle, 1, 0);
     lv_obj_add_event_cb(btn_alarm_toggle, alarm_toggle_cb, LV_EVENT_CLICKED, nullptr);
-    
+
     lbl_alarm_toggle = lv_label_create(btn_alarm_toggle);
     lv_obj_center(lbl_alarm_toggle);
     lv_obj_set_style_text_font(lbl_alarm_toggle, &lv_font_montserrat_16, 0);
     update_toggle_button_style();
-    
+
     lv_obj_t *btn_close = lv_button_create(alarm_win);
     lv_obj_set_size(btn_close, 220, 40);
     lv_obj_set_pos(btn_close, 40, 280);
@@ -394,7 +394,7 @@ static void alarm_bell_click_cb(lv_event_t *e) {
     lv_obj_set_style_border_width(btn_close, 1, 0);
     style_button_by_position(btn_close, 280, 40);
     lv_obj_add_event_cb(btn_close, alarm_close_cb, LV_EVENT_CLICKED, nullptr);
-    
+
     lv_obj_t *lbl_close = lv_label_create(btn_close);
     lv_label_set_text(lbl_close, "SAVE & CLOSE");
     lv_obj_set_style_text_color(lbl_close, G, 0);
@@ -716,7 +716,7 @@ WatchfaceStyle watchface_get_style(void) { return current_style; }
 
 void watchface_set_time(uint8_t hour, uint8_t min) {
     c_hour = hour; c_min = min;
-    
+
     if (!power_hal_screen_is_off()) {
         char b[8]; snprintf(b, sizeof(b), "%02d:%02d", hour, min);
 

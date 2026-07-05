@@ -38,7 +38,7 @@ void theme_color_init(void) {
     current_primary_hex = theme_primaries[current_color_idx];
     current_dim_hex = theme_dims[current_color_idx];
     current_dark_hex = theme_darks[current_color_idx];
-    
+
     update_recolor_strings();
 }
 
@@ -49,7 +49,7 @@ void theme_color_set_idx(uint8_t idx) {
     current_primary_hex = theme_primaries[idx];
     current_dim_hex = theme_dims[idx];
     current_dark_hex = theme_darks[idx];
-    
+
     update_recolor_strings();
 
     Preferences prefs;
@@ -114,7 +114,7 @@ void pipboy_theme_reinit(void) {
     lv_style_set_bg_color(&style_btn, PIPBOY_BG_16);
     lv_style_set_border_color(&style_btn, PIPBOY_GREEN_16);
     lv_style_set_text_color(&style_btn, PIPBOY_GREEN_16);
-    
+
     lv_obj_report_style_change(NULL);
 }
 

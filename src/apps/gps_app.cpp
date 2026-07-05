@@ -330,4 +330,3 @@ void gps_app_background_update(void) {
         }
     }
 }
-

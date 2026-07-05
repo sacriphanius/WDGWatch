@@ -447,24 +447,28 @@ static char* cmd_recon_adsb_status(void) {
     doc["status"] = recon_get_adsb_status();
     doc["has_aircraft"] = recon_adsb_has_aircraft();
     if (recon_adsb_has_aircraft()) {
-        const AdsbAircraft *a = recon_get_adsb_aircraft();
-        if (a) {
-            JsonObject ac = doc["aircraft"].to<JsonObject>();
-            ac["flight"] = a->flight;
-            ac["reg"] = a->reg;
-            ac["type"] = a->type;
-            ac["alt"] = a->alt_baro;
-            ac["gs"] = a->gs;
-            ac["hdg"] = a->true_heading;
-            ac["squawk"] = a->squawk;
-            ac["emergency"] = a->emergency;
-            ac["route"] = a->route;
-            ac["dist"] = a->distance;
-            ac["bearing"] = a->bearing;
+        JsonArray ac_arr = doc["aircraft"].to<JsonArray>();
+        int count = recon_get_adsb_aircraft_count();
+        for (int i = 0; i < count; i++) {
+            const AdsbAircraft *a = recon_get_adsb_aircraft(i);
+            if (a) {
+                JsonObject ac = ac_arr.add<JsonObject>();
+                ac["flight"] = a->flight;
+                ac["reg"] = a->reg;
+                ac["type"] = a->type;
+                ac["alt"] = a->alt_baro;
+                ac["gs"] = a->gs;
+                ac["hdg"] = a->true_heading;
+                ac["squawk"] = a->squawk;
+                ac["emergency"] = a->emergency;
+                ac["route"] = a->route;
+                ac["dist"] = a->distance;
+                ac["bearing"] = a->bearing;
+            }
         }
     }
-    char *buf = (char*)malloc(512);
-    serializeJson(doc, buf, 512);
+    char *buf = (char*)malloc(1024);
+    serializeJson(doc, buf, 1024);
     return buf;
 }
 
@@ -608,19 +612,19 @@ static char* cmd_sd_copy(const char *src, const char *dest) {
         sFile.close();
         return strdup("{\"error\":\"failed to create destination file\"}");
     }
-    
+
     uint8_t *buffer = (uint8_t*)malloc(512);
     if (!buffer) {
         sFile.close();
         dFile.close();
         return strdup("{\"error\":\"out of memory\"}");
     }
-    
+
     while (sFile.available()) {
         size_t bytesRead = sFile.read(buffer, 512);
         dFile.write(buffer, bytesRead);
     }
-    
+
     free(buffer);
     sFile.close();
     dFile.close();
@@ -635,13 +639,13 @@ static char* cmd_sd_read(const char *path) {
         f.close();
         return strdup("{\"error\":\"cannot read a directory\"}");
     }
-    
+
     size_t fsize = f.size();
     if (fsize > 8192) {
         f.close();
         return strdup("{\"error\":\"file too large to view (max 8KB)\"}");
     }
-    
+
     char *content = (char*)malloc(fsize + 1);
     if (!content) {
         f.close();
@@ -650,13 +654,13 @@ static char* cmd_sd_read(const char *path) {
     f.readBytes(content, fsize);
     content[fsize] = 0;
     f.close();
-    
+
     JsonDocument doc;
     doc["type"] = "sd_file_content";
     doc["path"] = path;
     doc["content"] = content;
     free(content);
-    
+
     char *buf = (char*)malloc(fsize + 256);
     serializeJson(doc, buf, fsize + 256);
     return buf;
@@ -989,7 +993,7 @@ char* api_handle_command(const char *json_cmd) {
         const char *name = doc["params"]["name"] | "";
         const char *content = doc["params"]["content"] | "";
         if (strlen(name) == 0) return strdup("{\"error\":\"empty name\"}");
-        
+
         char full_path[128];
         if (name[0] == '/') {
             strncpy(full_path, name, sizeof(full_path) - 1);
@@ -997,11 +1001,11 @@ char* api_handle_command(const char *json_cmd) {
             snprintf(full_path, sizeof(full_path), "/badusb/%s", name);
         }
         full_path[sizeof(full_path) - 1] = 0;
-        
+
         if (!SD.exists("/badusb")) {
             SD.mkdir("/badusb");
         }
-        
+
         File f = SD.open(full_path, FILE_WRITE);
         if (!f) return strdup("{\"error\":\"failed to write to SD\"}");
         f.print(content);
@@ -1012,7 +1016,7 @@ char* api_handle_command(const char *json_cmd) {
     if (strcmp(cmd, "hid_read_script") == 0) {
         const char *name = doc["params"]["name"] | "";
         if (strlen(name) == 0) return strdup("{\"error\":\"empty name\"}");
-        
+
         char full_path[128];
         if (name[0] == '/') {
             strncpy(full_path, name, sizeof(full_path) - 1);
@@ -1020,28 +1024,28 @@ char* api_handle_command(const char *json_cmd) {
             snprintf(full_path, sizeof(full_path), "/badusb/%s", name);
         }
         full_path[sizeof(full_path) - 1] = 0;
-        
+
         if (!SD.exists(full_path)) return strdup("{\"error\":\"file not found\"}");
-        
+
         File f = SD.open(full_path, FILE_READ);
         if (!f) return strdup("{\"error\":\"failed to read file\"}");
-        
+
         size_t fsize = f.size();
         if (fsize > 8192) {
             f.close();
             return strdup("{\"error\":\"file too large\"}");
         }
-        
+
         char *content = (char*)malloc(fsize + 1);
         f.readBytes(content, fsize);
         content[fsize] = 0;
         f.close();
-        
+
         JsonDocument rdoc;
         rdoc["ok"] = true;
         rdoc["content"] = content;
         free(content);
-        
+
         char *buf = (char*)malloc(fsize + 128);
         serializeJson(rdoc, buf, fsize + 128);
         return buf;

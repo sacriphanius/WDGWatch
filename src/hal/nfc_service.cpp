@@ -285,7 +285,7 @@ static bool mf_auth_sector(uint8_t block, uint8_t key_type, const uint8_t *key) 
     uint8_t rxBuf[16];
     uint16_t rxLen = 0;
 
-    txBuf[0] = (key_type == 0) ? 0x60 : 0x61; 
+    txBuf[0] = (key_type == 0) ? 0x60 : 0x61;
     txBuf[1] = block;
 
     ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
@@ -327,7 +327,7 @@ static bool emv_send_apdu(const uint8_t *apdu, uint16_t apdu_len, uint8_t *resp,
 }
 
 static void parse_emv_response(const uint8_t *data, uint16_t len) {
-    
+
     for (uint16_t i = 0; i + 2 < len; i++) {
         if (data[i] == 0x5A) {
             uint8_t pan_len = data[i+1];
@@ -341,7 +341,7 @@ static void parse_emv_response(const uint8_t *data, uint16_t len) {
                     if ((j+1) % 4 == 0 && j+1 < pan_len) emv_pan[pos++] = ' ';
                 }
                 emv_pan[pos] = 0;
-                
+
                 int plen = strlen(emv_pan);
                 if (plen > 8) {
                     for (int k = 4; k < plen - 4; k++) {
@@ -350,7 +350,7 @@ static void parse_emv_response(const uint8_t *data, uint16_t len) {
                 }
             }
         }
-        
+
         if (data[i] == 0x5F && i+1 < len && data[i+1] == 0x24 && i+5 < len) {
             uint8_t elen = data[i+2];
             if (elen >= 3 && i+5 <= len) {
@@ -358,7 +358,7 @@ static void parse_emv_response(const uint8_t *data, uint16_t len) {
             }
         }
     }
-    
+
     if (emv_pan[0] == '4') strncpy(emv_brand, "VISA", sizeof(emv_brand));
     else if (emv_pan[0] == '5' || emv_pan[0] == '2') strncpy(emv_brand, "MASTERCARD", sizeof(emv_brand));
     else if (emv_pan[0] == '3') strncpy(emv_brand, "AMEX", sizeof(emv_brand));
@@ -422,7 +422,6 @@ void nfc_service_loop(void) {
     if (now - last_poll < 30) return;
     last_poll = now;
 
-    
     if (svc_mode == SVC_DICT_ATTACK) {
         if (dict_current_sector < dict_total_sectors) {
             if (!dict_sector_found[dict_current_sector]) {
@@ -446,7 +445,6 @@ void nfc_service_loop(void) {
                     Serial.printf("[NFC-DICT] Sector %d cracked with key %s\n",
                         dict_current_sector, key_a_ok ? "A" : "B");
 
-                    
                     for (int bl = 0; bl < 4; bl++) {
                         mf_read_block(block + bl, &saved_tags[saved_count > 0 ? saved_count-1 : 0].sector_data[dict_current_sector][bl*16]);
                     }
@@ -463,7 +461,7 @@ void nfc_service_loop(void) {
                 dict_current_sector++;
             }
         } else {
-            
+
             snprintf(dict_status, sizeof(dict_status), "DONE! %d/%d CRACKED",
                 dict_sectors_found, dict_total_sectors);
             haptic_success();
@@ -472,12 +470,10 @@ void nfc_service_loop(void) {
         }
     }
 
-    
     if (svc_mode == SVC_EMV_READ && tag_found) {
         tag_found = false;
         Serial.println("[NFC-EMV] Card detected, sending APDU...");
 
-        
         static const uint8_t SELECT_PSE[] = {
             0x00, 0xA4, 0x04, 0x00, 0x0E,
             '2','P','A','Y','.','S','Y','S','.','D','D','F','0','1', 0x00
@@ -487,8 +483,7 @@ void nfc_service_loop(void) {
 
         bool ok = emv_send_apdu(SELECT_PSE, sizeof(SELECT_PSE), resp, &rlen);
         if (ok && rlen > 2) {
-            
-            
+
             static const uint8_t VISA_AID[] = { 0x00,0xA4,0x04,0x00,0x07, 0xA0,0x00,0x00,0x00,0x03,0x10,0x10, 0x00 };
             static const uint8_t MC_AID[]   = { 0x00,0xA4,0x04,0x00,0x07, 0xA0,0x00,0x00,0x00,0x04,0x10,0x10, 0x00 };
 
@@ -500,12 +495,11 @@ void nfc_service_loop(void) {
             }
 
             if (ok && rlen > 2) {
-                
+
                 static const uint8_t GPO[] = { 0x80, 0xA8, 0x00, 0x00, 0x02, 0x83, 0x00, 0x00 };
                 rlen = 0;
                 ok = emv_send_apdu(GPO, sizeof(GPO), resp, &rlen);
 
-                
                 static const uint8_t READ_REC[] = { 0x00, 0xB2, 0x01, 0x0C, 0x00 };
                 rlen = 0;
                 ok = emv_send_apdu(READ_REC, sizeof(READ_REC), resp, &rlen);
@@ -513,7 +507,6 @@ void nfc_service_loop(void) {
                     parse_emv_response(resp, rlen);
                 }
 
-                
                 for (int rec = 2; rec <= 4 && emv_pan[0] == 0; rec++) {
                     uint8_t read_cmd[] = { 0x00, 0xB2, (uint8_t)rec, 0x0C, 0x00 };
                     rlen = 0;
@@ -521,7 +514,6 @@ void nfc_service_loop(void) {
                     if (ok && rlen > 4) parse_emv_response(resp, rlen);
                 }
 
-                
                 for (int rec = 1; rec <= 4 && emv_pan[0] == 0; rec++) {
                     uint8_t read_cmd[] = { 0x00, 0xB2, (uint8_t)rec, 0x14, 0x00 };
                     rlen = 0;
@@ -547,7 +539,7 @@ void nfc_service_loop(void) {
 static void do_start_scan(void) {
     stop_current();
 #if defined(USING_ST25R3916)
-    
+
     instance.powerControl(POWER_NFC, true);
     pinMode(NFC_CS, OUTPUT);
     digitalWrite(NFC_CS, HIGH);
@@ -562,13 +554,13 @@ static void do_start_scan(void) {
 }
 
 static void check_nfc_init(void) {
-    
+
 }
 
 static void do_stop(void) {
     stop_current();
 #if defined(USING_ST25R3916)
-    
+
     deinitNFC();
 #endif
 }

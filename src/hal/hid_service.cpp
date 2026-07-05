@@ -51,25 +51,21 @@ static bool usb_started     = false;
 
 static void start_usb_hid(void) {
     if (!usb_started) {
-        
+
         pinMode(19, OUTPUT_OPEN_DRAIN);
         pinMode(20, OUTPUT_OPEN_DRAIN);
         digitalWrite(19, LOW);
         digitalWrite(20, LOW);
         vTaskDelay(pdMS_TO_TICKS(150));
 
-        
         CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
 
-        
         usb_serial_jtag_ll_phy_disable_pull_override();
 
-        
         SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_PAD_ENABLE);
         SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
-        SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL); 
+        SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL);
 
-        
         static bool first_init = true;
         if (first_init) {
             periph_module_enable(PERIPH_USB_MODULE);
@@ -81,7 +77,6 @@ static void start_usb_hid(void) {
             Serial.println(TAG " Native USB HID first-time initialization complete");
         }
 
-        
         pinMode(19, INPUT);
         pinMode(20, INPUT);
 
@@ -94,25 +89,19 @@ static void stop_usb_hid(void) {
     if (usb_started) {
         usb_started = false;
 
-        
         pinMode(19, OUTPUT_OPEN_DRAIN);
         pinMode(20, OUTPUT_OPEN_DRAIN);
         digitalWrite(19, LOW);
         digitalWrite(20, LOW);
         vTaskDelay(pdMS_TO_TICKS(150));
 
-        
-        
         SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_PAD_ENABLE);
         SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
-        CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL); 
+        CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL);
 
-        
         usb_serial_jtag_ll_phy_enable_external(false);
         usb_serial_jtag_ll_phy_enable_pad(true);
 
-        
-        
         usb_serial_jtag_pull_override_vals_t pull_vals = {
             .dp_pu = true,
             .dm_pu = false,
@@ -121,7 +110,6 @@ static void stop_usb_hid(void) {
         };
         usb_serial_jtag_ll_phy_enable_pull_override(&pull_vals);
 
-        
         pinMode(19, INPUT);
         pinMode(20, INPUT);
 
@@ -458,8 +446,7 @@ static uint8_t get_keycode_from_string(String key) {
 
 static void script_task(void *arg) {
     ScriptTaskArgs *args = (ScriptTaskArgs *)arg;
-    
-    
+
     vTaskDelay(pdMS_TO_TICKS(150));
 
     Serial.printf(TAG " Running script: %s (BLE: %s)\n", args->path, args->is_ble ? "true" : "false");
@@ -674,7 +661,7 @@ bool hid_svc_start(void) {
     NimBLEAdvertisementData advData;
     advData.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
     advData.setName("SCR-Keyboard");
-    advData.setAppearance(961); 
+    advData.setAppearance(961);
     adv->setAdvertisementData(advData);
 
     adv->addServiceUUID(hid_device->getHidService()->getUUID());

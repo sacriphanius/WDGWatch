@@ -9,4 +9,3 @@ void gps_app_set_enabled(bool enabled);
 bool gps_app_is_wardriving_active(void);
 void gps_app_set_wardriving(bool active);
 void gps_app_background_update(void);
-

@@ -70,15 +70,15 @@ static void aes_ctr_crypt(const uint8_t *key, const uint8_t *nonce, const uint8_
     mbedtls_aes_context ctx;
     mbedtls_aes_init(&ctx);
     mbedtls_aes_setkey_enc(&ctx, key, 128);
-    
+
     uint8_t nonce_counter[16];
     memcpy(nonce_counter, nonce, 16);
-    
+
     uint8_t stream_block[16] = {0};
     size_t nc_off = 0;
-    
+
     mbedtls_aes_crypt_ctr(&ctx, len, &nc_off, nonce_counter, stream_block, in, out);
-    
+
     mbedtls_aes_free(&ctx);
 }
 
@@ -174,7 +174,7 @@ static void load_or_create_keypair(void) {
     if (keypair_loaded) return;
     Preferences prefs;
     bool loaded = false;
-    
+
     if (prefs.begin("meshcore", false)) {
         if (prefs.getBytesLength("sk") == 64 && prefs.getUChar("kv", 0) == 2) {
             prefs.getBytes("sk", ed25519_sk, 64);
@@ -236,50 +236,50 @@ static void hmac_sha256(const uint8_t *key, int kl, const uint8_t *data, int dl,
 static void send_meshtastic_nodeinfo(void) {
     uint32_t our_node_num = get_our_node_num();
     uint32_t pkt_id = esp_random();
-    
+
     uint8_t user_buf[128];
     int user_len = 0;
-    
+
     char node_id_str[16];
     snprintf(node_id_str, sizeof(node_id_str), "!%08x", our_node_num);
-    
+
     user_len += encode_string_field(user_buf + user_len, 1, node_id_str);
     user_len += encode_string_field(user_buf + user_len, 2, node_name);
-    
+
     char short_name[6] = "WDGW";
     user_len += encode_string_field(user_buf + user_len, 3, short_name);
-    
+
     uint8_t mac[6];
     esp_efuse_mac_get_default(mac);
     user_len += encode_bytes_field(user_buf + user_len, 4, mac, 6);
-    
+
     uint8_t plain_payload[256];
     int plain_len = 0;
     plain_payload[plain_len++] = 0x08;
-    plain_payload[plain_len++] = 0x04; 
+    plain_payload[plain_len++] = 0x04;
     plain_payload[plain_len++] = 0x12;
     plain_len += encode_varint(plain_payload + plain_len, user_len);
     memcpy(plain_payload + plain_len, user_buf, user_len);
     plain_len += user_len;
-    
-    uint32_t dest = 0xFFFFFFFF; 
+
+    uint32_t dest = 0xFFFFFFFF;
     memcpy(tx_buf, &dest, 4);
     memcpy(tx_buf + 4, &our_node_num, 4);
     memcpy(tx_buf + 8, &pkt_id, 4);
-    tx_buf[12] = 3; 
-    tx_buf[13] = calc_channel_hash("LongFast", defaultpsk, sizeof(defaultpsk)); 
+    tx_buf[12] = 3;
+    tx_buf[13] = calc_channel_hash("LongFast", defaultpsk, sizeof(defaultpsk));
     tx_buf[14] = 0;
     tx_buf[15] = 0;
-    
+
     uint8_t nonce[16] = {0};
     uint64_t pkt_id_64 = pkt_id;
     memcpy(nonce, &pkt_id_64, 8);
     memcpy(nonce + 8, &our_node_num, 4);
-    
+
     aes_ctr_crypt(defaultpsk, nonce, plain_payload, tx_buf + 16, plain_len);
     tx_len = 16 + plain_len;
     tx_pending = true;
-    
+
     Serial.println("[MT] Queued NodeInfo announcement!");
 }
 
@@ -321,16 +321,16 @@ static void save_message_to_sd(const char *channel_name, const MeshMsg &m) {
     else if (strcasecmp(channel_name, "POCSAG") == 0) fn = "pocsag";
     else if (strcasecmp(channel_name, "BRUCE") == 0) fn = "bruce";
     else fn = channel_name;
-    
+
     snprintf(path, sizeof(path), "/lora/%s.txt", fn);
-    
+
     if (!SD.exists("/lora")) {
         SD.mkdir("/lora");
     }
 
     char new_line[256];
     snprintf(new_line, sizeof(new_line), "%lu|%s|%d|%.0f|%s", (unsigned long)m.timestamp, channel_name, m.hops, m.rssi, m.text);
-    
+
     File f = SD.open(path, FILE_APPEND);
     if (f) {
         f.println(new_line);
@@ -368,7 +368,7 @@ static void decode_packet(uint8_t *data, int len, float rssi, float snr) {
                 msg[mlen - 1] = '\0';
                 mlen--;
             }
-            
+
             for (int i = 0; i < mlen; i++) {
                 if (msg[i] < 32 || msg[i] > 126) {
                     msg[i] = '.';
@@ -382,7 +382,7 @@ static void decode_packet(uint8_t *data, int len, float rssi, float snr) {
 
     if (current_mode == MODE_MESHTASTIC) {
         if (len < 16) return;
-        
+
         uint32_t dest, from, pkt_id;
         memcpy(&dest, data, 4);
         memcpy(&from, data + 4, 4);
@@ -391,32 +391,32 @@ static void decode_packet(uint8_t *data, int len, float rssi, float snr) {
         uint8_t channel = data[13];
         int hops = 3 - (flags & 0x07);
         if (hops < 0) hops = 0;
-        
+
         int crypt_len = len - 16;
         if (crypt_len <= 0) return;
-        
+
         uint8_t *decrypted = (uint8_t*)malloc(crypt_len);
         if (!decrypted) return;
-        
+
         uint8_t nonce[16] = {0};
         uint64_t pkt_id_64 = pkt_id;
         memcpy(nonce, &pkt_id_64, 8);
         memcpy(nonce + 8, &from, 4);
-        
+
         aes_ctr_crypt(defaultpsk, nonce, data + 16, decrypted, crypt_len);
-        
+
         const uint8_t *ptr = decrypted;
         const uint8_t *end = decrypted + crypt_len;
-        
+
         int portnum = 0;
         const uint8_t *payload_ptr = nullptr;
         size_t payload_len = 0;
-        
+
         while (ptr < end) {
             uint32_t tag = read_varint(ptr, end);
             uint32_t field_num = tag >> 3;
             uint32_t wire_type = tag & 0x07;
-            
+
             if (field_num == 1 && wire_type == 0) {
                 portnum = read_varint(ptr, end);
             } else if (field_num == 2 && wire_type == 2) {
@@ -441,27 +441,27 @@ static void decode_packet(uint8_t *data, int len, float rssi, float snr) {
                 }
             }
         }
-        
+
         if (portnum == 1 && payload_ptr && payload_len > 0) {
             char *msg = (char*)malloc(payload_len + 1);
             if (msg) {
                 memcpy(msg, payload_ptr, payload_len);
                 msg[payload_len] = '\0';
-                
+
                 if (!is_duplicate_hp(data[12], data + 16, crypt_len)) {
                     char sender_name[48];
                     snprintf(sender_name, sizeof(sender_name), "%08X", from);
-                    
+
                     char display_msg[256];
                     snprintf(display_msg, sizeof(display_msg), "%s: %s", sender_name, msg);
-                    
+
                     store_message("LongFast", display_msg, rssi, hops);
                 }
                 free(msg);
             }
         }
-        
-        if (portnum == 4 && payload_ptr && payload_len > 0) { 
+
+        if (portnum == 4 && payload_ptr && payload_len > 0) {
             const uint8_t *uptr = payload_ptr;
             const uint8_t *uend = payload_ptr + payload_len;
             char name[32] = "";
@@ -675,7 +675,7 @@ static bool configure_radio(void) {
         float freq = 439.9875f;
         float br = 1.2f;
         float freqDev = 4.5f;
-        
+
         err = radio.beginFSK(freq, br, freqDev, 58.6f, 14, 16, 1.6f);
         if (err == RADIOLIB_ERR_SPI_CMD_FAILED || err == RADIOLIB_ERR_SPI_CMD_INVALID) {
             err = radio.beginFSK(freq, br, freqDev, 58.6f, 14, 16, 0.0f);
@@ -687,7 +687,7 @@ static bool configure_radio(void) {
             Serial.printf("[MC] FSK begin failed: %d\n", err);
             return false;
         }
-        
+
         radio.setCRC(0);
         radio.setDio2AsRfSwitch(true);
         Serial.printf("[FSK] Radio OK: %.4fMHz (Mode: POCSAG)\n", freq);
@@ -711,7 +711,7 @@ static bool configure_radio(void) {
         bw = 125.0f;
         sf = 7;
         cr = 5;
-        sync = 0x12; 
+        sync = 0x12;
     }
 
     err = radio.begin(freq, bw, sf, cr, sync, 14, MC_PREAMBLE, 1.6f);
@@ -731,8 +731,8 @@ static bool configure_radio(void) {
     radio.setDio2AsRfSwitch(true);
     radio.setRxBoostedGainMode(true);
 
-    Serial.printf("[LoRa] Radio OK: %.3fMHz SF%d BW%.1fk CR%d (Mode: %s)\n", 
-                  freq, sf, bw, cr, 
+    Serial.printf("[LoRa] Radio OK: %.3fMHz SF%d BW%.1fk CR%d (Mode: %s)\n",
+                  freq, sf, bw, cr,
                   current_mode == MODE_MESHCORE ? "MESHCORE" : (current_mode == MODE_MESHTASTIC ? "MESHTASTIC" : "BRUCE"));
     return true;
 }
@@ -797,62 +797,62 @@ void lora_service_loop(void) {
         if (current_mode == MODE_MESHTASTIC) {
             uint32_t our_node_num = get_our_node_num();
             uint32_t pkt_id = esp_random();
-            
+
             uint8_t plain_payload[256];
             int plain_len = 0;
             plain_payload[plain_len++] = 0x08;
-            plain_payload[plain_len++] = 0x01; 
+            plain_payload[plain_len++] = 0x01;
             plain_payload[plain_len++] = 0x12;
             int text_len = strlen(pending_msg);
             plain_len += encode_varint(plain_payload + plain_len, text_len);
             memcpy(plain_payload + plain_len, pending_msg, text_len);
             plain_len += text_len;
-            
-            uint32_t dest = 0xFFFFFFFF; 
+
+            uint32_t dest = 0xFFFFFFFF;
             memcpy(tx_buf, &dest, 4);
             memcpy(tx_buf + 4, &our_node_num, 4);
             memcpy(tx_buf + 8, &pkt_id, 4);
-            tx_buf[12] = 3; 
-            tx_buf[13] = calc_channel_hash("LongFast", defaultpsk, sizeof(defaultpsk)); 
-            tx_buf[14] = 0; 
-            tx_buf[15] = 0; 
-            
+            tx_buf[12] = 3;
+            tx_buf[13] = calc_channel_hash("LongFast", defaultpsk, sizeof(defaultpsk));
+            tx_buf[14] = 0;
+            tx_buf[15] = 0;
+
             uint8_t nonce[16] = {0};
             uint64_t pkt_id_64 = pkt_id;
             memcpy(nonce, &pkt_id_64, 8);
             memcpy(nonce + 8, &our_node_num, 4);
-            
+
             aes_ctr_crypt(defaultpsk, nonce, plain_payload, tx_buf + 16, plain_len);
             tx_len = 16 + plain_len;
             tx_pending = true;
-            
+
             char own[256];
             snprintf(own, sizeof(own), "%s: %s", node_name, pending_msg);
             store_message("LongFast", own, 0, 0);
         } else if (current_mode == MODE_POCSAG) {
             PagerClient pager(&radio);
             pager.begin(439.9875f, 1200);
-            
+
             char msg_to_send[256];
             snprintf(msg_to_send, sizeof(msg_to_send), "WDGW: %s", pending_msg);
-            
+
             radio.clearPacketReceivedAction();
             int err = pager.transmit(msg_to_send, current_ric, RADIOLIB_PAGER_ASCII);
             Serial.printf("[MC] POCSAG TX: %d\n", err);
-            
+
             store_message("POCSAG", msg_to_send, 0, 0);
-            
+
             configure_radio();
             radio.setPacketReceivedAction(lora_rx_isr);
             radio.startReceive();
         } else if (current_mode == MODE_BRUCE) {
             char msg_to_send[256];
             snprintf(msg_to_send, sizeof(msg_to_send), "WDGW: %s", pending_msg);
-            
+
             tx_len = strlen(msg_to_send);
             memcpy(tx_buf, msg_to_send, tx_len);
             tx_pending = true;
-            
+
             char display_msg[256];
             snprintf(display_msg, sizeof(display_msg), "WDGW: %s", pending_msg);
             store_message("BRUCE", display_msg, 0, 0);
@@ -954,12 +954,12 @@ static void do_stop(void) {
     running = false; radio_ok = false;
 }
 
-void lora_svc_start(LoraMode mode) { 
+void lora_svc_start(LoraMode mode) {
     if (running && current_mode != mode) {
         do_stop();
     }
     current_mode = mode;
-    start_requested = true; 
+    start_requested = true;
 }
 void lora_svc_stop(void)  { stop_requested = true; }
 

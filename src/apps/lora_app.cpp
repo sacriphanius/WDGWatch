@@ -46,19 +46,19 @@ static void check_session_divider(void) {
     LoraMode current_mode = lora_svc_get_mode();
     if (current_mode != last_session_mode) {
         last_session_mode = current_mode;
-        
+
         int len = strlen(msg_buf);
         if (len > 900) {
             char *nl = strchr(msg_buf + 200, '\n');
             if (nl) { memmove(msg_buf, nl+1, strlen(nl)); len = strlen(msg_buf); }
         }
-        
+
         const char *session_name = "UNKNOWN";
         if (current_mode == MODE_MESHCORE) session_name = "MESHCORE";
         else if (current_mode == MODE_MESHTASTIC) session_name = "MESHTASTIC";
         else if (current_mode == MODE_POCSAG) session_name = "POCSAG PAGER";
         else if (current_mode == MODE_BRUCE) session_name = "BRUCE CHAT";
-        
+
         snprintf(msg_buf + len, sizeof(msg_buf) - len, "\n#ffb300 [%s SESSION]#\n", session_name);
         lv_label_set_text(lbl_msgs, msg_buf);
     }
@@ -89,7 +89,7 @@ static void mode_btn_cb(lv_event_t *e) {
         popup_selected_mode = MODE_BRUCE;
         popup_selected_freq = bruce_freqs[bruce_freq_idx];
     }
-    
+
     for (int i = 0; i < 2; i++) {
         if (i == mode_idx) {
             lv_obj_set_style_bg_color(mode_select_btn[i], D, 0);
@@ -99,7 +99,7 @@ static void mode_btn_cb(lv_event_t *e) {
             lv_obj_set_style_bg_opa(mode_select_btn[i], LV_OPA_TRANSP, 0);
         }
     }
-    
+
     refresh_popup_opts();
 }
 
@@ -145,28 +145,28 @@ static void ric_click_cb(lv_event_t *e) {
     lv_obj_align(ric_ta, LV_ALIGN_TOP_MID, 0, 70);
     char buf[16]; snprintf(buf, sizeof(buf), "%lu", (unsigned long)popup_selected_ric);
     lv_textarea_set_text(ric_ta, buf);
-    
+
     ric_kb = lv_keyboard_create(popup_win);
     lv_keyboard_set_mode(ric_kb, LV_KEYBOARD_MODE_NUMBER);
     lv_keyboard_set_textarea(ric_kb, ric_ta);
     lv_obj_set_size(ric_kb, 340, 180);
     lv_obj_align(ric_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_obj_add_event_cb(ric_kb, ric_kb_event_cb, LV_EVENT_ALL, nullptr);
-    
+
     style_keyboard_pipboy(ric_kb, ric_ta);
 }
 
 static void refresh_popup_opts(void) {
     if (!opt_container) return;
     lv_obj_clean(opt_container);
-    
+
     if (popup_selected_mode == MODE_POCSAG) {
         lv_obj_t *lbl_ric = lv_label_create(opt_container);
         lv_label_set_text(lbl_ric, "RIC CODE (Tap to edit):");
         lv_obj_set_style_text_color(lbl_ric, G, 0);
         lv_obj_set_style_text_font(lbl_ric, &lv_font_montserrat_14, 0);
         lv_obj_align(lbl_ric, LV_ALIGN_TOP_MID, 0, 10);
-        
+
         lv_obj_t *btn_ric = lv_button_create(opt_container);
         lv_obj_set_size(btn_ric, 200, 46);
         lv_obj_align(btn_ric, LV_ALIGN_TOP_MID, 0, 35);
@@ -174,13 +174,13 @@ static void refresh_popup_opts(void) {
         lv_obj_set_style_border_color(btn_ric, G, 0);
         lv_obj_set_style_border_width(btn_ric, 1, 0);
         lv_obj_add_event_cb(btn_ric, ric_click_cb, LV_EVENT_CLICKED, nullptr);
-        
+
         lv_obj_t *lbl_ric_val = lv_label_create(btn_ric);
         char buf[32]; snprintf(buf, sizeof(buf), "%lu", (unsigned long)popup_selected_ric);
         lv_label_set_text(lbl_ric_val, buf);
         lv_obj_set_style_text_color(lbl_ric_val, G, 0);
         lv_obj_center(lbl_ric_val);
-        
+
         lv_obj_t *lbl_freq = lv_label_create(opt_container);
         lv_label_set_text(lbl_freq, "Freq: 439.9875 MHz");
         lv_obj_set_style_text_color(lbl_freq, D, 0);
@@ -192,7 +192,7 @@ static void refresh_popup_opts(void) {
         lv_obj_set_style_text_color(lbl_title, G, 0);
         lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_14, 0);
         lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, 0, 10);
-        
+
         lv_obj_t *btn_prev = lv_button_create(opt_container);
         lv_obj_set_size(btn_prev, 40, 46);
         lv_obj_align(btn_prev, LV_ALIGN_TOP_MID, -90, 35);
@@ -204,14 +204,14 @@ static void refresh_popup_opts(void) {
         lv_label_set_text(lbl_prev, "<");
         lv_obj_set_style_text_color(lbl_prev, G, 0);
         lv_obj_center(lbl_prev);
-        
+
         lv_obj_t *lbl_val = lv_label_create(opt_container);
         char buf[32]; snprintf(buf, sizeof(buf), "%.4f MHz", popup_selected_freq);
         lv_label_set_text(lbl_val, buf);
         lv_obj_set_style_text_color(lbl_val, G, 0);
         lv_obj_set_style_text_font(lbl_val, &lv_font_montserrat_16, 0);
         lv_obj_align(lbl_val, LV_ALIGN_TOP_MID, 0, 48);
-        
+
         lv_obj_t *btn_next = lv_button_create(opt_container);
         lv_obj_set_size(btn_next, 40, 46);
         lv_obj_align(btn_next, LV_ALIGN_TOP_MID, 90, 35);
@@ -231,7 +231,7 @@ static void save_and_close_cb(lv_event_t *e) {
     lora_svc_set_ric(popup_selected_ric);
     lora_svc_set_freq(popup_selected_freq);
     lora_svc_start(popup_selected_mode);
-    
+
     if (popup_win) {
         lv_obj_delete(popup_win);
         popup_win = nullptr;
@@ -243,11 +243,11 @@ static void save_and_close_cb(lv_event_t *e) {
 static void toggle_other_devices_cb(lv_event_t *e) {
     (void)e; haptic_click();
     lora_svc_stop();
-    
+
     popup_selected_mode = MODE_POCSAG;
     popup_selected_freq = 439.9875f;
     popup_selected_ric = lora_svc_get_ric();
-    
+
     popup_win = lv_obj_create(scr);
     lv_obj_set_size(popup_win, 380, 440);
     lv_obj_center(popup_win);
@@ -256,13 +256,13 @@ static void toggle_other_devices_cb(lv_event_t *e) {
     lv_obj_set_style_border_width(popup_win, 2, 0);
     lv_obj_set_style_radius(popup_win, 20, 0);
     lv_obj_clear_flag(popup_win, LV_OBJ_FLAG_SCROLLABLE);
-    
+
     lv_obj_t *title = lv_label_create(popup_win);
     lv_label_set_text(title, "OTHER DEVICES CFG");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 10);
-    
+
     const char *modes_str[] = {"Pocsag", "Bruce"};
     for (int i = 0; i < 2; i++) {
         mode_select_btn[i] = lv_button_create(popup_win);
@@ -273,23 +273,23 @@ static void toggle_other_devices_cb(lv_event_t *e) {
         lv_obj_set_style_border_width(mode_select_btn[i], 1, 0);
         lv_obj_set_style_radius(mode_select_btn[i], 12, 0);
         lv_obj_add_event_cb(mode_select_btn[i], mode_btn_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-        
+
         lv_obj_t *lbl = lv_label_create(mode_select_btn[i]);
         lv_label_set_text(lbl, modes_str[i]);
         lv_obj_set_style_text_color(lbl, G, 0);
         lv_obj_center(lbl);
     }
-    
+
     lv_obj_set_style_bg_color(mode_select_btn[0], D, 0);
     lv_obj_set_style_bg_opa(mode_select_btn[0], LV_OPA_COVER, 0);
-    
+
     opt_container = lv_obj_create(popup_win);
     lv_obj_set_size(opt_container, 340, 240);
     lv_obj_align(opt_container, LV_ALIGN_TOP_MID, 0, 95);
     lv_obj_set_style_bg_opa(opt_container, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(opt_container, 0, 0);
     lv_obj_clear_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
-    
+
     lv_obj_t *btn_save = lv_button_create(popup_win);
     lv_obj_set_size(btn_save, 260, 46);
     lv_obj_align(btn_save, LV_ALIGN_BOTTOM_MID, 0, -10);
@@ -298,12 +298,12 @@ static void toggle_other_devices_cb(lv_event_t *e) {
     lv_obj_set_style_border_width(btn_save, 1, 0);
     lv_obj_set_style_radius(btn_save, 12, 0);
     lv_obj_add_event_cb(btn_save, save_and_close_cb, LV_EVENT_CLICKED, nullptr);
-    
+
     lv_obj_t *lbl_save = lv_label_create(btn_save);
     lv_label_set_text(lbl_save, "SAVE & CLOSE");
     lv_obj_set_style_text_color(lbl_save, G, 0);
     lv_obj_center(lbl_save);
-    
+
     refresh_popup_opts();
 }
 
@@ -337,9 +337,9 @@ static void kb_msg_event_cb(lv_event_t *e) {
                 int len = strlen(msg_buf);
                 if (len > 900) {
                     char *nl = strchr(msg_buf + 200, '\n');
-                    if (nl) { 
-                        memmove(msg_buf, nl+1, strlen(nl)); 
-                        len = strlen(msg_buf); 
+                    if (nl) {
+                        memmove(msg_buf, nl+1, strlen(nl));
+                        len = strlen(msg_buf);
                     }
                 }
                 snprintf(msg_buf + len, sizeof(msg_buf) - len, "[local] %s\n", msg_txt);
@@ -458,11 +458,10 @@ static void show_name_keyboard(void) {
     ta_name = lv_textarea_create(name_kbd_container);
     lv_textarea_set_password_mode(ta_name, false);
     lv_textarea_set_one_line(ta_name, true);
-    lv_textarea_set_max_length(ta_name, 4); 
+    lv_textarea_set_max_length(ta_name, 4);
     lv_obj_set_size(ta_name, 410 - 40, 50);
     lv_obj_align(ta_name, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 75);
 
-    
     const char *curr_name = lora_svc_get_node_name();
     if (curr_name) {
         lv_textarea_set_text(ta_name, curr_name);
@@ -671,8 +670,7 @@ void lora_app_update(void) {
             }
             snprintf(msg_buf + len, sizeof(msg_buf) - len, "%s\n", m->text);
             lv_label_set_text(lbl_msgs, msg_buf);
-            
-            
+
             lv_obj_scroll_to_y(lv_obj_get_parent(lbl_msgs), 9999, LV_ANIM_ON);
         }
     }
@@ -689,7 +687,7 @@ void lora_app_destroy(void) {
     name_kbd_container = nullptr;
     ta_name = nullptr;
     kb_name = nullptr;
-    
+
     if (popup_win) {
         lv_obj_delete(popup_win);
         popup_win = nullptr;

@@ -21,4 +21,3 @@ void time_sync_load_networks(void);
 void time_sync_save_network(const char *ssid, const char *password, bool hidden = false);
 int time_sync_get_saved_network_count(void);
 bool time_sync_get_saved_network(int index, String &ssid, String &password, bool &hidden);
-

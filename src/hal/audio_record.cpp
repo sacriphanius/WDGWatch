@@ -35,12 +35,12 @@ void audio_rec_task(void *pvParameters) {
 
     wav_header_t header;
     memcpy(header.chunk_id, "RIFF", 4);
-    header.chunk_size = 36; 
+    header.chunk_size = 36;
     memcpy(header.format, "WAVE", 4);
     memcpy(header.subchunk1_id, "fmt ", 4);
     header.subchunk1_size = 16;
-    header.audio_format = 1; 
-    header.num_channels = 1; 
+    header.audio_format = 1;
+    header.num_channels = 1;
     header.sample_rate = 16000;
     header.bits_per_sample = 16;
     header.byte_rate = 16000 * 2 * 1;
@@ -72,7 +72,7 @@ void audio_rec_task(void *pvParameters) {
             f.write(buf, bytes_read);
             audio_rec_bytes_written += bytes_read;
         }
-        
+
         if (millis() - log_ms > 2000) {
             log_ms = millis();
             Serial.printf("[REC] Recording... Bytes written so far: %u\n", audio_rec_bytes_written);
@@ -96,7 +96,7 @@ void audio_rec_task(void *pvParameters) {
 
 bool audio_rec_start(const char* filename) {
     if (audio_rec_active) return false;
-    
+
     if (!SD.exists("/rec")) {
         SD.mkdir("/rec");
     }

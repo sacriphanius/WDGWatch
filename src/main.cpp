@@ -65,7 +65,6 @@ void setup() {
     }
     Serial.println("[INIT] LVGL OK");
 
-    
     lv_obj_t *root_scr = lv_scr_act();
     boot_screen_show(root_scr);
     boot_screen_update_progress("Hardware OK", 5);
@@ -235,16 +234,15 @@ static void update_watchface_data(void) {
     watchface_set_steps(steps, 5000);
     watchface_set_distance((steps * 0.7f) / 1000.0f);
 
-    
     static uint32_t last_temp_read_ms = 0;
     static int16_t cached_temp = 25;
     static bool first_read = true;
     uint32_t current_ms = millis();
-    
+
     if (first_read || (current_ms - last_temp_read_ms >= 1800000UL)) {
         first_read = false;
         last_temp_read_ms = current_ms;
-        
+
         instance.pmu.enableTemperatureMeasure();
         delay(10);
         float t = instance.pmu.getTemperature();

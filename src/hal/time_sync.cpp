@@ -48,7 +48,6 @@ static void ntp_time_sync_cb(struct timeval *tv) {
 void time_sync_load_networks(void) {
     dynamic_networks.clear();
 
-    
     bool loaded_from_sd = false;
     if (SD.exists("/wifi_config.json")) {
         File f = SD.open("/wifi_config.json", FILE_READ);
@@ -75,7 +74,6 @@ void time_sync_load_networks(void) {
         }
     }
 
-    
     if (!loaded_from_sd || dynamic_networks.empty()) {
         Preferences prefs;
         if (prefs.begin("wificreds", false)) {
@@ -101,7 +99,6 @@ void time_sync_load_networks(void) {
         }
     }
 
-    
     if (dynamic_networks.empty()) {
         if (networks != nullptr && network_count > 0) {
             for (int i = 0; i < network_count; i++) {
@@ -121,10 +118,8 @@ void time_sync_load_networks(void) {
 void time_sync_save_network(const char *ssid, const char *password, bool hidden) {
     if (!ssid || strlen(ssid) == 0) return;
 
-    
     time_sync_load_networks();
 
-    
     bool found = false;
     for (auto &net : dynamic_networks) {
         if (net.ssid == ssid) {
@@ -142,7 +137,6 @@ void time_sync_save_network(const char *ssid, const char *password, bool hidden)
         dynamic_networks.push_back(net);
     }
 
-    
     JsonDocument doc;
     JsonArray arr = doc["networks"].to<JsonArray>();
     for (const auto &net : dynamic_networks) {
@@ -152,7 +146,6 @@ void time_sync_save_network(const char *ssid, const char *password, bool hidden)
         obj["hidden"] = net.hidden;
     }
 
-    
     File f = SD.open("/wifi_config.json", FILE_WRITE);
     if (f) {
         if (serializeJson(doc, f) == 0) {
@@ -165,7 +158,6 @@ void time_sync_save_network(const char *ssid, const char *password, bool hidden)
         Serial.println("[TIME] SD card not available or failed to write /wifi_config.json");
     }
 
-    
     String jsonStr;
     serializeJson(doc, jsonStr);
     Preferences prefs;
@@ -256,16 +248,16 @@ void time_sync_adjust_offset(int hours) {
         String offset_str = tz.substring(sign_idx);
         current_offset = offset_str.toInt();
     }
-    
+
     current_offset -= hours;
-    
+
     char new_tz[32];
     if (current_offset >= 0) {
         snprintf(new_tz, sizeof(new_tz), "%s+%d", prefix.c_str(), current_offset);
     } else {
         snprintf(new_tz, sizeof(new_tz), "%s%d", prefix.c_str(), current_offset);
     }
-    
+
     time_sync_set_timezone(new_tz);
 }
 
@@ -273,20 +265,19 @@ void time_sync_init(const WiFiNetwork *nets, int count) {
     networks = nets;
     network_count = count;
     current_network = 0;
-    
+
     sntp_set_time_sync_notification_cb(ntp_time_sync_cb);
 
-    
     time_sync_load_networks();
 
     Preferences prefs;
     bool already_synced = true;
     if (prefs.begin("timesync", false)) {
-        already_synced = prefs.getBool("synced", false); 
+        already_synced = prefs.getBool("synced", false);
         prefs.end();
     }
     synced = already_synced;
-    
+
     wifi_connected = false;
     wifi_enabled = false;
     ntp_configured = false;
@@ -356,7 +347,7 @@ void time_sync_loop(void) {
 
     if (st == WL_CONNECTED && !wifi_connected) {
         wifi_connected = true;
-        
+
         String connected_ssid = "";
         if (current_network >= 0 && current_network < (int)dynamic_networks.size()) {
             connected_ssid = dynamic_networks[current_network].ssid;
@@ -425,7 +416,7 @@ void time_sync_force_retry(void) {
     } else {
         Serial.println("[TIME] Warning: Failed to clear synced status in NVS.");
     }
-    
+
     time_sync_load_networks();
     if (!dynamic_networks.empty()) try_next_network();
 }

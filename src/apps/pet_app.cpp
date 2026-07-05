@@ -61,7 +61,7 @@ static void log_message(const char* msg);
 static void load_pet_state(void) {
     bool loaded = false;
     uint32_t last_time = 0;
-    if (prefs.begin("scr_pet", false)) { 
+    if (prefs.begin("scr_pet", false)) {
         pet_level = prefs.getUInt("level", 1);
         pet_xp = prefs.getUInt("xp", 0);
         pet_energy = prefs.getUInt("energy", 80);
@@ -268,7 +268,6 @@ static void bitgotchi_toggle_cb(lv_event_t *e) {
     }
 }
 
-
 static lv_obj_t* make_btn(lv_obj_t *par, int x, int y, int w, int h,
                            const char *txt, lv_event_cb_t cb) {
     lv_obj_t *btn = lv_button_create(par);
@@ -384,8 +383,7 @@ static void close_loot_modal_cb(lv_event_t *e) {
 static void loot_cb(lv_event_t *e) {
     (void)e;
     haptic_click();
-    
-    
+
     lv_obj_t* modal = lv_obj_create(scr);
     lv_obj_set_size(modal, 360, 420);
     lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
@@ -393,24 +391,24 @@ static void loot_cb(lv_event_t *e) {
     lv_obj_set_style_border_color(modal, G, 0);
     lv_obj_set_style_border_width(modal, 1, 0);
     lv_obj_set_style_radius(modal, 20, 0);
-    
+
     lv_obj_t* title = lv_label_create(modal);
     lv_label_set_text(title, "CAPTURED PCAP LOOT");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
-    
+
     lv_obj_t* list = lv_list_create(modal);
     lv_obj_set_size(list, 320, 320);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
-    
+
     lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ CLOSE ]");
     lv_obj_set_style_bg_color(close_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
     lv_obj_add_event_cb(close_btn, close_loot_modal_cb, LV_EVENT_CLICKED, nullptr);
-    
+
     if (SD.cardType() != CARD_NONE) {
         File root = SD.open("/bit");
         if (root && root.isDirectory()) {
@@ -421,9 +419,9 @@ static void loot_cb(lv_event_t *e) {
                     char display_name[64];
                     const char* fname = file.name();
                     if (strrchr(fname, '/')) fname = strrchr(fname, '/') + 1;
-                    
+
                     snprintf(display_name, sizeof(display_name), "%s (%d B)", fname, (int)file.size());
-                    
+
                     lv_obj_t* file_btn = lv_list_add_button(list, nullptr, display_name);
                     lv_obj_set_style_bg_color(file_btn, BG, 0);
                     lv_obj_set_style_text_color(lv_obj_get_child(file_btn, 0), G, 0);
@@ -735,7 +733,7 @@ void pet_app_update(void) {
         }
 
         int current_handshakes = recon_bitgotchi_handshakes_count();
-        
+
         if (!was_active) {
             last_handshakes = current_handshakes;
             was_active = true;
@@ -743,16 +741,14 @@ void pet_app_update(void) {
 
         if (current_handshakes > last_handshakes) {
             last_handshakes = current_handshakes;
-            
-            
+
             pet_energy = (pet_energy + 15 > 100) ? 100 : pet_energy + 15;
             pet_xp = (pet_xp + 25 > 100) ? 100 : pet_xp + 25;
             if (pet_xp >= 100) {
                 pet_xp = 0;
                 if (pet_level == 1) pet_level = 2;
             }
-            
-            
+
             set_override_expression("Ƹ̵̡Ӝ̵̨̄Ʒ 🕸️", 3000);
             log_message("Yum! Captured a handshake!");
             update_bars();
@@ -761,7 +757,6 @@ void pet_app_update(void) {
             haptic_click();
         }
 
-        
         if (current_handshakes >= 1 && !badge_first_step) {
             badge_first_step = true;
             log_message("UNLOCKED: First Step Badge!");

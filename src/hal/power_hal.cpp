@@ -116,7 +116,7 @@ void power_hal_light_sleep(void) {
         if (cause == ESP_SLEEP_WAKEUP_TIMER) {
             RTC_DateTime dt = instance.rtc.getDateTime();
             watchface_set_time(dt.getHour(), dt.getMinute());
-            
+
             if (watchface_alarm_is_ringing()) {
                 break;
             }

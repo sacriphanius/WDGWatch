@@ -294,7 +294,6 @@ static void setup_routes(void) {
         if (resp) free(resp);
     });
 
-    
     server.on("/api/rf/jammer/start", HTTP_POST, [](AsyncWebServerRequest *req) {
         uint32_t freq = 433920000;
         if (req->hasParam("freq", true)) {
@@ -321,14 +320,13 @@ static void setup_routes(void) {
         req->send(200, "application/json", out);
     });
 
-    
     server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest *req) {
         String path = "/";
         if (req->hasParam("path")) {
             path = req->getParam("path")->value();
         }
         if (!path.startsWith("/")) path = "/" + path;
-        
+
         File root = SD.open(path);
         if (!root || !root.isDirectory()) {
             req->send(404, "application/json", "{\"error\":\"Directory not found\"}");
@@ -337,7 +335,7 @@ static void setup_routes(void) {
 
         JsonDocument doc;
         doc["path"] = path;
-        
+
         String parent = "/";
         if (path != "/") {
             int idx = path.lastIndexOf('/');
@@ -454,13 +452,12 @@ static void setup_routes(void) {
             req->send(404, "text/plain", "File not found");
             return;
         }
-        
-        
+
         snprintf(exfil_overlay_title, sizeof(exfil_overlay_title), "GET: %s", path.substring(path.lastIndexOf('/') + 1).c_str());
         snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Downloading...");
         show_overlay_exfil = true;
         exfil_overlay_finished = true;
-        
+
         AsyncWebServerResponse *response = req->beginResponse(SD, path, "application/octet-stream", true);
         req->send(response);
     });
@@ -481,8 +478,7 @@ static void setup_routes(void) {
             if(!path.endsWith("/")) path += "/";
             String fullPath = path + filename;
             if(!fullPath.startsWith("/")) fullPath = "/" + fullPath;
-            
-            
+
             String dirPath = path;
             if (dirPath.endsWith("/")) {
                 dirPath = dirPath.substring(0, dirPath.length() - 1);
@@ -494,7 +490,7 @@ static void setup_routes(void) {
             if (SD.exists(fullPath)) {
                 SD.remove(fullPath);
             }
-            
+
             uploadFile = new File(SD.open(fullPath, FILE_WRITE));
             if (!uploadFile || !(*uploadFile)) {
                 if (uploadFile) {
@@ -505,20 +501,19 @@ static void setup_routes(void) {
             } else {
                 request->_tempObject = (void*)uploadFile;
             }
-            
-            
+
             snprintf(exfil_overlay_title, sizeof(exfil_overlay_title), "UPLOAD: %s", filename.c_str());
             snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Uploading...");
             show_overlay_exfil = true;
             exfil_overlay_finished = false;
         }
-        
+
         if (uploadFile && *uploadFile && request->_tempObject != (void*)1) {
             if (uploadFile->write(data, len) != len) {
                 request->_tempObject = (void*)1;
             }
         }
-        
+
         if(final){
             if (uploadFile) {
                 if (*uploadFile) {
@@ -526,7 +521,7 @@ static void setup_routes(void) {
                 }
                 delete uploadFile;
             }
-            
+
             if (request->_tempObject != (void*)1) {
                 request->_tempObject = nullptr;
                 snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Done 100%%");
@@ -546,27 +541,27 @@ static void setup_routes(void) {
             if (!SD.exists("/exfil")) {
                 SD.mkdir("/exfil");
             }
-            
+
             String filename = "/exfil/data_" + String(millis()) + ".txt";
             exfilFile = new File(SD.open(filename, FILE_WRITE));
             request->_tempObject = (void *)exfilFile;
-            
+
             snprintf(exfil_overlay_title, sizeof(exfil_overlay_title), "POST EXFIL");
             snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Receiving: 0%%");
             show_overlay_exfil = true;
             exfil_overlay_finished = false;
         }
-        
+
         if (exfilFile && *exfilFile) {
             exfilFile->write(data, len);
         }
-        
+
         if (total > 0) {
             int progress = (int)((float)(index + len) / total * 100.0f);
             snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Receiving: %d%%", progress);
-            show_overlay_exfil = true; 
+            show_overlay_exfil = true;
         }
-        
+
         if (index + len == total) {
             if (exfilFile) {
                 exfilFile->close();
@@ -630,8 +625,8 @@ void web_server_init(void) {
     if (active) return;
 
     Serial.println("[WEB] Starting web server...");
-    Serial.printf("[MEM] Before starting - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
-                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+    Serial.printf("[MEM] Before starting - Free internal heap: %u bytes, DMA heap: %u bytes\n",
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 
     WiFi.mode(WIFI_AP);
@@ -659,8 +654,8 @@ void web_server_init(void) {
     }
 
     active = true;
-    Serial.printf("[MEM] After starting - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
-                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+    Serial.printf("[MEM] After starting - Free internal heap: %u bytes, DMA heap: %u bytes\n",
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 }
 
@@ -840,7 +835,7 @@ void web_server_loop(void) {
     if (exfil_overlay_finished) {
         if (overlay_finished_time == 0) {
             overlay_finished_time = millis();
-        } else if (millis() - overlay_finished_time > 4000) { 
+        } else if (millis() - overlay_finished_time > 4000) {
             exfil_overlay_finished = false;
             overlay_finished_time = 0;
             action_overlay_hide();
@@ -858,8 +853,8 @@ void web_server_stop(void) {
     if (!active) return;
 
     Serial.println("[WEB] Stopping web server...");
-    Serial.printf("[MEM] Before stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
-                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+    Serial.printf("[MEM] Before stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n",
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 
     ws.closeAll();
@@ -868,9 +863,7 @@ void web_server_stop(void) {
     vTaskDelay(pdMS_TO_TICKS(100));
 
     if (recon_is_bitgotchi_active()) {
-        // Bitgotchi promiscuous callback hâlâ kayıtlı; WiFi.mode(WIFI_OFF) çağırmak
-        // callback ateşlenirken heap corruption'a neden olur.
-        // Bitgotchi'nin ihtiyaç duyduğu modu geri yükle.
+
         WiFi.mode(WIFI_AP_STA);
         vTaskDelay(pdMS_TO_TICKS(100));
         esp_wifi_set_promiscuous(true);
@@ -882,8 +875,8 @@ void web_server_stop(void) {
 
     active = false;
     Serial.println("[WEB] Server stopped");
-    Serial.printf("[MEM] After stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
-                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+    Serial.printf("[MEM] After stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n",
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 }
 

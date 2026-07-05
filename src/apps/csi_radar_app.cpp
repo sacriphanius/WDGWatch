@@ -22,7 +22,7 @@
 #define SWEEP_TRAILS 30
 #define MAX_TARGET_DOTS 4
 
-#define HISTORY_LEN 30      
+#define HISTORY_LEN 30
 #define SUBCARRIERS 64
 
 struct WifiApTarget {
@@ -66,7 +66,7 @@ static volatile bool new_csi_data = false;
 static float csi_history[HISTORY_LEN][SUBCARRIERS];
 static int csi_history_idx = 0;
 static int csi_history_count = 0;
-static float dynamic_threshold = 0.15f; 
+static float dynamic_threshold = 0.15f;
 
 static float imu_roll = 0, imu_pitch = 0, imu_yaw = 0;
 static float last_roll = 0, last_pitch = 0, last_yaw = 0;
@@ -99,7 +99,7 @@ static void wifi_hop_task(void *pvParameters) {
             if (current_wifi_channel != locked_ap.channel) {
                 esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
                 current_wifi_channel = locked_ap.channel;
-                Serial.printf("[CSI RADAR] [*] Lock AP: %02X:%02X:%02X on Ch %d\n", 
+                Serial.printf("[CSI RADAR] [*] Lock AP: %02X:%02X:%02X on Ch %d\n",
                     locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
             }
             vTaskDelay(pdMS_TO_TICKS(25));
@@ -126,7 +126,6 @@ static void console_log(const char *format, ...) {
 
     Serial.printf("[CSI RADAR] %s\n", buf);
 
-    
     if (console_line_count < CONSOLE_LINES) {
         strncpy(console_buffer[console_line_count], buf, 63);
         console_buffer[console_line_count][63] = '\0';
@@ -139,7 +138,6 @@ static void console_log(const char *format, ...) {
         console_buffer[CONSOLE_LINES - 1][63] = '\0';
     }
 
-    
     if (lbl_console) {
         char total_buf[256] = "";
         for (int i = 0; i < console_line_count; i++) {
@@ -157,7 +155,7 @@ static void csi_imu_cb(uint8_t sensor_id, uint8_t *data_ptr, uint32_t len, uint6
     bhy2_quaternion_to_euler(data_ptr, &roll, &pitch, &yaw);
     imu_roll = roll;
     imu_pitch = pitch;
-    imu_yaw = -yaw; 
+    imu_yaw = -yaw;
 
     if (!imu_calibrated) {
         base_yaw = imu_yaw;
@@ -167,7 +165,7 @@ static void csi_imu_cb(uint8_t sensor_id, uint8_t *data_ptr, uint32_t len, uint6
 
 static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
     if (!ap_locked) {
-        
+
         if (info->rx_ctrl.rssi > -95) {
             memcpy(locked_ap.mac, info->mac, 6);
             locked_ap.rssi = info->rx_ctrl.rssi;
@@ -178,7 +176,6 @@ static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
         return;
     }
 
-    
     if (memcmp(info->mac, locked_ap.mac, 6) != 0) {
         return;
     }
@@ -194,7 +191,6 @@ static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
 static float compute_motion_score(void) {
     if (csi_history_count < 10) return 0.0f;
 
-    
     float d_roll = fabsf(imu_roll - last_roll);
     float d_pitch = fabsf(imu_pitch - last_pitch);
     float d_yaw = fabsf(imu_yaw - last_yaw);
@@ -203,35 +199,31 @@ static float compute_motion_score(void) {
     last_pitch = imu_pitch;
     last_yaw = imu_yaw;
 
-    
     if (d_roll > 1.8f || d_pitch > 1.8f || d_yaw > 2.0f) {
         imu_moving = true;
         return 0.0f;
     }
     imu_moving = false;
 
-    
     float total_cv = 0.0f;
     int active_subs = 0;
 
     for (int s = 0; s < SUBCARRIERS; s++) {
-        
+
         float sum = 0.0f;
         for (int h = 0; h < csi_history_count; h++) {
             sum += csi_history[h][s];
         }
         float mean = sum / csi_history_count;
-        if (mean < 0.5f) continue; 
+        if (mean < 0.5f) continue;
 
-        
         float var_sum = 0.0f;
         for (int h = 0; h < csi_history_count; h++) {
             float diff = csi_history[h][s] - mean;
             var_sum += diff * diff;
         }
         float stddev = sqrtf(var_sum / csi_history_count);
-        
-        
+
         total_cv += (stddev / mean);
         active_subs++;
     }
@@ -243,15 +235,13 @@ static float compute_motion_score(void) {
 static void update_loop(lv_timer_t *timer) {
     (void)timer;
 
-    
     power_hal_reset_activity();
 
-    
     bool processed_new_data = false;
     if (new_csi_data) {
         new_csi_data = false;
         processed_new_data = true;
-        
+
         int8_t temp_buf[SUBCARRIERS * 2];
         memcpy(temp_buf, (void*)raw_csi_buffer, SUBCARRIERS * 2);
 
@@ -268,13 +258,11 @@ static void update_loop(lv_timer_t *timer) {
         }
     }
 
-    
     sweep_angle += 8.0f;
     if (sweep_angle >= 360.0f) sweep_angle -= 360.0f;
 
     float heading_rad = (imu_yaw - base_yaw) * 3.141592f / 180.0f;
 
-    
     for (int i = 0; i < SWEEP_TRAILS; i++) {
         float line_angle = sweep_angle - (i * 1.2f);
         float line_rad = (line_angle - 90.0f) * 3.141592f / 180.0f;
@@ -287,7 +275,6 @@ static void update_loop(lv_timer_t *timer) {
         lv_line_set_points(sweep_lines[i], sweep_pts[i], 2);
     }
 
-    
     static uint32_t last_status_update_time = 0;
     bool should_update_status = processed_new_data || (millis() - last_status_update_time > 200);
 
@@ -305,7 +292,6 @@ static void update_loop(lv_timer_t *timer) {
             lv_label_set_text(lbl_status, status_buf);
             lv_obj_set_style_text_color(lbl_status, G, 0);
 
-            
             bool is_peak = false;
             if (motion_score > dynamic_threshold) {
                 if (motion_score > last_motion_score) {
@@ -319,15 +305,13 @@ static void update_loop(lv_timer_t *timer) {
             }
             last_motion_score = motion_score;
 
-            
             if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
                 last_target_plot_time = millis();
 
                 float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
                 if (norm_score > 1.0f) norm_score = 1.0f;
-                float dist = RADAR_R * (1.0f - (norm_score * 0.7f)); 
+                float dist = RADAR_R * (1.0f - (norm_score * 0.7f));
 
-                
                 int idx = target_dot_index;
                 target_angles[idx] = sweep_angle;
                 target_dists[idx] = dist;
@@ -342,15 +326,14 @@ static void update_loop(lv_timer_t *timer) {
         }
     }
 
-    
     for (int i = 0; i < MAX_TARGET_DOTS; i++) {
         if (target_opacities[i] > 0) {
-            target_opacities[i] -= 8.0f; 
+            target_opacities[i] -= 8.0f;
             if (target_opacities[i] <= 0) {
                 target_opacities[i] = 0;
                 lv_obj_add_flag(target_dots[i], LV_OBJ_FLAG_HIDDEN);
             } else {
-                
+
                 float target_rad = (target_angles[i] - 90.0f) * 3.141592f / 180.0f;
                 float final_target_rad = target_rad - heading_rad;
 
@@ -362,7 +345,6 @@ static void update_loop(lv_timer_t *timer) {
         }
     }
 
-    
     if (ap_locked && (millis() - last_packet_time > 4000)) {
         console_log("[?] Lost lock. Re-scanning...");
         ap_locked = false;
@@ -396,7 +378,6 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
-    
     ap_locked = false;
     memset(locked_ap.mac, 0, 6);
     locked_ap.rssi = -127;
@@ -413,14 +394,12 @@ void csi_radar_app_create(lv_obj_t *parent) {
     score_was_rising = false;
     last_target_plot_time = 0;
 
-    
     lbl_title = lv_label_create(scr);
     lv_label_set_text(lbl_title, "[ HUMAN RADAR ]");
     lv_obj_set_style_text_color(lbl_title, G, 0);
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_20, 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_LEFT, SAFE_LEFT, SAFE_TOP + 8);
 
-    
     btn_cancel = lv_button_create(scr);
     lv_obj_set_size(btn_cancel, 90, 40);
     lv_obj_set_pos(btn_cancel, SCREEN_WIDTH - SAFE_RIGHT - 90, SAFE_TOP);
@@ -436,16 +415,14 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_cancel, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_cancel);
 
-    
     lv_obj_t *radar_bg = lv_obj_create(scr);
     lv_obj_remove_style_all(radar_bg);
     lv_obj_set_size(radar_bg, RADAR_R * 2, RADAR_R * 2);
     lv_obj_set_pos(radar_bg, CENTER_X - RADAR_R, CENTER_Y - RADAR_R);
     lv_obj_set_style_bg_color(radar_bg, G, 0);
-    lv_obj_set_style_bg_opa(radar_bg, 15, 0); 
+    lv_obj_set_style_bg_opa(radar_bg, 15, 0);
     lv_obj_set_style_radius(radar_bg, LV_RADIUS_CIRCLE, 0);
 
-    
     for (int i = 0; i < 3; i++) {
         radar_rings[i] = lv_arc_create(scr);
         lv_obj_remove_style_all(radar_rings[i]);
@@ -454,11 +431,10 @@ void csi_radar_app_create(lv_obj_t *parent) {
         lv_arc_set_bg_angles(radar_rings[i], 0, 360);
         lv_obj_set_style_arc_width(radar_rings[i], 1, LV_PART_MAIN);
         lv_obj_set_style_arc_color(radar_rings[i], G, LV_PART_MAIN);
-        lv_obj_set_style_arc_opa(radar_rings[i], 180 - i * 50, LV_PART_MAIN); 
+        lv_obj_set_style_arc_opa(radar_rings[i], 180 - i * 50, LV_PART_MAIN);
         lv_obj_set_pos(radar_rings[i], CENTER_X - size / 2, CENTER_Y - size / 2);
     }
 
-    
     static lv_point_precise_t lh_pts[2], lv_pts[2];
     lh_pts[0].x = CENTER_X - RADAR_R; lh_pts[0].y = CENTER_Y;
     lh_pts[1].x = CENTER_X + RADAR_R; lh_pts[1].y = CENTER_Y;
@@ -476,41 +452,38 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_line_color(cross_lines[1], G, 0);
     lv_obj_set_style_line_opa(cross_lines[1], 80, 0);
 
-    
     for (int i = 0; i < SWEEP_TRAILS; i++) {
         sweep_lines[i] = lv_line_create(scr);
         sweep_pts[i][0].x = CENTER_X; sweep_pts[i][0].y = CENTER_Y;
         sweep_pts[i][1].x = CENTER_X; sweep_pts[i][1].y = CENTER_Y;
         lv_line_set_points(sweep_lines[i], sweep_pts[i], 2);
-        
+
         if (i == 0) {
-            lv_obj_set_style_line_width(sweep_lines[i], 3, 0); 
+            lv_obj_set_style_line_width(sweep_lines[i], 3, 0);
             lv_obj_set_style_line_color(sweep_lines[i], G, 0);
             lv_obj_set_style_line_opa(sweep_lines[i], 255, 0);
         } else {
-            lv_obj_set_style_line_width(sweep_lines[i], 4, 0); 
+            lv_obj_set_style_line_width(sweep_lines[i], 4, 0);
             lv_obj_set_style_line_color(sweep_lines[i], D, 0);
-            
+
             float factor = (float)(SWEEP_TRAILS - i) / SWEEP_TRAILS;
-            uint8_t line_opa = (uint8_t)(160.0f * factor * factor); 
+            uint8_t line_opa = (uint8_t)(160.0f * factor * factor);
             lv_obj_set_style_line_opa(sweep_lines[i], line_opa, 0);
         }
     }
 
-    
     for (int i = 0; i < MAX_TARGET_DOTS; i++) {
         target_dots[i] = lv_obj_create(scr);
         lv_obj_set_size(target_dots[i], 12, 12);
         lv_obj_set_style_bg_color(target_dots[i], lv_color_hex(0xFF8800), 0);
         lv_obj_set_style_bg_opa(target_dots[i], LV_OPA_COVER, 0);
         lv_obj_set_style_radius(target_dots[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_color(target_dots[i], G, 0); 
+        lv_obj_set_style_border_color(target_dots[i], G, 0);
         lv_obj_set_style_border_width(target_dots[i], 1, 0);
         lv_obj_add_flag(target_dots[i], LV_OBJ_FLAG_HIDDEN);
         target_opacities[i] = 0;
     }
 
-    
     lbl_console = lv_label_create(scr);
     lv_obj_set_size(lbl_console, 360, 95);
     lv_obj_set_pos(lbl_console, SAFE_LEFT, 365);
@@ -519,11 +492,10 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_border_color(lbl_console, D, 0);
     lv_obj_set_style_border_width(lbl_console, 1, 0);
     lv_obj_set_style_pad_all(lbl_console, 6, 0);
-    lv_obj_set_style_bg_color(lbl_console, DK, 0); 
+    lv_obj_set_style_bg_color(lbl_console, DK, 0);
     lv_obj_set_style_bg_opa(lbl_console, LV_OPA_COVER, 0);
     lv_label_set_text(lbl_console, "INITIALIZING...");
 
-    
     lv_obj_t *btn_redetect = lv_button_create(scr);
     lv_obj_set_size(btn_redetect, 110, 30);
     lv_obj_set_pos(btn_redetect, SAFE_LEFT, 330);
@@ -540,7 +512,6 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_redetect, &lv_font_montserrat_12, 0);
     lv_obj_center(lbl_redetect);
 
-    
     lbl_status = lv_label_create(scr);
     lv_obj_set_size(lbl_status, 360, 20);
     lv_obj_set_pos(lbl_status, SAFE_LEFT, 465);
@@ -548,19 +519,16 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_status, &lv_font_montserrat_12, 0);
     lv_label_set_text(lbl_status, "IMU: INITIALIZING");
 
-    
     instance.sensor.configure(SensorBHI260AP::GAME_ROTATION_VECTOR, 50.0f, 0);
     instance.sensor.onResultEvent(SensorBHI260AP::GAME_ROTATION_VECTOR, csi_imu_cb);
     imu_active = true;
 
-    
     was_wifi_on = (WiFi.getMode() != WIFI_OFF);
     if (!was_wifi_on) {
         WiFi.mode(WIFI_STA);
         delay(100);
     }
 
-    
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
@@ -588,45 +556,39 @@ void csi_radar_app_create(lv_obj_t *parent) {
 }
 
 void csi_radar_app_update(void) {
-    
+
 }
 
 void csi_radar_app_destroy(void) {
-    // 1. LVGL timer'ı ilk durdur — update_loop() artık çalışmaz
+
     if (update_timer) {
         lv_timer_delete(update_timer);
         update_timer = nullptr;
     }
 
-    // 2. Tüm Wi-Fi callback'leri kapat — artık veri interrupt'ı gelmez
     esp_wifi_set_csi(false);
     esp_wifi_set_csi_rx_cb(nullptr, nullptr);
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
 
-    // 3. Son interrupt'ların tamamlanması için bekle
     vTaskDelay(pdMS_TO_TICKS(50));
 
-    // 4. Şimdi task'i güvenle sonlandır (flag üzerinden kendisi vTaskDelete(NULL) çağırır)
     if (wifi_hop_task_handle) {
         wifi_hop_task_running = false;
-        // Task'in döngüden çıkıp silinmesi için makul bir süre bekle
+
         vTaskDelay(pdMS_TO_TICKS(100));
         wifi_hop_task_handle = nullptr;
     }
 
-    // 5. IMU kapat
     if (imu_active) {
         instance.sensor.configure(SensorBHI260AP::GAME_ROTATION_VECTOR, 0, 0);
         imu_active = false;
     }
 
-    // 6. Wi-Fi modunu kapat
     if (!was_wifi_on) {
         WiFi.mode(WIFI_OFF);
     }
 
-    // 7. Pointer'ları sıfırla
     scr = nullptr;
     lbl_title = btn_cancel = lbl_status = lbl_console = nullptr;
     for (int i = 0; i < 3; i++) radar_rings[i] = nullptr;

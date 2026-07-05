@@ -97,19 +97,30 @@ static const AirportPreset airport_db[] = {
 static const int AIRPORT_DB_COUNT = (int)(sizeof(airport_db) / sizeof(airport_db[0]));
 
 static lv_obj_t* adsb_overlay    = nullptr;
-static lv_obj_t* adsb_data_panel = nullptr;
-static lv_obj_t* adsb_lbl_page   = nullptr;
 static lv_obj_t* adsb_lbl_title  = nullptr;
-static lv_obj_t* adsb_lbl_data   = nullptr;
 #define ADSB_SWEEP_TRAILS 5
 static lv_obj_t* adsb_sweep_lines[ADSB_SWEEP_TRAILS] = {};
 static lv_point_precise_t adsb_sweep_trail_pts[ADSB_SWEEP_TRAILS][2];
-static lv_obj_t* adsb_ac_dot     = nullptr;
+static lv_obj_t* adsb_ac_dots[4]     = {nullptr, nullptr, nullptr, nullptr};
+static lv_obj_t* adsb_col_panels[4]  = {nullptr, nullptr, nullptr, nullptr};
+static lv_obj_t* adsb_col_lbls[4]    = {nullptr, nullptr, nullptr, nullptr};
 static lv_timer_t* adsb_radar_timer  = nullptr;
 static lv_timer_t* adsb_update_timer = nullptr;
-static int  adsb_current_page = 0;
 static float adsb_sweep_angle = 0.0f;
 static char adsb_airport_label[32] = "";
+
+struct AdsbColumnState {
+    char flight[16];
+    uint32_t last_seen;
+    lv_color_t color;
+    lv_color_t border_color;
+};
+static AdsbColumnState adsb_col_states[4] = {
+    {"", 0, lv_color_hex(0x00FF66), lv_color_hex(0x003311)},
+    {"", 0, lv_color_hex(0xFFB300), lv_color_hex(0x332200)},
+    {"", 0, lv_color_hex(0x00E5FF), lv_color_hex(0x002B33)},
+    {"", 0, lv_color_hex(0xE040FB), lv_color_hex(0x2B0033)}
+};
 
 static lv_obj_t* create_modal(const char* title_text) {
     lv_obj_t* modal = lv_obj_create(scr);
@@ -119,13 +130,13 @@ static lv_obj_t* create_modal(const char* title_text) {
     lv_obj_set_style_border_color(modal, G, 0);
     lv_obj_set_style_border_width(modal, 2, 0);
     lv_obj_set_style_radius(modal, 0, 0);
-    
+
     lv_obj_t* lbl = lv_label_create(modal);
     lv_label_set_text(lbl, title_text);
     lv_obj_set_style_text_color(lbl, G, 0);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
     lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, -10);
-    
+
     return modal;
 }
 
@@ -158,7 +169,14 @@ static void adsb_destroy_overlay(void) {
     if (adsb_radar_timer)  { lv_timer_delete(adsb_radar_timer);  adsb_radar_timer  = nullptr; }
     if (adsb_update_timer) { lv_timer_delete(adsb_update_timer); adsb_update_timer = nullptr; }
     if (adsb_overlay)      { lv_obj_delete(adsb_overlay);        adsb_overlay      = nullptr; }
-    adsb_data_panel = adsb_lbl_page = adsb_lbl_title = adsb_lbl_data = adsb_ac_dot = nullptr;
+    adsb_lbl_title = nullptr;
+    for (int i = 0; i < 4; i++) {
+        adsb_ac_dots[i] = nullptr;
+        adsb_col_panels[i] = nullptr;
+        adsb_col_lbls[i] = nullptr;
+        adsb_col_states[i].flight[0] = '\0';
+        adsb_col_states[i].last_seen = 0;
+    }
     for (int i = 0; i < ADSB_SWEEP_TRAILS; i++) {
         adsb_sweep_lines[i] = nullptr;
     }
@@ -173,52 +191,116 @@ static void adsb_close_cb(lv_event_t *e) {
     adsb_destroy_overlay();
 }
 
-static void adsb_prev_cb(lv_event_t *e) { (void)e; haptic_click(); adsb_current_page = (adsb_current_page + 3) % 4; }
-static void adsb_next_cb(lv_event_t *e) { (void)e; haptic_click(); adsb_current_page = (adsb_current_page + 1) % 4; }
-
 static void adsb_render_page(void) {
-    if (!adsb_lbl_data || !adsb_lbl_page || !adsb_lbl_title) return;
-    char page_txt[12]; snprintf(page_txt, sizeof(page_txt), "PAGE %d / 4", adsb_current_page + 1);
-    lv_label_set_text(adsb_lbl_page, page_txt);
-    char title_buf[48]; snprintf(title_buf, sizeof(title_buf), "[ ADS-B ] %s", adsb_airport_label);
+    if (!adsb_col_lbls[0] || !adsb_lbl_title) return;
+
+    char title_buf[48];
+    snprintf(title_buf, sizeof(title_buf), "[ ADS-B ] %s", adsb_airport_label);
     lv_label_set_text(adsb_lbl_title, title_buf);
 
-    if (!recon_adsb_has_aircraft()) {
-        if (adsb_ac_dot) lv_obj_add_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN);
-        char sb[96]; snprintf(sb, sizeof(sb), "#%s %s#", RC_D, recon_get_adsb_status());
-        lv_label_set_recolor(adsb_lbl_data, true);
-        lv_label_set_text(adsb_lbl_data, sb); return;
-    }
-    const AdsbAircraft* ac = recon_get_adsb_aircraft();
+    int bg_count = recon_get_adsb_aircraft_count();
+    uint32_t now = millis();
 
-    if (adsb_ac_dot) {
-        float pixel_dist = (ac->distance / 50.0f) * 105.0f;
-        if (pixel_dist > 105.0f) pixel_dist = 105.0f;
-        
-        float angle_rad = (ac->bearing - 90.0f) * (float)M_PI / 180.0f;
-        int ac_x = 205 + (int)(pixel_dist * cosf(angle_rad));
-        int ac_y = 178 + (int)(pixel_dist * sinf(angle_rad));
-        
-        lv_obj_set_pos(adsb_ac_dot, ac_x - 4, ac_y - 4);
-        
-        bool emerg_sq = (strcmp(ac->squawk,"7500")==0 || strcmp(ac->squawk,"7600")==0 || strcmp(ac->squawk,"7700")==0);
-        lv_obj_set_style_bg_color(adsb_ac_dot, emerg_sq ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0); 
+    for (int i = 0; i < bg_count && i < 4; i++) {
+        const AdsbAircraft* ac = recon_get_adsb_aircraft(i);
+        if (!ac) continue;
+
+        int slot = -1;
+        for (int s = 0; s < 4; s++) {
+            if (adsb_col_states[s].flight[0] != '\0' && strcmp(adsb_col_states[s].flight, ac->flight) == 0) {
+                slot = s;
+                break;
+            }
+        }
+
+        if (slot == -1) {
+            for (int s = 0; s < 4; s++) {
+                if (adsb_col_states[s].flight[0] == '\0' || (now - adsb_col_states[s].last_seen > 15000)) {
+                    slot = s;
+                    strncpy(adsb_col_states[s].flight, ac->flight, sizeof(adsb_col_states[s].flight)-1);
+                    adsb_col_states[s].flight[sizeof(adsb_col_states[s].flight)-1] = '\0';
+                    break;
+                }
+            }
+        }
+
+        if (slot != -1) {
+            adsb_col_states[slot].last_seen = now;
+        }
     }
 
-    bool emerg = (strcmp(ac->squawk,"7500")==0 || strcmp(ac->squawk,"7600")==0 || strcmp(ac->squawk,"7700")==0);
-    lv_obj_set_style_text_color(adsb_lbl_title, emerg ? lv_color_hex(0xFF3300) : G, 0);
-    char buf[256]; lv_label_set_recolor(adsb_lbl_data, true);
-    switch (adsb_current_page) {
-        case 0: snprintf(buf,sizeof(buf),"#%s FLT:# %s\n#%s REG:# %s\n#%s TYPE:# %s\n#%s ROUTE:# %s\n#%s DIST:# %.1f km",RC_G,ac->flight,RC_G,ac->reg,RC_G,ac->type,RC_G,ac->route,RC_G,ac->distance); break;
-        case 1: snprintf(buf,sizeof(buf),"#%s ALT:# %d ft\n#%s SPD:# %.0f kt\n#%s V/S:# %+d ft/m\n#%s HDG:# %.0f deg",RC_G,ac->alt_baro,RC_G,(double)ac->gs,RC_G,ac->baro_rate,RC_G,(double)ac->true_heading); break;
-        case 2: snprintf(buf,sizeof(buf),"#%s SQUAWK:# %s\n#%s EMERG:# %s",RC_G,ac->squawk,RC_G,emerg?"#FF3300 EMERGENCY#":ac->emergency); break;
-        default: snprintf(buf,sizeof(buf),"#%s --- RAW ---#\n#%s FLT:# %-10s\n#%s SQK:# %s\n#%s ALT:# %d\n#%s GS:#  %.0f\n#%s HDG:# %.0f",RC_D,RC_G,ac->flight,RC_G,ac->squawk,RC_G,ac->alt_baro,RC_G,(double)ac->gs,RC_G,(double)ac->true_heading); break;
+    const char* hex_colors[] = {"00FF66", "FFB300", "00E5FF", "E040FB"};
+    bool any_emerg = false;
+
+    for (int slot = 0; slot < 4; slot++) {
+        if (adsb_col_states[slot].flight[0] == '\0' || (now - adsb_col_states[slot].last_seen > 15000)) {
+            adsb_col_states[slot].flight[0] = '\0';
+            if (adsb_col_panels[slot]) {
+                lv_obj_set_style_border_color(adsb_col_panels[slot], lv_color_hex(0x222222), 0);
+            }
+            if (adsb_col_lbls[slot]) {
+                lv_label_set_text(adsb_col_lbls[slot], "[EMPTY]\n---\n---\n---");
+                lv_obj_set_style_text_color(adsb_col_lbls[slot], lv_color_hex(0x555555), 0);
+            }
+            if (adsb_ac_dots[slot]) {
+                lv_obj_add_flag(adsb_ac_dots[slot], LV_OBJ_FLAG_HIDDEN);
+            }
+        } else {
+            const AdsbAircraft* found_ac = nullptr;
+            for (int i = 0; i < bg_count; i++) {
+                const AdsbAircraft* ac = recon_get_adsb_aircraft(i);
+                if (ac && strcmp(ac->flight, adsb_col_states[slot].flight) == 0) {
+                    found_ac = ac;
+                    break;
+                }
+            }
+
+            if (found_ac) {
+                if (strcmp(found_ac->squawk, "7500") == 0 || strcmp(found_ac->squawk, "7600") == 0 || strcmp(found_ac->squawk, "7700") == 0 || strcmp(found_ac->emergency, "none") != 0) {
+                    any_emerg = true;
+                }
+
+                if (adsb_col_panels[slot]) {
+                    lv_obj_set_style_border_color(adsb_col_panels[slot], adsb_col_states[slot].border_color, 0);
+                }
+
+                if (adsb_col_lbls[slot]) {
+                    char text_buf[128];
+                    snprintf(text_buf, sizeof(text_buf),
+                             "#%s %s\n"
+                             "%.1f km\n"
+                             "%d ft\n"
+                             "%.0f kt#",
+                             hex_colors[slot], found_ac->flight,
+                             found_ac->distance,
+                             found_ac->alt_baro,
+                             (double)found_ac->gs);
+                    lv_label_set_recolor(adsb_col_lbls[slot], true);
+                    lv_label_set_text(adsb_col_lbls[slot], text_buf);
+                }
+
+                if (adsb_ac_dots[slot]) {
+                    float pixel_dist = (found_ac->distance / 50.0f) * 115.0f;
+                    if (pixel_dist > 115.0f) pixel_dist = 115.0f;
+
+                    float angle_rad = (found_ac->bearing - 90.0f) * (float)M_PI / 180.0f;
+                    int ac_x = 205 + (int)(pixel_dist * cosf(angle_rad));
+                    int ac_y = 185 + (int)(pixel_dist * sinf(angle_rad));
+
+                    lv_obj_set_pos(adsb_ac_dots[slot], ac_x - 6, ac_y - 6);
+                }
+            } else {
+                if (adsb_col_panels[slot]) {
+                    lv_obj_set_style_border_color(adsb_col_panels[slot], lv_color_hex(0x444444), 0);
+                }
+            }
+        }
     }
-    lv_label_set_text(adsb_lbl_data, buf);
+
+    lv_obj_set_style_text_color(adsb_lbl_title, any_emerg ? lv_color_hex(0xFF3300) : G, 0);
 }
 
 static void adsb_radar_cb(lv_timer_t*) {
-    
     for (int i = ADSB_SWEEP_TRAILS - 1; i > 0; i--) {
         adsb_sweep_trail_pts[i][0] = adsb_sweep_trail_pts[i-1][0];
         adsb_sweep_trail_pts[i][1] = adsb_sweep_trail_pts[i-1][1];
@@ -227,10 +309,9 @@ static void adsb_radar_cb(lv_timer_t*) {
         }
     }
 
-    
-    adsb_sweep_angle += 4.0f; if (adsb_sweep_angle >= 360.0f) adsb_sweep_angle -= 360.0f;
-    static const int CX=205, CY=178, R=105;
-    float rad = adsb_sweep_angle * (float)M_PI / 180.0f;
+    adsb_sweep_angle += 3.5f; if (adsb_sweep_angle >= 360.0f) adsb_sweep_angle -= 360.0f;
+    static const int CX=205, CY=185, R=115;
+    float rad = (adsb_sweep_angle - 90.0f) * (float)M_PI / 180.0f;
     adsb_sweep_trail_pts[0][0].x = CX; adsb_sweep_trail_pts[0][0].y = CY;
     adsb_sweep_trail_pts[0][1].x = (lv_value_precise_t)(CX + R * cosf(rad));
     adsb_sweep_trail_pts[0][1].y = (lv_value_precise_t)(CY + R * sinf(rad));
@@ -238,20 +319,22 @@ static void adsb_radar_cb(lv_timer_t*) {
         lv_line_set_points(adsb_sweep_lines[0], adsb_sweep_trail_pts[0], 2);
     }
 
-    
     static int blink_cnt = 0;
     blink_cnt++;
-    if (adsb_ac_dot) {
-        if (recon_adsb_has_aircraft()) {
-            if (blink_cnt % 5 == 0) {
-                if (lv_obj_has_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN)) {
-                    lv_obj_clear_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN);
-                } else {
-                    lv_obj_add_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN);
+    uint32_t now = millis();
+    for (int s = 0; s < 4; s++) {
+        if (adsb_ac_dots[s]) {
+            if (adsb_col_states[s].flight[0] != '\0' && (now - adsb_col_states[s].last_seen <= 15000)) {
+                if (blink_cnt % 10 == 0) {
+                    if (lv_obj_has_flag(adsb_ac_dots[s], LV_OBJ_FLAG_HIDDEN)) {
+                        lv_obj_clear_flag(adsb_ac_dots[s], LV_OBJ_FLAG_HIDDEN);
+                    } else {
+                        lv_obj_add_flag(adsb_ac_dots[s], LV_OBJ_FLAG_HIDDEN);
+                    }
                 }
+            } else {
+                lv_obj_add_flag(adsb_ac_dots[s], LV_OBJ_FLAG_HIDDEN);
             }
-        } else {
-            lv_obj_add_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN);
         }
     }
 }
@@ -260,7 +343,7 @@ static void adsb_update_cb(lv_timer_t*) { adsb_render_page(); }
 
 static void adsb_open_overlay(const char* airport_name, double lat, double lon) {
     adsb_destroy_overlay();
-    adsb_current_page = 0; adsb_sweep_angle = 0.0f;
+    adsb_sweep_angle = 0.0f;
     strncpy(adsb_airport_label, airport_name, sizeof(adsb_airport_label)-1);
 
     adsb_overlay = lv_obj_create(scr);
@@ -271,64 +354,81 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
     lv_obj_set_style_bg_opa(adsb_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(adsb_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    static const int CX=205, CY=178, R=105;
+    static const int CX=205, CY=185, R=115;
 
     adsb_lbl_title = lv_label_create(adsb_overlay);
     lv_obj_set_style_text_font(adsb_lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(adsb_lbl_title, G, 0);
-    lv_obj_align(adsb_lbl_title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
+    lv_obj_align(adsb_lbl_title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 8);
 
     lv_obj_t* btn_close = lv_button_create(adsb_overlay);
-    lv_obj_set_size(btn_close, 100, 42);
-    lv_obj_set_pos(btn_close, SAFE_LEFT+5, SAFE_TOP-2);
+    lv_obj_set_size(btn_close, 90, 40);
+    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 90, SAFE_TOP + 2);
     lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
     lv_obj_set_style_border_width(btn_close, 1, 0);
-    lv_obj_set_style_radius(btn_close, 0, 0);
+    lv_obj_set_style_radius(btn_close, 8, 0);
     lv_obj_add_event_cb(btn_close, adsb_close_cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* cl = lv_label_create(btn_close);
-    lv_label_set_text(cl, LV_SYMBOL_CLOSE " CLOSE");
+    lv_label_set_text(cl, "CLOSE");
     lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
-    lv_obj_set_style_text_font(cl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
     lv_obj_center(cl);
 
-    for (int i = 1; i <= 3; i++) {
-        int rr = (R * i) / 3;
+    lv_obj_t *radar_bg = lv_obj_create(adsb_overlay);
+    lv_obj_remove_style_all(radar_bg);
+    lv_obj_set_size(radar_bg, R * 2, R * 2);
+    lv_obj_set_pos(radar_bg, CX - R, CY - R);
+    lv_obj_set_style_bg_color(radar_bg, G, 0);
+    lv_obj_set_style_bg_opa(radar_bg, 15, 0);
+    lv_obj_set_style_radius(radar_bg, LV_RADIUS_CIRCLE, 0);
+    lv_obj_clear_flag(radar_bg, LV_OBJ_FLAG_CLICKABLE);
+
+    for (int i = 0; i < 3; i++) {
+        int size = (R * 2) * (i + 1) / 3;
         lv_obj_t* ring = lv_arc_create(adsb_overlay);
+        lv_obj_remove_style_all(ring);
         lv_arc_set_bg_angles(ring, 0, 360);
-        lv_arc_set_value(ring, 360);
-        lv_obj_set_size(ring, rr*2, rr*2);
-        lv_obj_set_pos(ring, CX-rr, CY-rr);
-        lv_obj_set_style_arc_color(ring, lv_color_hex(0x003030), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(ring, lv_color_hex(0x000000), LV_PART_INDICATOR);
+        lv_obj_set_size(ring, size, size);
         lv_obj_set_style_arc_width(ring, 1, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(ring, 0, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB); 
+        lv_obj_set_style_arc_color(ring, G, LV_PART_MAIN);
+        lv_obj_set_style_arc_opa(ring, 180 - i * 50, LV_PART_MAIN);
+        lv_obj_set_pos(ring, CX - size / 2, CY - size / 2);
         lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
     }
 
-    static lv_point_precise_t cv[2] = {{CX,CY-R},{CX,CY+R}};
+    static lv_point_precise_t cv[2] = {{CX, CY - R}, {CX, CY + R}};
     lv_obj_t* lv = lv_line_create(adsb_overlay);
     lv_line_set_points(lv, cv, 2);
-    lv_obj_set_style_line_color(lv, lv_color_hex(0x003030), 0);
+    lv_obj_set_style_line_color(lv, G, 0);
     lv_obj_set_style_line_width(lv, 1, 0);
+    lv_obj_set_style_line_opa(lv, 80, 0);
 
-    static lv_point_precise_t ch[2] = {{CX-R,CY},{CX+R,CY}};
+    static lv_point_precise_t ch[2] = {{CX - R, CY}, {CX + R, CY}};
     lv_obj_t* lh = lv_line_create(adsb_overlay);
     lv_line_set_points(lh, ch, 2);
-    lv_obj_set_style_line_color(lh, lv_color_hex(0x003030), 0);
+    lv_obj_set_style_line_color(lh, G, 0);
     lv_obj_set_style_line_width(lh, 1, 0);
+    lv_obj_set_style_line_opa(lh, 80, 0);
 
-    uint8_t opacities[] = {200, 130, 80, 40, 20};
-    for (int i = ADSB_SWEEP_TRAILS - 1; i >= 0; i--) {
+    for (int i = 0; i < ADSB_SWEEP_TRAILS; i++) {
         adsb_sweep_lines[i] = lv_line_create(adsb_overlay);
         adsb_sweep_trail_pts[i][0] = {CX, CY};
         adsb_sweep_trail_pts[i][1] = {CX, CY};
         lv_line_set_points(adsb_sweep_lines[i], adsb_sweep_trail_pts[i], 2);
-        lv_obj_set_style_line_color(adsb_sweep_lines[i], G, 0);
-        lv_obj_set_style_line_width(adsb_sweep_lines[i], (i == 0) ? 2 : 1, 0);
-        lv_obj_set_style_line_opa(adsb_sweep_lines[i], opacities[i], 0);
+
+        if (i == 0) {
+            lv_obj_set_style_line_width(adsb_sweep_lines[i], 3, 0);
+            lv_obj_set_style_line_color(adsb_sweep_lines[i], G, 0);
+            lv_obj_set_style_line_opa(adsb_sweep_lines[i], 255, 0);
+        } else {
+            lv_obj_set_style_line_width(adsb_sweep_lines[i], 4, 0);
+            lv_obj_set_style_line_color(adsb_sweep_lines[i], D, 0);
+
+            float factor = (float)(ADSB_SWEEP_TRAILS - i) / ADSB_SWEEP_TRAILS;
+            uint8_t line_opa = (uint8_t)(160.0f * factor * factor);
+            lv_obj_set_style_line_opa(adsb_sweep_lines[i], line_opa, 0);
+        }
     }
 
     lv_obj_t* dot = lv_obj_create(adsb_overlay);
@@ -339,63 +439,48 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
     lv_obj_set_style_border_width(dot, 0, 0);
     lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
 
-    adsb_ac_dot = lv_obj_create(adsb_overlay);
-    lv_obj_set_size(adsb_ac_dot, 8, 8);
-    lv_obj_set_style_bg_color(adsb_ac_dot, G, 0);
-    lv_obj_set_style_radius(adsb_ac_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(adsb_ac_dot, 0, 0);
-    lv_obj_clear_flag(adsb_ac_dot, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(adsb_ac_dot, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < 4; i++) {
+        adsb_ac_dots[i] = lv_obj_create(adsb_overlay);
+        lv_obj_set_size(adsb_ac_dots[i], 12, 12);
+        lv_obj_set_style_bg_color(adsb_ac_dots[i], adsb_col_states[i].color, 0);
+        lv_obj_set_style_radius(adsb_ac_dots[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_color(adsb_ac_dots[i], G, 0);
+        lv_obj_set_style_border_width(adsb_ac_dots[i], 1, 0);
+        lv_obj_clear_flag(adsb_ac_dots[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(adsb_ac_dots[i], LV_OBJ_FLAG_HIDDEN);
+    }
 
-    static lv_point_precise_t sp[2] = {{SAFE_LEFT,300},{(lv_value_precise_t)(410-SAFE_LEFT),300}};
+    static lv_point_precise_t sp[2] = {{SAFE_LEFT, 305}, {(lv_value_precise_t)(410-SAFE_RIGHT), 305}};
     lv_obj_t* sep = lv_line_create(adsb_overlay);
     lv_line_set_points(sep, sp, 2);
     lv_obj_set_style_line_color(sep, D, 0);
     lv_obj_set_style_line_width(sep, 1, 0);
 
-    adsb_data_panel = lv_obj_create(adsb_overlay);
-    lv_obj_remove_style_all(adsb_data_panel);
-    lv_obj_set_size(adsb_data_panel, 380, 140);
-    lv_obj_set_pos(adsb_data_panel, SAFE_LEFT+5, 305);
-    lv_obj_set_style_bg_opa(adsb_data_panel, LV_OPA_TRANSP, 0);
-    lv_obj_clear_flag(adsb_data_panel, LV_OBJ_FLAG_SCROLLABLE);
+    int col_width = 93;
+    int col_height = 135;
+    int spacing = 6;
+    int start_y = 312;
 
-    adsb_lbl_data = lv_label_create(adsb_data_panel);
-    lv_obj_set_width(adsb_lbl_data, 370);
-    lv_obj_set_pos(adsb_lbl_data, 0, 0);
-    lv_obj_set_style_text_font(adsb_lbl_data, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(adsb_lbl_data, G, 0);
-    lv_label_set_long_mode(adsb_lbl_data, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(adsb_lbl_data, "Connecting...");
+    for (int i = 0; i < 4; i++) {
+        adsb_col_panels[i] = lv_obj_create(adsb_overlay);
+        lv_obj_set_size(adsb_col_panels[i], col_width, col_height);
+        lv_obj_set_pos(adsb_col_panels[i], SAFE_LEFT + i * (col_width + spacing), start_y);
+        lv_obj_set_style_bg_color(adsb_col_panels[i], BG, 0);
+        lv_obj_set_style_border_color(adsb_col_panels[i], lv_color_hex(0x222222), 0);
+        lv_obj_set_style_border_width(adsb_col_panels[i], 1, 0);
+        lv_obj_set_style_radius(adsb_col_panels[i], 4, 0);
+        lv_obj_clear_flag(adsb_col_panels[i], LV_OBJ_FLAG_SCROLLABLE);
 
-    int nav_y = 455;
-    lv_obj_t* bp = lv_button_create(adsb_overlay);
-    lv_obj_set_size(bp, 110, 42); lv_obj_set_pos(bp, SAFE_LEFT+5, nav_y);
-    lv_obj_set_style_bg_color(bp, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_border_color(bp, D, 0);
-    lv_obj_set_style_border_width(bp, 1, 0); lv_obj_set_style_radius(bp, 0, 0);
-    lv_obj_add_event_cb(bp, adsb_prev_cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* bpl = lv_label_create(bp); lv_label_set_text(bpl, "< PREV");
-    lv_obj_set_style_text_color(bpl, D, 0);
-    lv_obj_set_style_text_font(bpl, &lv_font_montserrat_16, 0); lv_obj_center(bpl);
+        adsb_col_lbls[i] = lv_label_create(adsb_col_panels[i]);
+        lv_obj_set_width(adsb_col_lbls[i], col_width - 4);
+        lv_obj_set_pos(adsb_col_lbls[i], 2, 2);
+        lv_obj_set_style_text_font(adsb_col_lbls[i], &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(adsb_col_lbls[i], lv_color_hex(0x555555), 0);
+        lv_label_set_long_mode(adsb_col_lbls[i], LV_LABEL_LONG_WRAP);
+        lv_label_set_text(adsb_col_lbls[i], "[EMPTY]\n---\n---\n---");
+    }
 
-    adsb_lbl_page = lv_label_create(adsb_overlay);
-    lv_label_set_text(adsb_lbl_page, "PAGE 1 / 4");
-    lv_obj_set_style_text_color(adsb_lbl_page, D, 0);
-    lv_obj_set_style_text_font(adsb_lbl_page, &lv_font_montserrat_16, 0);
-    lv_obj_align(adsb_lbl_page, LV_ALIGN_BOTTOM_MID, 0, -10);
-
-    lv_obj_t* bn = lv_button_create(adsb_overlay);
-    lv_obj_set_size(bn, 110, 42); lv_obj_set_pos(bn, 410-SAFE_LEFT-5-110, nav_y);
-    lv_obj_set_style_bg_color(bn, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_border_color(bn, D, 0);
-    lv_obj_set_style_border_width(bn, 1, 0); lv_obj_set_style_radius(bn, 0, 0);
-    lv_obj_add_event_cb(bn, adsb_next_cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* bnl = lv_label_create(bn); lv_label_set_text(bnl, "NEXT >");
-    lv_obj_set_style_text_color(bnl, D, 0);
-    lv_obj_set_style_text_font(bnl, &lv_font_montserrat_16, 0); lv_obj_center(bnl);
-
-    adsb_radar_timer  = lv_timer_create(adsb_radar_cb,  50,  nullptr);
+    adsb_radar_timer  = lv_timer_create(adsb_radar_cb,  30,  nullptr);
     adsb_update_timer = lv_timer_create(adsb_update_cb, 500, nullptr);
     recon_request_adsb_track(lat, lon, airport_name);
     adsb_render_page();
@@ -472,12 +557,12 @@ static void coords_save_btn_cb(lv_event_t *e) {
     double lat = atof(lat_str);
     double lon = atof(lon_str);
     save_custom_coords(lat, lon);
-    
+
     if (adsb_coords_modal) {
         lv_obj_delete(adsb_coords_modal);
         adsb_coords_modal = nullptr;
     }
-    
+
     adsb_open_overlay("CUSTOM", lat, lon);
 }
 
@@ -501,14 +586,12 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
 
-    
     lv_obj_t *lbl_lat = lv_label_create(adsb_coords_modal);
     lv_label_set_text(lbl_lat, "LATITUDE:");
     lv_obj_set_style_text_color(lbl_lat, D, 0);
     lv_obj_set_style_text_font(lbl_lat, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_lat, LV_ALIGN_TOP_LEFT, SAFE_LEFT + 20, SAFE_TOP + 25);
 
-    
     ta_custom_lat = lv_textarea_create(adsb_coords_modal);
     lv_textarea_set_one_line(ta_custom_lat, true);
     lv_obj_set_size(ta_custom_lat, 370, 42);
@@ -525,14 +608,12 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     snprintf(lat_buf, sizeof(lat_buf), "%.6f", custom_lat);
     lv_textarea_set_text(ta_custom_lat, lat_buf);
 
-    
     lv_obj_t *lbl_lon = lv_label_create(adsb_coords_modal);
     lv_label_set_text(lbl_lon, "LONGITUDE:");
     lv_obj_set_style_text_color(lbl_lon, D, 0);
     lv_obj_set_style_text_font(lbl_lon, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_lon, LV_ALIGN_TOP_LEFT, SAFE_LEFT + 20, SAFE_TOP + 92);
 
-    
     ta_custom_lon = lv_textarea_create(adsb_coords_modal);
     lv_textarea_set_one_line(ta_custom_lon, true);
     lv_obj_set_size(ta_custom_lon, 370, 42);
@@ -549,7 +630,6 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     snprintf(lon_buf, sizeof(lon_buf), "%.6f", custom_lon);
     lv_textarea_set_text(ta_custom_lon, lon_buf);
 
-    
     lv_obj_t *btn_cancel = lv_button_create(adsb_coords_modal);
     lv_obj_set_size(btn_cancel, 165, 40);
     lv_obj_set_pos(btn_cancel, 25, SAFE_TOP + 165);
@@ -579,7 +659,7 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     lv_obj_center(lbl_s);
 
     kb_coords = lv_keyboard_create(adsb_coords_modal);
-    
+
     static const char * kb_map[] = {
         "1", "2", "3", LV_SYMBOL_BACKSPACE, "\n",
         "4", "5", "6", ".", "\n",
@@ -601,7 +681,6 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     lv_obj_set_size(kb_coords, 410, 220);
     lv_obj_align(kb_coords, LV_ALIGN_BOTTOM_MID, 0, 0);
 
-    
     lv_obj_set_style_bg_color(kb_coords, BG, 0);
     lv_obj_set_style_bg_opa(kb_coords, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(kb_coords, BG, LV_PART_ITEMS);
@@ -726,7 +805,7 @@ static void rec_btn_cb(lv_event_t *e) {
             }
             idx++;
         }
-        
+
         if (audio_rec_start(path)) {
             if (lbl_status) {
                 char status_buf[64];
@@ -816,7 +895,7 @@ static void whisper_test_device(int idx) {
 
     bool connected = false;
     for (int i = 0; i < 3 && !connected; i++) {
-        
+
         NimBLEAddress addr(std::string(dev.address), BLE_ADDR_PUBLIC);
         if (pClient->connect(addr)) connected = pClient->isConnected();
         if (!connected) delay(500);
@@ -851,12 +930,9 @@ static void whisper_test_device(int idx) {
     }
     whisper_append_log("[+] KBP char found");
 
-    
-    
     uint8_t aesKey[16];
     for (int i = 0; i < 16; i++) aesKey[i] = (uint8_t)esp_random();
 
-    
     uint8_t raw[16] = {};
     raw[0] = 0x00; raw[1] = 0x00;
     const char* addrStr = dev.address;
@@ -871,7 +947,6 @@ static void whisper_test_device(int idx) {
     }
     for (int i = 0; i < 8; i++) raw[8+i] = (uint8_t)esp_random();
 
-    
     mbedtls_aes_context aes;
     mbedtls_aes_init(&aes);
     mbedtls_aes_setkey_enc(&aes, aesKey, 128);
@@ -879,7 +954,6 @@ static void whisper_test_device(int idx) {
     mbedtls_aes_crypt_ecb(&aes, MBEDTLS_AES_ENCRYPT, raw, encrypted);
     mbedtls_aes_free(&aes);
 
-    
     volatile bool notif = false;
     if (pChar->canNotify()) {
         pChar->subscribe(true,
@@ -913,7 +987,6 @@ static void whisper_test_device(int idx) {
     }
     whisper_sd_log(dev);
 
-    
     if (whisper_list) {
         lv_obj_t* item = lv_obj_get_child(whisper_list, idx);
         if (item) {
@@ -1005,7 +1078,6 @@ static void whisper_scan_cb(lv_event_t* e) {
     (void)e; haptic_click();
     if (whisper_scanning) return;
 
-    
     if (recon_is_ble_scanning()) {
         if (whisper_log_label)
             whisper_append_log("[-] Recon BLE scan active -- tap STOP first");
@@ -1166,7 +1238,7 @@ static char led_sel_ssid[33] = "";
 static char led_sel_pass[64] = "";
 static char led_sel_proto[24] = "";
 static char led_sel_text[128] = "WELCOME";
-static int led_sel_effect = 1; 
+static int led_sel_effect = 1;
 static int led_sel_speed = 5;
 
 static lv_obj_t* led_modal = nullptr;
@@ -1236,7 +1308,7 @@ static bool led_send_packet(const char* proto, const char* text, int effect, int
     WiFiClient client;
     const char* ip = "192.168.1.1";
     int port = 10001;
-    
+
     if (strcmp(proto, "Huidu (HD)") == 0) {
         port = 10001;
         ip = "192.168.1.1";
@@ -1250,7 +1322,7 @@ static bool led_send_packet(const char* proto, const char* text, int effect, int
         port = 8000;
         ip = "192.168.1.253";
     }
-    
+
     Serial.printf("[LED CTRL] Transmitting payload to %s:%d using %s protocol\n", ip, port, proto);
     if (!client.connect(ip, port)) {
         ip = "192.168.0.1";
@@ -1261,10 +1333,10 @@ static bool led_send_packet(const char* proto, const char* text, int effect, int
             }
         }
     }
-    
+
     uint8_t payload[256] = {0};
     int len = 0;
-    
+
     if (strcmp(proto, "Huidu (HD)") == 0) {
         payload[0] = 0x55; payload[1] = 0xAA;
         payload[2] = 0x01;
@@ -1288,7 +1360,7 @@ static bool led_send_packet(const char* proto, const char* text, int effect, int
     } else {
         len = snprintf((char*)payload, sizeof(payload), "TEXT=%s&EFFECT=%d&SPEED=%d\r\n", text, effect, speed);
     }
-    
+
     client.write(payload, len);
     delay(200);
     client.stop();
@@ -1303,7 +1375,7 @@ static void led_show_step_1() {
         lv_obj_delete(led_kb);
         led_kb = nullptr;
     }
-    
+
     led_list = lv_obj_create(led_content_panel);
     lv_obj_set_size(led_list, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(led_list, 0, 0);
@@ -1326,26 +1398,26 @@ static void led_show_step_1() {
         lv_obj_set_style_border_width(item, 1, 0);
         lv_obj_set_style_pad_all(item, 4, 0);
         lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE);
-        
+
         char label_text[128];
         snprintf(label_text, sizeof(label_text), "%s  [%s]  %ddBm",
                  led_devices[i].ssid, led_devices[i].protocol, led_devices[i].rssi);
-                 
+
         lv_obj_t* lbl = lv_label_create(item);
         lv_label_set_text(lbl, label_text);
         lv_obj_set_style_text_color(lbl, G, 0);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
         lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 0, 0);
-        
+
         lv_obj_add_event_cb(item, [](lv_event_t* ev) {
             haptic_click();
             int index = (int)(intptr_t)lv_event_get_user_data(ev);
-            
+
             lv_strlcpy(led_sel_ssid, led_devices[index].ssid, sizeof(led_sel_ssid));
             lv_strlcpy(led_sel_proto, led_devices[index].protocol, sizeof(led_sel_proto));
-            
+
             led_load_password(led_sel_ssid, led_sel_pass, sizeof(led_sel_pass));
-            
+
             led_show_step_2();
         }, LV_EVENT_CLICKED, (void*)(intptr_t)i);
     }
@@ -1371,7 +1443,7 @@ static void led_show_step_2() {
     if (led_status_lbl) {
         lv_label_set_text(led_status_lbl, "WiFi Authentication");
     }
-    
+
     lv_obj_t* info_lbl = lv_label_create(led_content_panel);
     char info_buf[128];
     snprintf(info_buf, sizeof(info_buf), "SSID: %s\nProto: %s", led_sel_ssid, led_sel_proto);
@@ -1379,7 +1451,7 @@ static void led_show_step_2() {
     lv_obj_set_style_text_color(info_lbl, G, 0);
     lv_obj_set_style_text_font(info_lbl, &lv_font_montserrat_14, 0);
     lv_obj_align(info_lbl, LV_ALIGN_TOP_MID, 0, 2);
-    
+
     lv_obj_t* ta_pass = lv_textarea_create(led_content_panel);
     lv_textarea_set_one_line(ta_pass, true);
     lv_textarea_set_text(ta_pass, led_sel_pass);
@@ -1389,13 +1461,12 @@ static void led_show_step_2() {
     lv_obj_set_style_text_color(ta_pass, G, 0);
     lv_obj_set_style_border_color(ta_pass, D, 0);
     lv_obj_set_style_border_width(ta_pass, 1, 0);
-    
+
     led_kb = lv_keyboard_create(led_modal);
     lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 220);
     lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -15);
     lv_keyboard_set_textarea(led_kb, ta_pass);
 
-    
     lv_obj_set_style_bg_color(led_kb, BG, 0);
     lv_obj_set_style_bg_opa(led_kb, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(led_kb, BG, LV_PART_ITEMS);
@@ -1404,7 +1475,7 @@ static void led_show_step_2() {
     lv_obj_set_style_border_width(led_kb, 1, LV_PART_ITEMS);
     lv_obj_set_style_radius(led_kb, 0, LV_PART_ITEMS);
     lv_obj_set_style_text_font(led_kb, &lv_font_montserrat_16, LV_PART_ITEMS);
-    
+
     lv_obj_t* btn_conn = lv_button_create(led_content_panel);
     lv_obj_set_size(btn_conn, 180, 36);
     lv_obj_align(btn_conn, LV_ALIGN_TOP_MID, 0, 80);
@@ -1415,26 +1486,26 @@ static void led_show_step_2() {
     lv_label_set_text(btn_lbl, "SAVE & CONNECT");
     lv_obj_set_style_text_color(btn_lbl, G, 0);
     lv_obj_center(btn_lbl);
-    
+
     lv_obj_add_event_cb(btn_conn, [](lv_event_t* ev) {
         haptic_click();
         lv_obj_t* ta = (lv_obj_t*)lv_event_get_user_data(ev);
         lv_strlcpy(led_sel_pass, lv_textarea_get_text(ta), sizeof(led_sel_pass));
-        
+
         led_save_password(led_sel_ssid, led_sel_pass);
-        
+
         if (led_status_lbl) {
             lv_label_set_text(led_status_lbl, "CONNECTING...");
             lv_obj_set_style_text_color(led_status_lbl, G, 0);
         }
-        
+
         lv_refr_now(nullptr);
-        
+
         led_was_web_server_active = web_server_is_active();
         if (led_was_web_server_active) {
             web_server_stop();
         }
-        
+
         if (WiFi.status() == WL_CONNECTED) {
             led_old_wifi_connected = true;
             led_old_wifi_ssid = WiFi.SSID();
@@ -1442,16 +1513,16 @@ static void led_show_step_2() {
         } else {
             led_old_wifi_connected = false;
         }
-        
+
         WiFi.disconnect();
         WiFi.begin(led_sel_ssid, led_sel_pass);
-        
+
         int count = 0;
         while (WiFi.status() != WL_CONNECTED && count < 15) {
             delay(500);
             count++;
         }
-        
+
         if (WiFi.status() == WL_CONNECTED) {
             if (led_status_lbl) {
                 lv_label_set_text(led_status_lbl, "CONNECTED!");
@@ -1486,7 +1557,7 @@ static void led_show_step_3() {
         lv_label_set_text(led_status_lbl, "Send Text Panel");
         lv_obj_set_style_text_color(led_status_lbl, lv_color_hex(0x00FF66), 0);
     }
-    
+
     lv_obj_t* text_ta = lv_textarea_create(led_content_panel);
     lv_textarea_set_one_line(text_ta, true);
     lv_textarea_set_text(text_ta, led_sel_text);
@@ -1496,7 +1567,7 @@ static void led_show_step_3() {
     lv_obj_set_style_text_color(text_ta, G, 0);
     lv_obj_set_style_border_color(text_ta, D, 0);
     lv_obj_set_style_border_width(text_ta, 1, 0);
-    
+
     lv_obj_t* dd_effect = lv_dropdown_create(led_content_panel);
     lv_dropdown_set_options(dd_effect, "Static Text\nScrolling Text\nFlashing Text");
     lv_dropdown_set_selected(dd_effect, led_sel_effect);
@@ -1506,7 +1577,7 @@ static void led_show_step_3() {
     lv_obj_set_style_text_color(dd_effect, G, 0);
     lv_obj_set_style_border_color(dd_effect, D, 0);
     lv_obj_set_style_border_width(dd_effect, 1, 0);
-    
+
     lv_obj_t* dd_speed = lv_dropdown_create(led_content_panel);
     lv_dropdown_set_options(dd_speed, "Speed: 1\nSpeed: 3\nSpeed: 5\nSpeed: 7\nSpeed: 10");
     int speed_idx = (led_sel_speed <= 1) ? 0 : (led_sel_speed <= 3) ? 1 : (led_sel_speed <= 5) ? 2 : (led_sel_speed <= 7) ? 3 : 4;
@@ -1517,13 +1588,12 @@ static void led_show_step_3() {
     lv_obj_set_style_text_color(dd_speed, G, 0);
     lv_obj_set_style_border_color(dd_speed, D, 0);
     lv_obj_set_style_border_width(dd_speed, 1, 0);
- 
+
     led_kb = lv_keyboard_create(led_modal);
     lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 220);
     lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -15);
     lv_keyboard_set_textarea(led_kb, text_ta);
 
-    
     lv_obj_set_style_bg_color(led_kb, BG, 0);
     lv_obj_set_style_bg_opa(led_kb, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(led_kb, BG, LV_PART_ITEMS);
@@ -1532,7 +1602,7 @@ static void led_show_step_3() {
     lv_obj_set_style_border_width(led_kb, 1, LV_PART_ITEMS);
     lv_obj_set_style_radius(led_kb, 0, LV_PART_ITEMS);
     lv_obj_set_style_text_font(led_kb, &lv_font_montserrat_16, LV_PART_ITEMS);
-    
+
     lv_obj_t* btn_send = lv_button_create(led_content_panel);
     lv_obj_set_size(btn_send, 180, 36);
     lv_obj_align(btn_send, LV_ALIGN_TOP_MID, 0, 80);
@@ -1549,21 +1619,21 @@ static void led_show_step_3() {
     lv_obj_add_event_cb(btn_send, [](lv_event_t* ev) {
         haptic_click();
         LedSendData* data = (LedSendData*)lv_event_get_user_data(ev);
-        
+
         lv_strlcpy(led_sel_text, lv_textarea_get_text(data->ta), sizeof(led_sel_text));
         led_sel_effect = lv_dropdown_get_selected(data->effect);
-        
+
         int speed_sel = lv_dropdown_get_selected(data->speed);
         led_sel_speed = (speed_sel == 0) ? 1 : (speed_sel == 1) ? 3 : (speed_sel == 2) ? 5 : (speed_sel == 3) ? 7 : 10;
-        
+
         if (led_status_lbl) {
             lv_label_set_text(led_status_lbl, "SENDING PAYLOAD...");
             lv_obj_set_style_text_color(led_status_lbl, G, 0);
         }
         lv_refr_now(nullptr);
-        
+
         bool ok = led_send_packet(led_sel_proto, led_sel_text, led_sel_effect, led_sel_speed);
-        
+
         if (ok) {
             if (led_status_lbl) {
                 lv_label_set_text(led_status_lbl, "SEND SUCCESS!");
@@ -1575,12 +1645,12 @@ static void led_show_step_3() {
                 lv_obj_set_style_text_color(led_status_lbl, lv_color_hex(0xFF3300), 0);
             }
         }
-        
+
         delay(1500);
         delete data;
-        
+
         led_restore_wifi_state();
-        
+
         if (led_modal) {
             lv_obj_delete(led_modal);
             led_modal = nullptr;
@@ -1597,32 +1667,32 @@ static void led_scan_task(lv_event_t* e) {
     haptic_click();
     if (led_scanning) return;
     led_scanning = true;
-    
+
     if (led_status_lbl) {
         lv_label_set_text(led_status_lbl, "SCANNING...");
         lv_obj_set_style_text_color(led_status_lbl, G, 0);
     }
     if (led_list) lv_obj_clean(led_list);
-    
+
     lv_obj_t* temp_lbl = lv_label_create(led_content_panel);
     lv_label_set_text(temp_lbl, "Scanning WiFi networks...");
     lv_obj_set_style_text_color(temp_lbl, G, 0);
     lv_obj_center(temp_lbl);
-    
+
     lv_refr_now(nullptr);
-    
+
     int n = WiFi.scanNetworks();
     led_device_count = 0;
-    
+
     lv_obj_delete(temp_lbl);
-    
+
     for (int i = 0; i < n && led_device_count < 20; i++) {
         String ssid = WiFi.SSID(i);
         int rssi = WiFi.RSSI(i);
-        
+
         const char* proto = nullptr;
         const char* dpass = "88888888";
-        
+
         if (ssid.startsWith("W60-") || ssid.startsWith("W62-") || ssid.startsWith("WF1-") || ssid.startsWith("WF2-") || ssid.startsWith("HD-")) {
             proto = "Huidu (HD)";
             dpass = "88888888";
@@ -1636,7 +1706,7 @@ static void led_scan_task(lv_event_t* e) {
             proto = "Zhonghang (ZH)";
             dpass = "12345678";
         }
-        
+
         if (proto) {
             LedSignDevice& d = led_devices[led_device_count];
             lv_strlcpy(d.ssid, ssid.c_str(), sizeof(d.ssid));
@@ -1646,7 +1716,7 @@ static void led_scan_task(lv_event_t* e) {
             led_device_count++;
         }
     }
-    
+
     for (int i = 0; i < led_device_count - 1; i++) {
         for (int j = i + 1; j < led_device_count; j++) {
             if (led_devices[i].rssi < led_devices[j].rssi) {
@@ -1656,10 +1726,10 @@ static void led_scan_task(lv_event_t* e) {
             }
         }
     }
-    
+
     led_show_step_1();
     led_scanning = false;
-    
+
     if (led_status_lbl) {
         char buf[32];
         snprintf(buf, sizeof(buf), "Found: %d signs", led_device_count);
@@ -1678,9 +1748,9 @@ static void led_restore_wifi_state() {
 
 static void led_close_cb(lv_event_t* e) {
     (void)e; haptic_click();
-    
+
     led_restore_wifi_state();
-    
+
     if (led_modal) {
         lv_obj_delete(led_modal);
         led_modal = nullptr;
@@ -1882,7 +1952,7 @@ static void ip_trc_start_trace(void) {
     lv_obj_set_style_border_color(loader, G, 0);
     lv_obj_set_style_border_width(loader, 2, 0);
     lv_obj_set_style_radius(loader, 0, 0);
-    
+
     lv_obj_t* l_lbl = lv_label_create(loader);
     lv_label_set_text(l_lbl, "STARTING PORT SCAN...");
     lv_obj_set_style_text_color(l_lbl, G, 0);
@@ -1922,7 +1992,7 @@ static void ip_trc_start_trace(void) {
 
     for (int i = 0; i < num_ports; i++) {
         int port = common_ports[i];
-        
+
         lv_label_set_text(l_lbl, ("Scanning ports on " + target_ip + "...\n" + "Port " + String(port) + " (" + String(i + 1) + "/" + String(num_ports) + ")").c_str());
         lv_timer_handler();
 
@@ -1933,7 +2003,7 @@ static void ip_trc_start_trace(void) {
             connected = true;
             client.stop();
         }
-        
+
         result_text += "PORT " + String(port) + ": " + String(connected ? "OPEN" : "CLOSED") + "\n";
         ip_trc_csv += String(port) + "," + String(connected ? "OPEN" : "CLOSED") + "\n";
     }
@@ -2126,7 +2196,7 @@ static void ip_trc_btn_cb(lv_event_t* e) {
 
             struct AsyncData { String loc; String ext; };
             AsyncData* data = new AsyncData{ WiFi.localIP().toString(), ext_ip };
-            
+
             lv_async_call([](void* ad) {
                 AsyncData* d = (AsyncData*)ad;
                 if (ip_trc_ip_bar_lbl) {
@@ -2144,7 +2214,7 @@ static void ip_trc_btn_cb(lv_event_t* e) {
 
 static void led_ctrl_btn_cb(lv_event_t* e) {
     (void)e; haptic_click();
-    
+
     if (recon_is_scanning() || recon_is_deauthing() || recon_is_deauth_detecting()) {
         if (lbl_status) {
             lv_label_set_text(lbl_status, "STOP Recon WiFi first!");
@@ -2152,7 +2222,7 @@ static void led_ctrl_btn_cb(lv_event_t* e) {
         }
         return;
     }
-    
+
     if (led_modal) return;
 
     led_modal = lv_obj_create(scr);
@@ -2210,7 +2280,7 @@ static void led_ctrl_btn_cb(lv_event_t* e) {
 
     const int CONTENT_Y = ROW_Y + BTN_H + 6;
     const int CONTENT_H = SCREEN_HEIGHT - CONTENT_Y - SAFE_BOTTOM;
-    
+
     led_content_panel = lv_obj_create(led_modal);
     lv_obj_set_size(led_content_panel, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, CONTENT_H);
     lv_obj_set_pos(led_content_panel, SAFE_LEFT, CONTENT_Y);
@@ -2249,7 +2319,6 @@ static void arp_btn_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
 
-    
     lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ BACK / CLOSE ]");
     lv_obj_set_style_bg_color(close_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
@@ -2275,7 +2344,6 @@ static void deauth_target_selected_cb(lv_event_t *e) {
 
     recon_request_deauth(bssid, channel);
 
-    
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
 }
@@ -2284,8 +2352,7 @@ static void deauth_sniff_selected_cb(lv_event_t *e) {
     haptic_click();
     lv_obj_t* item = (lv_obj_t*)lv_event_get_target(e);
     recon_request_deauth_detect();
-    
-    
+
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
 }
@@ -2307,7 +2374,6 @@ static void deauth_btn_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
 
-    
     lv_obj_t* sniff_btn = lv_list_add_button(list, nullptr, "[ SNIFFING DEAUTH ]");
     lv_obj_set_style_bg_color(sniff_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(sniff_btn, 0), G, 0);
@@ -2326,7 +2392,7 @@ static void deauth_btn_cb(lv_event_t *e) {
             diag = "WEP:No PMF";
         }
         snprintf(buf, sizeof(buf), "%s (CH%d, %ddBm) [%s]", net->ssid, net->channel, net->rssi, diag);
-        
+
         lv_obj_t* btn = lv_list_add_button(list, nullptr, buf);
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
@@ -2342,7 +2408,6 @@ static void evil_twin_html_selected_cb(lv_event_t *e) {
 
     recon_request_evil_twin_full(et_sel_ssid, et_sel_channel, et_sel_bssid, path);
 
-    
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
 }
@@ -2356,11 +2421,9 @@ static void evil_twin_target_selected_cb(lv_event_t *e) {
     strncpy(et_sel_bssid, net->bssid, sizeof(et_sel_bssid)-1);
     et_sel_channel = net->channel;
 
-    
     lv_obj_t* first_modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(first_modal);
 
-    
     lv_obj_t* modal = create_modal("SELECT WEB TEMPLATE");
     lv_obj_t* list = lv_list_create(modal);
     lv_obj_set_size(list, 350, 350);
@@ -2391,7 +2454,6 @@ static void evil_twin_target_selected_cb(lv_event_t *e) {
         root.close();
     }
 
-    
     lv_obj_t* btn_def = lv_list_add_button(list, nullptr, "[Default Google Page]");
     lv_obj_set_style_bg_color(btn_def, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(btn_def, 0), G, 0);
@@ -2420,7 +2482,7 @@ static void evil_twin_btn_cb(lv_event_t *e) {
         if (!net) continue;
         char buf[80];
         snprintf(buf, sizeof(buf), "%s (CH%d)", net->ssid, net->channel);
-        
+
         lv_obj_t* btn = lv_list_add_button(list, nullptr, buf);
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
@@ -2473,7 +2535,6 @@ static void ta_clicked_cb(lv_event_t *e) {
         kbd_container = nullptr;
     }
 
-    
     kbd_container = lv_obj_create(scr);
     lv_obj_set_size(kbd_container, 410, 502);
     lv_obj_set_pos(kbd_container, 0, 0);
@@ -2482,7 +2543,6 @@ static void ta_clicked_cb(lv_event_t *e) {
     lv_obj_set_style_pad_all(kbd_container, 10, 0);
     lv_obj_clear_flag(kbd_container, LV_OBJ_FLAG_SCROLLABLE);
 
-    
     lv_obj_t *title = lv_label_create(kbd_container);
     char title_text[64];
     snprintf(title_text, sizeof(title_text), "Enter SSID %d:", idx + 1);
@@ -2491,7 +2551,6 @@ static void ta_clicked_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 10);
 
-    
     ta_input = lv_textarea_create(kbd_container);
     lv_textarea_set_one_line(ta_input, true);
     lv_textarea_set_max_length(ta_input, 32);
@@ -2499,7 +2558,6 @@ static void ta_clicked_cb(lv_event_t *e) {
     lv_obj_align(ta_input, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 50);
     lv_textarea_set_text(ta_input, beacon_names[idx]);
 
-    
     lv_obj_set_style_bg_color(ta_input, BG, 0);
     lv_obj_set_style_text_color(ta_input, G, 0);
     lv_obj_set_style_border_color(ta_input, G, 0);
@@ -2507,14 +2565,12 @@ static void ta_clicked_cb(lv_event_t *e) {
     lv_obj_set_style_radius(ta_input, 0, 0);
     lv_obj_set_style_text_font(ta_input, &lv_font_montserrat_18, 0);
 
-    
     lv_obj_t *kb = lv_keyboard_create(kbd_container);
     lv_keyboard_set_textarea(kb, ta_input);
     lv_obj_set_size(kb, 410 - 20, 240);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb, kb_event_cb, LV_EVENT_ALL, nullptr);
 
-    
     lv_obj_set_style_bg_color(kb, BG, 0);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
@@ -2530,8 +2586,6 @@ static void beacon_start_cb(lv_event_t *e) {
     lv_obj_t* item = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(item);
 
-    
-    
     int count = 0;
     char temp_ssids[BEACON_SSID_COUNT][BEACON_SSID_LEN];
 
@@ -2564,12 +2618,10 @@ static void beacon_btn_cb(lv_event_t *e) {
     haptic_click();
 
     lv_obj_t* modal = create_modal("CONFIG BEACON SPAM");
-    
-    
+
     lv_obj_t* btn_start = make_btn(modal, 10, 30, 350, 48, "START BEACON SPAM", beacon_start_cb);
     lv_obj_align(btn_start, LV_ALIGN_TOP_MID, 0, 20);
 
-    
     lv_obj_t* list = lv_list_create(modal);
     lv_obj_set_size(list, 350, 310);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -2580,7 +2632,7 @@ static void beacon_btn_cb(lv_event_t *e) {
         lv_obj_t* row = lv_obj_create(list);
         lv_obj_remove_style_all(row);
         lv_obj_set_size(row, 340, 50);
-        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE); 
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t* ta = lv_textarea_create(row);
         lv_obj_set_size(ta, 330, 42);
@@ -2592,7 +2644,6 @@ static void beacon_btn_cb(lv_event_t *e) {
         lv_obj_set_user_data(ta, (void*)(intptr_t)i);
         lv_obj_add_event_cb(ta, ta_clicked_cb, LV_EVENT_CLICKED, nullptr);
 
-        
         lv_obj_set_style_bg_color(ta, BG, 0);
         lv_obj_set_style_text_color(ta, G, 0);
         lv_obj_set_style_border_color(ta, D, 0);
@@ -2628,13 +2679,13 @@ void recon_app_create(lv_obj_t *parent) {
     lv_obj_set_pos(lbl_status, x, y);
 
     y += 22;
-    
+
     make_btn(scr, x, y, bw, bh, LV_SYMBOL_WIFI " WiFi", wifi_scan_cb);
     make_btn(scr, x+bw+7, y, bw, bh, LV_SYMBOL_BLUETOOTH " BLE", ble_scan_cb);
     make_btn(scr, x+2*(bw+7), y, bw, bh, LV_SYMBOL_CLOSE " STOP", stop_cb);
 
     y += bh + 7;
-    
+
     make_btn(scr, x, y, bw, bh, "DEAUTH", deauth_btn_cb);
     make_btn(scr, x+bw+7, y, bw, bh, "BEACON", beacon_btn_cb);
     make_btn(scr, x+2*(bw+7), y, bw, bh, "EVIL T", evil_twin_btn_cb);
@@ -2686,7 +2737,7 @@ void recon_app_update(void) {
         int count = recon_deauth_detect_count();
         if (count > 0) {
             lv_label_set_text(lbl_status, "Deauth detected");
-            lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0); 
+            lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0);
         } else {
             lv_label_set_text(lbl_status, "DEAUTH DETECTING...");
             lv_obj_set_style_text_color(lbl_status, G, 0);
@@ -2755,7 +2806,7 @@ void recon_app_update(void) {
         int count = recon_deauth_detect_count();
         pos += snprintf(buf+pos, sizeof(buf)-pos, "Packets sniffed: %d\n", recon_sniffer_packet_count());
         pos += snprintf(buf+pos, sizeof(buf)-pos, "Deauths detected: %d\n\n", count);
-        
+
         int ec = recon_get_deauth_event_count();
         if (ec == 0) {
             pos += snprintf(buf+pos, sizeof(buf)-pos, "No attacks detected yet.\nMonitoring channels...\n");

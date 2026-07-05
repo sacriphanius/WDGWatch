@@ -58,14 +58,14 @@ bool rf_radio_wake(float freq_mhz) {
     vTaskDelay(pdMS_TO_TICKS(100));
 
     instance.powerControl(POWER_RADIO, true);
-    vTaskDelay(pdMS_TO_TICKS(50));     
+    vTaskDelay(pdMS_TO_TICKS(50));
 
     if (!radio_configure(freq_mhz)) {
         instance.powerControl(POWER_RADIO, false);
         return false;
     }
 
-    radio.standby();                   
+    radio.standby();
     radio_lifecycle_on = true;
     Serial.printf("[RF] Radio warm @ %.3f MHz\n", freq_mhz);
     return true;
@@ -89,8 +89,6 @@ static void jammer_task(void *arg) {
     float start_mhz  = center_mhz - range_mhz;
     float end_mhz    = center_mhz + range_mhz;
 
-    
-    
     if (!radio_lifecycle_on) {
         if (!rf_radio_wake(center_mhz)) {
             jammer_active = false;
@@ -114,7 +112,7 @@ static void jammer_task(void *arg) {
     }
 
     radio.standby();
-    
+
     if (!radio_lifecycle_on) {
         instance.powerControl(POWER_RADIO, false);
     }
@@ -126,7 +124,6 @@ static void jammer_task(void *arg) {
 static void tesla_task(void *arg) {
     Serial.println("[RF] Tesla: task started");
 
-    
     if (!radio_configure(433.92f)) {
         Serial.println("[RF] Tesla: radio configure failed");
         tesla_sending = false;
@@ -135,7 +132,6 @@ static void tesla_task(void *arg) {
         return;
     }
 
-    
     radio.transmitDirect();
     esp_rom_delay_us(500);
     radio.standby();
@@ -143,7 +139,6 @@ static void tesla_task(void *arg) {
 
     Serial.println("[RF] Tesla: PLL warm-up done, sending burst...");
 
-    
     for (size_t i = 0; i < TESLA_RAW_LEN; i++) {
         if (i % 2 == 0) {
             radio.transmitDirect();
@@ -155,7 +150,6 @@ static void tesla_task(void *arg) {
 
     radio.standby();
 
-    
     if (radio_lifecycle_on) {
         radio_configure((float)jam_freq_hz / 1000000.0f);
         radio.standby();
@@ -222,7 +216,7 @@ void rf_tesla_send(void) {
         if (!rf_radio_wake(433.92f)) return;
     }
     tesla_sending = true;
-    
+
     xTaskCreatePinnedToCore(
         tesla_task, "rf_tesla", 4096, nullptr, 6, &tesla_task_h, 1
     );
@@ -231,7 +225,7 @@ void rf_tesla_send(void) {
 bool rf_tesla_is_sending(void) { return tesla_sending; }
 
 static const uint32_t common_frequencies[] = {
-    315000000, 318000000, 390000000, 433075000, 433420000, 
+    315000000, 318000000, 390000000, 433075000, 433420000,
     433889000, 433920000, 434420000, 434775000, 438900000,
     868350000, 868850000, 868950000, 915000000, 925000000
 };

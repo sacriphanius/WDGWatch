@@ -40,7 +40,6 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_center(boot_scr);
     lv_obj_clear_flag(boot_scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    
     lbl_scanline = lv_obj_create(boot_scr);
     lv_obj_remove_style_all(lbl_scanline);
     lv_obj_set_size(lbl_scanline, SCREEN_WIDTH, 2);
@@ -49,7 +48,6 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_pos(lbl_scanline, 0, 0);
     start_scanline_anim();
 
-    
     lv_obj_t *top_line = lv_obj_create(boot_scr);
     lv_obj_remove_style_all(top_line);
     lv_obj_set_size(top_line, SCREEN_WIDTH - 40, 1);
@@ -57,7 +55,6 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(top_line, LV_OPA_COVER, 0);
     lv_obj_align(top_line, LV_ALIGN_TOP_MID, 0, 52);
 
-    
     lv_obj_t *lbl_title = lv_label_create(boot_scr);
     lv_label_set_text(lbl_title, "SCR TERMINAL");
     lv_obj_set_style_text_color(lbl_title, CLR_MAIN, 0);
@@ -65,14 +62,12 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_text_letter_space(lbl_title, 6, 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, 0, 18);
 
-    
     lv_obj_t *lbl_ver = lv_label_create(boot_scr);
     lv_label_set_text(lbl_ver, "WDGWatch v2.1  |  T-Watch Ultra");
     lv_obj_set_style_text_color(lbl_ver, CLR_DIM, 0);
     lv_obj_set_style_text_font(lbl_ver, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_ver, LV_ALIGN_TOP_MID, 0, 57);
 
-    
     lv_obj_t *lbl_logo = lv_label_create(boot_scr);
     lv_label_set_text(lbl_logo,
         "  ____  ____ ____  \n"
@@ -84,7 +79,6 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_logo, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_logo, LV_ALIGN_CENTER, 0, -30);
 
-    
     lv_obj_t *bot_line = lv_obj_create(boot_scr);
     lv_obj_remove_style_all(bot_line);
     lv_obj_set_size(bot_line, SCREEN_WIDTH - 40, 1);
@@ -92,7 +86,6 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(bot_line, LV_OPA_COVER, 0);
     lv_obj_align(bot_line, LV_ALIGN_BOTTOM_MID, 0, -92);
 
-    
     bar_progress = lv_bar_create(boot_scr);
     lv_obj_set_size(bar_progress, SCREEN_WIDTH - 80, 6);
     lv_bar_set_range(bar_progress, 0, 100);
@@ -105,14 +98,12 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_radius(bar_progress, 0, LV_PART_INDICATOR);
     lv_obj_align(bar_progress, LV_ALIGN_BOTTOM_MID, 0, -57);
 
-    
     lbl_progress = lv_label_create(boot_scr);
     lv_label_set_text(lbl_progress, "  0%");
     lv_obj_set_style_text_color(lbl_progress, CLR_DIM, 0);
     lv_obj_set_style_text_font(lbl_progress, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_progress, LV_ALIGN_BOTTOM_MID, 0, -37);
 
-    
     lbl_msg = lv_label_create(boot_scr);
     lv_label_set_text(lbl_msg, "> Initializing...");
     lv_obj_set_style_text_color(lbl_msg, CLR_DIM, 0);

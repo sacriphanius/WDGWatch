@@ -297,7 +297,6 @@ void sensor_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
     lv_obj_center(cl);
 
-    
     lv_obj_t *hs_btn = lv_button_create(scr);
     lv_obj_set_size(hs_btn, 110, 55);
     lv_obj_set_pos(hs_btn, SCREEN_WIDTH - SAFE_RIGHT - 110, 50);
@@ -309,7 +308,7 @@ void sensor_app_create(lv_obj_t *parent) {
     lv_obj_add_flag(hs_btn, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(hs_btn, G, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(hs_btn, 50, LV_STATE_PRESSED);
-    
+
     lv_obj_t *hsl = lv_label_create(hs_btn);
     lv_label_set_text(hsl, "HUMAN\nRADAR");
     lv_obj_set_style_text_color(hsl, G, 0);

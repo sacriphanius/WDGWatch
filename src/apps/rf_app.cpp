@@ -274,7 +274,6 @@ void rf_app_update(void) {
         }
     }
 
-    
 }
 
 void rf_app_destroy(void) {

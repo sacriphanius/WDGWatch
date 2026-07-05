@@ -73,8 +73,7 @@ static void style_tabview(lv_obj_t *tv) {
     lv_obj_set_style_text_color(tab_bar, D, 0);
     lv_obj_set_style_text_color(tab_bar, G, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_border_color(tab_bar, G, LV_PART_ITEMS | LV_STATE_CHECKED);
-    
-    
+
     lv_obj_set_style_text_font(tab_bar, &lv_font_montserrat_18, 0);
     lv_obj_set_style_pad_hor(tab_bar, 0, LV_PART_ITEMS);
     lv_obj_set_style_pad_ver(tab_bar, 2, LV_PART_ITEMS);
@@ -272,7 +271,6 @@ static void update_saved_list(void) {
 void nfc_app_update(void) {
     if (!scr) return;
 
-    
     if (lbl_scan_status) {
         if (nfc_svc_is_scanning()) {
             lv_label_set_text(lbl_scan_status, "SCANNING...");
@@ -306,7 +304,6 @@ void nfc_app_update(void) {
         }
     }
 
-    
     if (nfc_svc_is_dict_attacking()) {
         if (lbl_dict_progress) {
             char b[80]; snprintf(b, sizeof(b), "%s | S:%d/%d",
@@ -325,10 +322,8 @@ void nfc_app_update(void) {
         if (bar_dict) lv_obj_add_flag(bar_dict, LV_OBJ_FLAG_HIDDEN);
     }
 
-    
     update_saved_list();
 
-    
     if (lbl_emu_status) {
         if (nfc_svc_is_emulating()) {
             lv_label_set_text(lbl_emu_status, "BROADCASTING...");
@@ -349,7 +344,6 @@ void nfc_app_update(void) {
         }
     }
 
-    
     if (nfc_svc_emv_found()) {
         if (lbl_emv_status) lv_label_set_text(lbl_emv_status, "CARD READ OK");
         if (lbl_emv_brand) lv_label_set_text(lbl_emv_brand, nfc_svc_emv_brand());
