@@ -13,6 +13,7 @@
 #define G  lv_color_hex(PIPBOY_GREEN)
 #define D  lv_color_hex(PIPBOY_GREEN_DIM)
 #define BG lv_color_hex(PIPBOY_BG)
+#define DK lv_color_hex(PIPBOY_GREEN_DARK)
 #define R  lv_color_hex(0xFF3333)
 
 #define RADAR_R 130
@@ -80,6 +81,41 @@ static int console_line_count = 0;
 
 static lv_timer_t *update_timer = nullptr;
 static bool was_wifi_on = false;
+
+static TaskHandle_t wifi_hop_task_handle = nullptr;
+static volatile bool wifi_hop_task_running = false;
+static volatile bool trigger_haptic_flag = false;
+
+static void wifi_hop_task(void *pvParameters) {
+    (void)pvParameters;
+    uint32_t last_hop_time = millis();
+    wifi_hop_task_running = true;
+    while (wifi_hop_task_running) {
+        if (trigger_haptic_flag) {
+            trigger_haptic_flag = false;
+            haptic_click();
+        }
+        if (ap_locked) {
+            if (current_wifi_channel != locked_ap.channel) {
+                esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
+                current_wifi_channel = locked_ap.channel;
+                Serial.printf("[CSI RADAR] [*] Lock AP: %02X:%02X:%02X on Ch %d\n", 
+                    locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
+            }
+            vTaskDelay(pdMS_TO_TICKS(25));
+        } else {
+            if (millis() - last_hop_time > 250) {
+                scan_channel = (scan_channel % 13) + 1;
+                esp_wifi_set_channel(scan_channel, WIFI_SECOND_CHAN_NONE);
+                current_wifi_channel = scan_channel;
+                last_hop_time = millis();
+            }
+            vTaskDelay(pdMS_TO_TICKS(25));
+        }
+    }
+    wifi_hop_task_handle = nullptr;
+    vTaskDelete(NULL);
+}
 
 static void console_log(const char *format, ...) {
     char buf[64];
@@ -211,25 +247,10 @@ static void update_loop(lv_timer_t *timer) {
     power_hal_reset_activity();
 
     
-    if (ap_locked) {
-        if (current_wifi_channel != locked_ap.channel) {
-            esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
-            current_wifi_channel = locked_ap.channel;
-            console_log("[*] Lock AP: %02X:%02X:%02X on Ch %d", 
-                locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
-        }
-    } else {
-        if (millis() - last_hop_time > 250) {
-            scan_channel = (scan_channel % 13) + 1;
-            esp_wifi_set_channel(scan_channel, WIFI_SECOND_CHAN_NONE);
-            last_hop_time = millis();
-            current_wifi_channel = scan_channel;
-        }
-    }
-
-    
+    bool processed_new_data = false;
     if (new_csi_data) {
         new_csi_data = false;
+        processed_new_data = true;
         
         int8_t temp_buf[SUBCARRIERS * 2];
         memcpy(temp_buf, (void*)raw_csi_buffer, SUBCARRIERS * 2);
@@ -267,52 +288,57 @@ static void update_loop(lv_timer_t *timer) {
     }
 
     
-    float motion_score = compute_motion_score();
+    static uint32_t last_status_update_time = 0;
+    bool should_update_status = processed_new_data || (millis() - last_status_update_time > 200);
 
-    
-    char status_buf[64];
-    if (imu_moving) {
-        snprintf(status_buf, sizeof(status_buf), "IMU: MOVING | THRESH: %.2f", dynamic_threshold);
-        lv_label_set_text(lbl_status, status_buf);
-        lv_obj_set_style_text_color(lbl_status, R, 0);
-    } else {
-        snprintf(status_buf, sizeof(status_buf), "IMU: STABLE | SCORE: %.3f / %.2f", motion_score, dynamic_threshold);
-        lv_label_set_text(lbl_status, status_buf);
-        lv_obj_set_style_text_color(lbl_status, lv_color_hex(0x00FFFF), 0);
+    if (should_update_status) {
+        last_status_update_time = millis();
+        float motion_score = compute_motion_score();
 
-        
-        bool is_peak = false;
-        if (motion_score > dynamic_threshold) {
-            if (motion_score > last_motion_score) {
-                score_was_rising = true;
-            } else if (motion_score < last_motion_score && score_was_rising) {
-                is_peak = true;
-                score_was_rising = false;
-            }
+        char status_buf[64];
+        if (imu_moving) {
+            snprintf(status_buf, sizeof(status_buf), "IMU: MOVING | THRESH: %.2f", dynamic_threshold);
+            lv_label_set_text(lbl_status, status_buf);
+            lv_obj_set_style_text_color(lbl_status, R, 0);
         } else {
-            score_was_rising = false;
-        }
-        last_motion_score = motion_score;
-
-        
-        if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
-            last_target_plot_time = millis();
-
-            float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
-            if (norm_score > 1.0f) norm_score = 1.0f;
-            float dist = RADAR_R * (1.0f - (norm_score * 0.7f)); 
+            snprintf(status_buf, sizeof(status_buf), "IMU: STABLE | SCORE: %.3f / %.2f", motion_score, dynamic_threshold);
+            lv_label_set_text(lbl_status, status_buf);
+            lv_obj_set_style_text_color(lbl_status, G, 0);
 
             
-            int idx = target_dot_index;
-            target_angles[idx] = sweep_angle;
-            target_dists[idx] = dist;
-            target_opacities[idx] = 255.0f;
-            lv_obj_remove_flag(target_dots[idx], LV_OBJ_FLAG_HIDDEN);
+            bool is_peak = false;
+            if (motion_score > dynamic_threshold) {
+                if (motion_score > last_motion_score) {
+                    score_was_rising = true;
+                } else if (motion_score < last_motion_score && score_was_rising) {
+                    is_peak = true;
+                    score_was_rising = false;
+                }
+            } else {
+                score_was_rising = false;
+            }
+            last_motion_score = motion_score;
 
-            target_dot_index = (target_dot_index + 1) % MAX_TARGET_DOTS;
+            
+            if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
+                last_target_plot_time = millis();
 
-            haptic_click();
-            console_log("[!] MOTION DETECTED | DIR: %03.0f deg | DIST: ~%.1fm", sweep_angle, dist / 25.0f);
+                float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
+                if (norm_score > 1.0f) norm_score = 1.0f;
+                float dist = RADAR_R * (1.0f - (norm_score * 0.7f)); 
+
+                
+                int idx = target_dot_index;
+                target_angles[idx] = sweep_angle;
+                target_dists[idx] = dist;
+                target_opacities[idx] = 255.0f;
+                lv_obj_remove_flag(target_dots[idx], LV_OBJ_FLAG_HIDDEN);
+
+                target_dot_index = (target_dot_index + 1) % MAX_TARGET_DOTS;
+
+                trigger_haptic_flag = true;
+                console_log("[!] MOTION DETECTED | DIR: %03.0f deg | DIST: ~%.1fm", sweep_angle, dist / 25.0f);
+            }
         }
     }
 
@@ -390,7 +416,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     
     lbl_title = lv_label_create(scr);
     lv_label_set_text(lbl_title, "[ HUMAN RADAR ]");
-    lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_text_color(lbl_title, G, 0);
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_20, 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_LEFT, SAFE_LEFT, SAFE_TOP + 8);
 
@@ -415,7 +441,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_remove_style_all(radar_bg);
     lv_obj_set_size(radar_bg, RADAR_R * 2, RADAR_R * 2);
     lv_obj_set_pos(radar_bg, CENTER_X - RADAR_R, CENTER_Y - RADAR_R);
-    lv_obj_set_style_bg_color(radar_bg, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_bg_color(radar_bg, G, 0);
     lv_obj_set_style_bg_opa(radar_bg, 15, 0); 
     lv_obj_set_style_radius(radar_bg, LV_RADIUS_CIRCLE, 0);
 
@@ -427,7 +453,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
         lv_obj_set_size(radar_rings[i], size, size);
         lv_arc_set_bg_angles(radar_rings[i], 0, 360);
         lv_obj_set_style_arc_width(radar_rings[i], 1, LV_PART_MAIN);
-        lv_obj_set_style_arc_color(radar_rings[i], lv_color_hex(0x00FFFF), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(radar_rings[i], G, LV_PART_MAIN);
         lv_obj_set_style_arc_opa(radar_rings[i], 180 - i * 50, LV_PART_MAIN); 
         lv_obj_set_pos(radar_rings[i], CENTER_X - size / 2, CENTER_Y - size / 2);
     }
@@ -439,7 +465,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     cross_lines[0] = lv_line_create(scr);
     lv_line_set_points(cross_lines[0], lh_pts, 2);
     lv_obj_set_style_line_width(cross_lines[0], 1, 0);
-    lv_obj_set_style_line_color(cross_lines[0], lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_line_color(cross_lines[0], G, 0);
     lv_obj_set_style_line_opa(cross_lines[0], 80, 0);
 
     lv_pts[0].x = CENTER_X; lv_pts[0].y = CENTER_Y - RADAR_R;
@@ -447,7 +473,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     cross_lines[1] = lv_line_create(scr);
     lv_line_set_points(cross_lines[1], lv_pts, 2);
     lv_obj_set_style_line_width(cross_lines[1], 1, 0);
-    lv_obj_set_style_line_color(cross_lines[1], lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_line_color(cross_lines[1], G, 0);
     lv_obj_set_style_line_opa(cross_lines[1], 80, 0);
 
     
@@ -459,11 +485,11 @@ void csi_radar_app_create(lv_obj_t *parent) {
         
         if (i == 0) {
             lv_obj_set_style_line_width(sweep_lines[i], 3, 0); 
-            lv_obj_set_style_line_color(sweep_lines[i], lv_color_hex(0x00FFFF), 0);
+            lv_obj_set_style_line_color(sweep_lines[i], G, 0);
             lv_obj_set_style_line_opa(sweep_lines[i], 255, 0);
         } else {
             lv_obj_set_style_line_width(sweep_lines[i], 4, 0); 
-            lv_obj_set_style_line_color(sweep_lines[i], lv_color_hex(0x00D9D9), 0);
+            lv_obj_set_style_line_color(sweep_lines[i], D, 0);
             
             float factor = (float)(SWEEP_TRAILS - i) / SWEEP_TRAILS;
             uint8_t line_opa = (uint8_t)(160.0f * factor * factor); 
@@ -478,7 +504,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
         lv_obj_set_style_bg_color(target_dots[i], lv_color_hex(0xFF8800), 0);
         lv_obj_set_style_bg_opa(target_dots[i], LV_OPA_COVER, 0);
         lv_obj_set_style_radius(target_dots[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_color(target_dots[i], lv_color_hex(0x00FFFF), 0); 
+        lv_obj_set_style_border_color(target_dots[i], G, 0); 
         lv_obj_set_style_border_width(target_dots[i], 1, 0);
         lv_obj_add_flag(target_dots[i], LV_OBJ_FLAG_HIDDEN);
         target_opacities[i] = 0;
@@ -488,12 +514,12 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lbl_console = lv_label_create(scr);
     lv_obj_set_size(lbl_console, 360, 95);
     lv_obj_set_pos(lbl_console, SAFE_LEFT, 365);
-    lv_obj_set_style_text_color(lbl_console, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_text_color(lbl_console, G, 0);
     lv_obj_set_style_text_font(lbl_console, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_border_color(lbl_console, lv_color_hex(0x008888), 0);
+    lv_obj_set_style_border_color(lbl_console, D, 0);
     lv_obj_set_style_border_width(lbl_console, 1, 0);
     lv_obj_set_style_pad_all(lbl_console, 6, 0);
-    lv_obj_set_style_bg_color(lbl_console, lv_color_hex(0x000F0F), 0); 
+    lv_obj_set_style_bg_color(lbl_console, DK, 0); 
     lv_obj_set_style_bg_opa(lbl_console, LV_OPA_COVER, 0);
     lv_label_set_text(lbl_console, "INITIALIZING...");
 
@@ -503,14 +529,14 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_pos(btn_redetect, SAFE_LEFT, 330);
     lv_obj_set_style_bg_color(btn_redetect, BG, 0);
     lv_obj_set_style_bg_opa(btn_redetect, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(btn_redetect, lv_color_hex(0x008888), 0);
+    lv_obj_set_style_border_color(btn_redetect, D, 0);
     lv_obj_set_style_border_width(btn_redetect, 1, 0);
     lv_obj_set_style_radius(btn_redetect, 4, 0);
     lv_obj_add_event_cb(btn_redetect, redetect_click_cb, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *lbl_redetect = lv_label_create(btn_redetect);
     lv_label_set_text(lbl_redetect, "REDETECT");
-    lv_obj_set_style_text_color(lbl_redetect, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_text_color(lbl_redetect, G, 0);
     lv_obj_set_style_text_font(lbl_redetect, &lv_font_montserrat_12, 0);
     lv_obj_center(lbl_redetect);
 
@@ -518,7 +544,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lbl_status = lv_label_create(scr);
     lv_obj_set_size(lbl_status, 360, 20);
     lv_obj_set_pos(lbl_status, SAFE_LEFT, 465);
-    lv_obj_set_style_text_color(lbl_status, lv_color_hex(0x008888), 0);
+    lv_obj_set_style_text_color(lbl_status, D, 0);
     lv_obj_set_style_text_font(lbl_status, &lv_font_montserrat_12, 0);
     lv_label_set_text(lbl_status, "IMU: INITIALIZING");
 
@@ -554,7 +580,10 @@ void csi_radar_app_create(lv_obj_t *parent) {
 
     console_log("[+] SNIFFER ACTIVE. WAITING AP...");
 
-    
+    if (wifi_hop_task_handle == nullptr) {
+        xTaskCreatePinnedToCore(wifi_hop_task, "wifi_hop", 4096, nullptr, 5, &wifi_hop_task_handle, 0);
+    }
+
     update_timer = lv_timer_create(update_loop, 50, nullptr);
 }
 
@@ -563,32 +592,42 @@ void csi_radar_app_update(void) {
 }
 
 void csi_radar_app_destroy(void) {
-    
+    // 1. LVGL timer'ı ilk durdur — update_loop() artık çalışmaz
     if (update_timer) {
         lv_timer_delete(update_timer);
         update_timer = nullptr;
     }
 
-    
+    // 2. Tüm Wi-Fi callback'leri kapat — artık veri interrupt'ı gelmez
+    esp_wifi_set_csi(false);
+    esp_wifi_set_csi_rx_cb(nullptr, nullptr);
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+
+    // 3. Son interrupt'ların tamamlanması için bekle
+    vTaskDelay(pdMS_TO_TICKS(50));
+
+    // 4. Şimdi task'i güvenle sonlandır (flag üzerinden kendisi vTaskDelete(NULL) çağırır)
+    if (wifi_hop_task_handle) {
+        wifi_hop_task_running = false;
+        // Task'in döngüden çıkıp silinmesi için makul bir süre bekle
+        vTaskDelay(pdMS_TO_TICKS(100));
+        wifi_hop_task_handle = nullptr;
+    }
+
+    // 5. IMU kapat
     if (imu_active) {
         instance.sensor.configure(SensorBHI260AP::GAME_ROTATION_VECTOR, 0, 0);
         imu_active = false;
     }
 
-    
-    esp_wifi_set_csi(false);
-    esp_wifi_set_promiscuous(false);
-    esp_wifi_set_promiscuous_rx_cb(nullptr);
-
+    // 6. Wi-Fi modunu kapat
     if (!was_wifi_on) {
         WiFi.mode(WIFI_OFF);
     }
 
-    
-    if (scr) {
-        lv_obj_delete(scr);
-        scr = nullptr;
-    }
+    // 7. Pointer'ları sıfırla
+    scr = nullptr;
     lbl_title = btn_cancel = lbl_status = lbl_console = nullptr;
     for (int i = 0; i < 3; i++) radar_rings[i] = nullptr;
     for (int i = 0; i < 2; i++) cross_lines[i] = nullptr;

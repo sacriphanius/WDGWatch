@@ -412,7 +412,7 @@ static double custom_lon = -74.0060;
 
 static void load_custom_coords() {
     Preferences prefs;
-    prefs.begin("adsb_custom", true);
+    prefs.begin("adsb_custom", false);
     custom_lat = prefs.getDouble("lat", 40.7128);
     custom_lon = prefs.getDouble("lon", -74.0060);
     prefs.end();
@@ -2845,6 +2845,6 @@ void recon_app_destroy(void) {
     }
     ta_input = nullptr;
     original_ta = nullptr;
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
     lbl_status = lbl_results = nullptr;
 }

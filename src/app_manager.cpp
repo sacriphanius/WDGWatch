@@ -345,7 +345,7 @@ void app_manager_show(AppId app) {
     }
 
     if (old_scr != nullptr) {
-        lv_obj_delete(old_scr);
+        lv_obj_delete_async(old_scr);
     }
 
     lv_obj_invalidate(lv_screen_active());

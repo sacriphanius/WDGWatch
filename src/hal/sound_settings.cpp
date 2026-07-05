@@ -5,7 +5,7 @@ static uint8_t master_volume = 80;
 
 void sound_settings_init(void) {
     Preferences prefs;
-    prefs.begin("sound", true);
+    prefs.begin("sound", false);
     master_volume = prefs.getUChar("volume", 80);
     prefs.end();
 }

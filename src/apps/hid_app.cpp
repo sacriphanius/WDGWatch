@@ -622,5 +622,5 @@ void hid_app_destroy(void) {
     btn_mouse_left = nullptr;
     btn_mouse_right = nullptr;
     scroll_area   = nullptr;
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
 }

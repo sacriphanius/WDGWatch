@@ -679,7 +679,7 @@ void lora_app_update(void) {
 }
 
 void lora_app_destroy(void) {
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
     lbl_status = lbl_msgs = nullptr;
     lora_kbd_container = nullptr;
     ta_message = nullptr;

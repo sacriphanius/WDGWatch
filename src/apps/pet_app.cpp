@@ -61,13 +61,14 @@ static void log_message(const char* msg);
 static void load_pet_state(void) {
     bool loaded = false;
     uint32_t last_time = 0;
-    if (prefs.begin("scr_pet", true)) { 
+    if (prefs.begin("scr_pet", false)) { 
         pet_level = prefs.getUInt("level", 1);
         pet_xp = prefs.getUInt("xp", 0);
         pet_energy = prefs.getUInt("energy", 80);
         pet_health = prefs.getUInt("health", 80);
         pet_clean = prefs.getUInt("clean", 80);
         pet_poops = prefs.getUInt("poops", 0);
+        if (pet_poops > 5) pet_poops = 5;
         badge_first_step = prefs.getBool("bg_step", false);
         badge_silent_detective = prefs.getBool("bg_silent", false);
         badge_pmkid_hunter = prefs.getBool("bg_pmkid", false);
@@ -239,25 +240,34 @@ static void status_cb(lv_event_t *e) {
 static void bitgotchi_toggle_cb(lv_event_t *e) {
     (void)e;
     haptic_click();
-    bool active = recon_is_bitgotchi_active();
-    recon_request_bitgotchi(!active);
+    BitgotchiMode cur = recon_get_bitgotchi_mode();
 
-    if (active) {
-        
+    if (cur == BITGOTCHI_OFF) {
+        recon_request_bitgotchi(true);
+        recon_set_bitgotchi_mode(BITGOTCHI_PASSIVE);
+        if (pet_viewport) {
+            lv_obj_set_style_bg_color(pet_viewport, lv_color_hex(0x001518), 0);
+            lv_obj_set_style_border_color(pet_viewport, lv_color_hex(0xFF9900), 0);
+        }
+        log_message("Bit-gotchi: PASSIVE mode.");
+    } else if (cur == BITGOTCHI_PASSIVE) {
+        recon_set_bitgotchi_mode(BITGOTCHI_HYBRID);
+        if (pet_viewport) {
+            lv_obj_set_style_bg_color(pet_viewport, lv_color_hex(0x1A0000), 0);
+            lv_obj_set_style_border_color(pet_viewport, lv_color_hex(0xFF2200), 0);
+        }
+        log_message("Bit-gotchi: HYBRID mode!");
+    } else {
+        recon_set_bitgotchi_mode(BITGOTCHI_OFF);
+        recon_request_bitgotchi(false);
         if (pet_viewport) {
             lv_obj_set_style_bg_color(pet_viewport, BG, 0);
             lv_obj_set_style_border_color(pet_viewport, D, 0);
         }
         log_message("Bit-gotchi stopped.");
-    } else {
-        
-        if (pet_viewport) {
-            lv_obj_set_style_bg_color(pet_viewport, lv_color_hex(0x001518), 0);
-            lv_obj_set_style_border_color(pet_viewport, G, 0);
-        }
-        log_message("Bit-gotchi started!");
     }
 }
+
 
 static lv_obj_t* make_btn(lv_obj_t *par, int x, int y, int w, int h,
                            const char *txt, lv_event_cb_t cb) {
@@ -401,7 +411,7 @@ static void loot_cb(lv_event_t *e) {
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
     lv_obj_add_event_cb(close_btn, close_loot_modal_cb, LV_EVENT_CLICKED, nullptr);
     
-    if (SD.begin()) {
+    if (SD.cardType() != CARD_NONE) {
         File root = SD.open("/bit");
         if (root && root.isDirectory()) {
             File file = root.openNextFile();
@@ -687,16 +697,29 @@ void pet_app_update(void) {
     }
 
     if (btn_bitgotchi) {
-        bool active = recon_is_bitgotchi_active();
-        if (active) {
+        BitgotchiMode bmode = recon_get_bitgotchi_mode();
+        lv_obj_t *lbl = lv_obj_get_child(btn_bitgotchi, 0);
+        if (bmode == BITGOTCHI_PASSIVE) {
             lv_obj_set_style_bg_color(btn_bitgotchi, lv_color_hex(0xFF9900), 0);
             lv_obj_set_style_bg_opa(btn_bitgotchi, LV_OPA_COVER, 0);
-            lv_obj_t *lbl = lv_obj_get_child(btn_bitgotchi, 0);
-            if (lbl) lv_obj_set_style_text_color(lbl, BG, 0);
+            if (lbl) {
+                lv_label_set_text(lbl, "BIT-GOTCHI: PASSIVE");
+                lv_obj_set_style_text_color(lbl, BG, 0);
+            }
+        } else if (bmode == BITGOTCHI_HYBRID) {
+            lv_obj_set_style_bg_color(btn_bitgotchi, lv_color_hex(0xFF2200), 0);
+            lv_obj_set_style_bg_opa(btn_bitgotchi, LV_OPA_COVER, 0);
+            if (lbl) {
+                lv_label_set_text(lbl, "BIT-GOTCHI: HYBRID");
+                lv_obj_set_style_text_color(lbl, lv_color_hex(0xFFFFFF), 0);
+            }
         } else {
             lv_obj_set_style_bg_color(btn_bitgotchi, BG, 0);
-            lv_obj_t *lbl = lv_obj_get_child(btn_bitgotchi, 0);
-            if (lbl) lv_obj_set_style_text_color(lbl, lv_color_hex(0xFF9900), 0);
+            lv_obj_set_style_bg_opa(btn_bitgotchi, LV_OPA_COVER, 0);
+            if (lbl) {
+                lv_label_set_text(lbl, "BIT-GOTCHI");
+                lv_obj_set_style_text_color(lbl, lv_color_hex(0xFF9900), 0);
+            }
         }
     }
 
@@ -770,6 +793,9 @@ void pet_app_update(void) {
 }
 
 void pet_app_destroy(void) {
+    if (recon_is_bitgotchi_active()) {
+        recon_request_bitgotchi(false);
+    }
     save_pet_state();
 
     pet_viewport = nullptr;
@@ -800,7 +826,7 @@ void pet_app_destroy(void) {
     expression_override_until = 0;
     btn_bitgotchi = nullptr;
 
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
 }
 
 void pet_feed_action(void) {

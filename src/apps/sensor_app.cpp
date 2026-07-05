@@ -66,7 +66,7 @@ static void calibrate_compass(lv_event_t *e) {
 
 static void load_calibration(void) {
     Preferences p;
-    if (p.begin("compass", true)) {
+    if (p.begin("compass", false)) {
         cal_offset = p.getFloat("offset", 0.0f);
         p.end();
     }
@@ -388,7 +388,7 @@ void sensor_app_update(void) {
 
 void sensor_app_destroy(void) {
     stop_imu();
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
     lbl_batt = lbl_gps_sats = lbl_heap = lbl_uptime = nullptr;
     lbl_imu = lbl_compass_val = nullptr;
     top_marker = nullptr;

@@ -216,5 +216,5 @@ void audio_app_destroy(void) {
     playing = false;
     instance.powerControl(POWER_SPEAK, false);
     if (audio_buf) { free(audio_buf); audio_buf = nullptr; }
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
 }

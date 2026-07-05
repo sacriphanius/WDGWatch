@@ -389,5 +389,5 @@ void tools_app_destroy(void) {
     btn_timer_reset  = nullptr;
     fl_btn_lbl       = nullptr;
     rep_btn_lbl      = nullptr;
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
 }

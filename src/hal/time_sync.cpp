@@ -78,7 +78,7 @@ void time_sync_load_networks(void) {
     
     if (!loaded_from_sd || dynamic_networks.empty()) {
         Preferences prefs;
-        if (prefs.begin("wificreds", true)) {
+        if (prefs.begin("wificreds", false)) {
             String jsonStr = prefs.getString("networks_json", "");
             prefs.end();
             if (jsonStr.length() > 0) {
@@ -236,7 +236,7 @@ void time_sync_set_timezone(const char *tz) {
 String time_sync_get_timezone(void) {
     Preferences prefs;
     String tz = "GST-4";
-    if (prefs.begin("timesync", true)) {
+    if (prefs.begin("timesync", false)) {
         tz = prefs.getString("tz", "GST-4");
         prefs.end();
     }
@@ -281,7 +281,7 @@ void time_sync_init(const WiFiNetwork *nets, int count) {
 
     Preferences prefs;
     bool already_synced = true;
-    if (prefs.begin("timesync", true)) {
+    if (prefs.begin("timesync", false)) {
         already_synced = prefs.getBool("synced", false); 
         prefs.end();
     }
@@ -299,7 +299,7 @@ void time_sync_init(const WiFiNetwork *nets, int count) {
 }
 
 static bool is_wifi_busy(void) {
-    if (app_manager_current() == APP_WIFI || app_manager_current() == APP_RECON) {
+    if (app_manager_current() == APP_WIFI || app_manager_current() == APP_RECON || app_manager_current() == APP_CSI_RADAR) {
         return true;
     }
     if (web_server_is_active()) {

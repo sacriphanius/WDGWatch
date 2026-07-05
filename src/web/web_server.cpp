@@ -1,6 +1,7 @@
 #include "web_server.h"
 #include "web_ui.h"
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <ESPAsyncWebServer.h>
 #include <ArduinoJson.h>
 #include <LilyGoLib.h>
@@ -628,7 +629,12 @@ static void setup_routes(void) {
 void web_server_init(void) {
     if (active) return;
 
-    WiFi.mode(WIFI_AP_STA);
+    Serial.println("[WEB] Starting web server...");
+    Serial.printf("[MEM] Before starting - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+                  heap_caps_get_free_size(MALLOC_CAP_DMA));
+
+    WiFi.mode(WIFI_AP);
     IPAddress defaultIP(192, 168, 4, 1);
     WiFi.softAPConfig(defaultIP, defaultIP, IPAddress(255, 255, 255, 0));
     for (int attempt = 0; attempt < 3; attempt++) {
@@ -642,28 +648,38 @@ void web_server_init(void) {
     snprintf(ap_ip, sizeof(ap_ip), "%s", ip.toString().c_str());
     Serial.printf("[WEB] AP started: SCR Terminal, IP: %s\n", ap_ip);
 
-    ws.onEvent(onWsEvent);
-    server.addHandler(&ws);
+    static bool server_initialized = false;
+    if (!server_initialized) {
+        ws.onEvent(onWsEvent);
+        server.addHandler(&ws);
+        setup_routes();
+        server.begin();
+        server_initialized = true;
+        Serial.println("[WEB] AsyncWebServer initialized & started");
+    }
 
-    setup_routes();
-
-    server.begin();
     active = true;
-    Serial.println("[WEB] Server started on port 80");
+    Serial.printf("[MEM] After starting - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+                  heap_caps_get_free_size(MALLOC_CAP_DMA));
 }
 
 static bool scan_running = false;
+static bool ble_was_adv = false;
 
 static void process_wifi_scan(void) {
     if (flag_wifi_scan && !scan_running) {
         flag_wifi_scan = false;
         Serial.println("[WEB] Starting async WiFi scan (AP_STA mode)...");
 
-        bool ble_was_adv = false;
+        ble_was_adv = false;
         if (NimBLEDevice::isInitialized() && NimBLEDevice::getAdvertising()->isAdvertising()) {
             NimBLEDevice::getAdvertising()->stop();
             ble_was_adv = true;
         }
+
+        WiFi.mode(WIFI_AP_STA);
+        vTaskDelay(pdMS_TO_TICKS(50));
 
         WiFi.scanNetworks(true, true, false, 300);
         scan_running = true;
@@ -675,7 +691,7 @@ static void process_wifi_scan(void) {
             Serial.printf("[WEB] Async WiFi scan done: %d networks found\n", n);
             scan_running = false;
 
-            if (NimBLEDevice::isInitialized() && !ble_uart_is_connected()) {
+            if (NimBLEDevice::isInitialized() && !ble_uart_is_connected() && ble_was_adv) {
                 NimBLEDevice::getAdvertising()->start();
             }
 
@@ -705,6 +721,8 @@ static void process_wifi_scan(void) {
             serializeJson(doc, buf, sizeof(buf));
             ws_broadcast(buf);
             WiFi.scanDelete();
+
+            WiFi.mode(WIFI_AP);
         } else if (n == WIFI_SCAN_FAILED) {
             Serial.println("[WEB] Async WiFi scan failed.");
             scan_running = false;
@@ -719,6 +737,8 @@ static void process_wifi_scan(void) {
             char buf[128];
             serializeJson(doc, buf, sizeof(buf));
             ws_broadcast(buf);
+
+            WiFi.mode(WIFI_AP);
         }
     }
 }
@@ -836,10 +856,35 @@ void web_server_loop(void) {
 
 void web_server_stop(void) {
     if (!active) return;
-    server.end();
+
+    Serial.println("[WEB] Stopping web server...");
+    Serial.printf("[MEM] Before stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+                  heap_caps_get_free_size(MALLOC_CAP_DMA));
+
+    ws.closeAll();
+    vTaskDelay(pdMS_TO_TICKS(100));
     WiFi.softAPdisconnect(true);
+    vTaskDelay(pdMS_TO_TICKS(100));
+
+    if (recon_is_bitgotchi_active()) {
+        // Bitgotchi promiscuous callback hâlâ kayıtlı; WiFi.mode(WIFI_OFF) çağırmak
+        // callback ateşlenirken heap corruption'a neden olur.
+        // Bitgotchi'nin ihtiyaç duyduğu modu geri yükle.
+        WiFi.mode(WIFI_AP_STA);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        esp_wifi_set_promiscuous(true);
+        Serial.println("[WEB] Bitgotchi active: restored WIFI_AP_STA + promiscuous");
+    } else {
+        WiFi.mode(WIFI_OFF);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
     active = false;
     Serial.println("[WEB] Server stopped");
+    Serial.printf("[MEM] After stopping - Free internal heap: %u bytes, DMA heap: %u bytes\n", 
+                  heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 
+                  heap_caps_get_free_size(MALLOC_CAP_DMA));
 }
 
 bool web_server_is_active(void) {

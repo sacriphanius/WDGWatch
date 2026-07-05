@@ -300,8 +300,5 @@ void settings_app_destroy(void) {
         refresh_timer = nullptr;
     }
     info_label = nullptr;
-    if (scr) {
-        lv_obj_delete(scr);
-        scr = nullptr;
-    }
+    scr = nullptr;
 }

@@ -287,5 +287,5 @@ void rf_app_destroy(void) {
     btn_jam_stop = nullptr;
     selected_duration_idx = -1;
 
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
 }

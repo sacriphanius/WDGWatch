@@ -85,7 +85,15 @@ const char* recon_sniff_target_ip(void);
 int  recon_sniff_unique_ip_count(void);
 const char* recon_sniff_get_ip(int idx);
 
+typedef enum {
+    BITGOTCHI_OFF    = 0,
+    BITGOTCHI_PASSIVE = 1,
+    BITGOTCHI_HYBRID  = 2
+} BitgotchiMode;
+
 void recon_request_bitgotchi(bool active);
+void recon_set_bitgotchi_mode(BitgotchiMode mode);
+BitgotchiMode recon_get_bitgotchi_mode(void);
 bool recon_is_bitgotchi_active(void);
 int  recon_bitgotchi_friends_count(void);
 int  recon_bitgotchi_handshakes_count(void);

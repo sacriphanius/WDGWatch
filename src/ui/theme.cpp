@@ -29,7 +29,7 @@ static void update_recolor_strings() {
 
 void theme_color_init(void) {
     Preferences prefs;
-    prefs.begin("theme", true);
+    prefs.begin("theme", false);
     current_color_idx = prefs.getUChar("color_idx", 0);
     prefs.end();
 

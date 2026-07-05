@@ -167,7 +167,7 @@ static bool keypair_loaded = false;
 
 static void load_or_create_keypair(void) {
     Preferences p;
-    if (p.begin("lora_svc", true)) {
+    if (p.begin("lora_svc", false)) {
         current_ric = p.getUInt("ric", 1234567);
         p.end();
     }
@@ -175,7 +175,7 @@ static void load_or_create_keypair(void) {
     Preferences prefs;
     bool loaded = false;
     
-    if (prefs.begin("meshcore", true)) {
+    if (prefs.begin("meshcore", false)) {
         if (prefs.getBytesLength("sk") == 64 && prefs.getUChar("kv", 0) == 2) {
             prefs.getBytes("sk", ed25519_sk, 64);
             prefs.getBytes("pk", ed25519_pk, 32);
@@ -746,7 +746,7 @@ static void generate_node_name(void) {
     if (node_name[0]) return;
 
     Preferences prefs;
-    if (prefs.begin("lora_svc", true)) {
+    if (prefs.begin("lora_svc", false)) {
         String saved = prefs.getString("node_name", "");
         if (saved.length() > 0) {
             strncpy(node_name, saved.c_str(), sizeof(node_name) - 1);

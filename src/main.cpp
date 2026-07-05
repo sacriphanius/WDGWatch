@@ -241,7 +241,7 @@ static void update_watchface_data(void) {
     static bool first_read = true;
     uint32_t current_ms = millis();
     
-    if (first_read || (current_ms - last_temp_read_ms >= 10800000UL)) {
+    if (first_read || (current_ms - last_temp_read_ms >= 1800000UL)) {
         first_read = false;
         last_temp_read_ms = current_ms;
         

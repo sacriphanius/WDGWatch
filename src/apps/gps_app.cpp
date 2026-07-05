@@ -23,7 +23,7 @@ static lv_obj_t *btn_wardriving = nullptr;
 
 static bool gps_enabled = false;
 static bool wardriving_active = false;
-static String wardriving_filepath = "";
+static char wardriving_filepath[64] = "";
 
 #define G lv_color_hex(PIPBOY_GREEN)
 #define D lv_color_hex(PIPBOY_GREEN_DIM)
@@ -76,19 +76,19 @@ static lv_obj_t* row(lv_obj_t *p, int y, const char *title) {
     return lv;
 }
 
-static String get_next_trip_filename() {
+static void get_next_trip_filename(char *out_path, size_t max_len) {
     if (!SD.exists("/wardriving")) {
         SD.mkdir("/wardriving");
     }
     int num = 1;
-    char path[64];
-    while (true) {
-        snprintf(path, sizeof(path), "/wardriving/trip_%d.csv", num);
-        if (!SD.exists(path)) {
-            return String(path);
+    while (num < 1000) {
+        snprintf(out_path, max_len, "/wardriving/trip_%d.csv", num);
+        if (!SD.exists(out_path)) {
+            return;
         }
         num++;
     }
+    snprintf(out_path, max_len, "/wardriving/trip_999.csv");
 }
 
 static void toggle_gps_cb(lv_event_t *e) {
@@ -115,12 +115,12 @@ static void toggle_wardriving_cb(lv_event_t *e) {
             return;
         }
 
-        wardriving_filepath = get_next_trip_filename();
+        get_next_trip_filename(wardriving_filepath, sizeof(wardriving_filepath));
         File f = SD.open(wardriving_filepath, FILE_WRITE);
         if (f) {
             f.println("Date,Time,Latitude,Longitude,Altitude,Speed,Heading,Satellites,HDOP");
             f.close();
-            Serial.printf("[GPS] Wardriving started: %s\n", wardriving_filepath.c_str());
+            Serial.printf("[GPS] Wardriving started: %s\n", wardriving_filepath);
         } else {
             wardriving_active = false;
             lv_obj_t *lbl = lv_obj_get_child(btn_wardriving, 0);
@@ -238,7 +238,7 @@ void gps_app_update(void) {
 }
 
 void gps_app_destroy(void) {
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
     lbl_lat = lbl_lon = lbl_alt = lbl_speed = nullptr;
     lbl_sats = lbl_hdop = lbl_heading = lbl_fix = nullptr;
     btn_gps_toggle = nullptr;
@@ -288,13 +288,13 @@ void gps_app_set_wardriving(bool active) {
             Serial.println("[GPS] Wardriving start failed: No SD card");
             return;
         }
-        wardriving_filepath = get_next_trip_filename();
+        get_next_trip_filename(wardriving_filepath, sizeof(wardriving_filepath));
         File f = SD.open(wardriving_filepath, FILE_WRITE);
         if (f) {
             f.println("Date,Time,Latitude,Longitude,Altitude,Speed,Heading,Satellites,HDOP");
             f.close();
             wardriving_active = true;
-            Serial.printf("[GPS] Wardriving started: %s\n", wardriving_filepath.c_str());
+            Serial.printf("[GPS] Wardriving started: %s\n", wardriving_filepath);
         }
     } else {
         wardriving_active = false;
@@ -326,7 +326,7 @@ void gps_app_background_update(void) {
         if (f) {
             f.print(buf);
             f.close();
-            Serial.printf("[GPS] Background Wardriving: logged coordinates to %s\n", wardriving_filepath.c_str());
+            Serial.printf("[GPS] Background Wardriving: logged coordinates to %s\n", wardriving_filepath);
         }
     }
 }

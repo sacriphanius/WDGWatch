@@ -98,7 +98,7 @@ static char sd_files[MAX_SD_FILES][32];
 static int sd_file_count = 0;
 
 static void load_tags(void) {
-    if (nfc_prefs.begin("nfc_tags", true)) {
+    if (nfc_prefs.begin("nfc_tags", false)) {
         saved_count = nfc_prefs.getInt("count", 0);
         if (saved_count > MAX_SAVED_TAGS) saved_count = MAX_SAVED_TAGS;
         for (int i = 0; i < saved_count; i++) {
@@ -662,7 +662,6 @@ static void do_emv_read(void) {
     digitalWrite(NFC_CS, HIGH);
     delay(50);
     if (beginNFC(on_tag_found, on_ndef)) {
-        svc_mode = SVC_SCANNING; 
         svc_mode = SVC_EMV_READ;
         Serial.println("[NFC-EMV] EMV reading started");
     } else {

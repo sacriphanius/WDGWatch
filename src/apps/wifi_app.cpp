@@ -681,7 +681,7 @@ void wifi_app_update(void) {
 
 void wifi_app_destroy(void) {
     conn_state = WIFI_CONN_IDLE;
-    if (scr) { lv_obj_delete(scr); scr = nullptr; }
+    scr = nullptr;
     wifi_scan_list = nullptr;
     wifi_kbd_container = nullptr;
     ta_password = nullptr;

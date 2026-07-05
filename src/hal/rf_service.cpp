@@ -193,14 +193,19 @@ void rf_jammer_stop(void) {
     if (!jammer_active) return;
     jammer_active = false;
 
-    if (jammer_task_h != nullptr) {
-        vTaskDelete(jammer_task_h);
-        jammer_task_h = nullptr;
+    uint32_t wait_start = millis();
+    while (jammer_task_h != nullptr && (millis() - wait_start < 500)) {
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 
-    radio.standby();
-    if (!radio_lifecycle_on) {
-        instance.powerControl(POWER_RADIO, false);
+    if (jammer_task_h != nullptr) {
+        Serial.println("[RF] Jammer task did not exit in time, force killing");
+        vTaskDelete(jammer_task_h);
+        jammer_task_h = nullptr;
+        radio.standby();
+        if (!radio_lifecycle_on) {
+            instance.powerControl(POWER_RADIO, false);
+        }
     }
     Serial.println("[RF] Jammer stopped");
 }
