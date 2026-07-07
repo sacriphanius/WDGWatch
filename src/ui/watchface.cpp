@@ -835,13 +835,13 @@ static void create_striker(void) {
 
     charging_container = lv_obj_create(scr);
     lv_obj_remove_style_all(charging_container);
-    lv_obj_set_size(charging_container, 360, 16);
-    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, -5);
+    lv_obj_set_size(charging_container, 200, 16);
+    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, -22);
     lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *charging_track = lv_obj_create(charging_container);
     lv_obj_remove_style_all(charging_track);
-    lv_obj_set_size(charging_track, 360, 2);
+    lv_obj_set_size(charging_track, 200, 2);
     lv_obj_set_style_bg_color(charging_track, DK, 0);
     lv_obj_set_style_bg_opa(charging_track, LV_OPA_COVER, 0);
     lv_obj_align(charging_track, LV_ALIGN_CENTER, 0, 0);
@@ -866,7 +866,7 @@ static void create_striker(void) {
     lv_anim_init(&a);
     lv_anim_set_var(&a, charging_glow);
     lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
-    lv_anim_set_values(&a, -45, 360);
+    lv_anim_set_values(&a, -45, 200);
     lv_anim_set_duration(&a, 1200);
     lv_anim_set_playback_duration(&a, 0);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
