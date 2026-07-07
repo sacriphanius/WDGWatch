@@ -6,6 +6,7 @@ enum WatchfaceStyle {
     WF_PIPBOY = 0,
     WF_MINIMAL,
     WF_ANALOG,
+    WF_STRIKER,
     WF_COUNT
 };
 

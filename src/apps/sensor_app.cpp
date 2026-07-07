@@ -5,6 +5,7 @@
 #include "../config.h"
 #include "../hal/power_hal.h"
 #include "../hal/haptic.h"
+#include "../hal/compass_hal.h"
 #include <Preferences.h>
 #include <bosch/bhy2_parse.h>
 #include "app_common.h"
@@ -34,7 +35,6 @@ static lv_obj_t *top_marker = nullptr;
 
 static float imu_roll = 0, imu_pitch = 0, imu_heading = 0;
 static float raw_yaw = 0;
-static float cal_offset = 0;
 static bool imu_active = false;
 
 #define G  lv_color_hex(PIPBOY_GREEN)
@@ -44,32 +44,22 @@ static bool imu_active = false;
 static void imu_callback(uint8_t sensor_id, uint8_t *data_ptr, uint32_t len, uint64_t *timestamp, void *user_data) {
     float roll, pitch, yaw;
     bhy2_quaternion_to_euler(data_ptr, &roll, &pitch, &yaw);
-    imu_roll = roll;
-    imu_pitch = pitch;
-    raw_yaw = -yaw;
-    imu_heading = raw_yaw + cal_offset;
+    imu_roll    = roll;
+    imu_pitch   = pitch;
+    raw_yaw     = -yaw;
+    imu_heading = compass_get_heading(raw_yaw);
 }
 
 static lv_obj_t *cal_btn_ref = nullptr;
 
 static void calibrate_compass(lv_event_t *e) {
     (void)e; haptic_success();
-    cal_offset = -raw_yaw;
-    Preferences p;
-    if (p.begin("compass", false)) {
-        p.putFloat("offset", cal_offset);
-        p.end();
-    }
-
+    compass_save_cal(-raw_yaw);
     if (cal_btn_ref) lv_obj_add_flag(cal_btn_ref, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void load_calibration(void) {
-    Preferences p;
-    if (p.begin("compass", false)) {
-        cal_offset = p.getFloat("offset", 0.0f);
-        p.end();
-    }
+    compass_load_cal();
 }
 
 static void start_imu(void) {
@@ -364,8 +354,7 @@ void sensor_app_update(void) {
 
         update_radar_sweep();
 
-        float hdg = fmodf(imu_heading, 360.0f);
-        if (hdg < 0) hdg += 360.0f;
+        float hdg = compass_get_heading(raw_yaw);
 
         if (imu_active) update_compass_rose(hdg);
 

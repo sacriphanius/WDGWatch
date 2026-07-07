@@ -66,6 +66,11 @@ static bool btn_states[3] = {false, false, false};
 static lv_timer_t *alarm_timer = nullptr;
 static bool bell_flash_state = false;
 
+static lv_obj_t *lbl_striker_date = nullptr;
+static lv_obj_t *lbl_striker_ampm = nullptr;
+static lv_obj_t *arc_striker_steps = nullptr;
+static lv_obj_t *lbl_striker_steps = nullptr;
+
 bool watchface_alarm_is_ringing(void) {
     return alarm_active_ringing;
 }
@@ -429,6 +434,7 @@ static const char *month_names[] = {"JAN","FEB","MAR","APR","MAY","JUN",
     "JUL","AUG","SEP","OCT","NOV","DEC"};
 static const char *month_full[] = {"JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE",
     "JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"};
+static const char *weekday_names[] = {"SUN","MON","TUE","WED","THU","FRI","SAT"};
 
 static void create_pipboy(void) {
 
@@ -671,6 +677,163 @@ static void create_analog(void) {
     lv_obj_add_event_cb(lbl_alarm_bell, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
 }
 
+static void stopwatch_btn_click_cb(lv_event_t *e) {
+    haptic_click();
+    app_manager_show(APP_TOOLS);
+}
+
+static void create_striker(void) {
+    lbl_striker_date = lv_label_create(scr);
+    lv_label_set_text(lbl_striker_date, "");
+    lv_obj_set_style_text_color(lbl_striker_date, G, 0);
+    lv_obj_set_style_text_font(lbl_striker_date, &lv_font_montserrat_20, 0);
+    lv_obj_align(lbl_striker_date, LV_ALIGN_TOP_MID, 0, Y0);
+
+    bar_battery = lv_bar_create(scr);
+    lv_obj_set_size(bar_battery, 160, 24);
+    lv_obj_set_pos(bar_battery, X0, Y0 + 40);
+    lv_bar_set_range(bar_battery, 0, 100);
+    lv_bar_set_value(bar_battery, c_bat, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(bar_battery, DK, 0);
+    lv_obj_set_style_bg_opa(bar_battery, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(bar_battery, G, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(bar_battery, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(bar_battery, 4, 0);
+    lv_obj_set_style_radius(bar_battery, 4, LV_PART_INDICATOR);
+
+    lbl_battery = lv_label_create(scr);
+    char bat_buf[16];
+    snprintf(bat_buf, sizeof(bat_buf), "%d%%", c_bat);
+    lv_label_set_text(lbl_battery, bat_buf);
+    lv_obj_set_style_text_color(lbl_battery, BG, 0);
+    lv_obj_set_style_text_font(lbl_battery, &lv_font_montserrat_14, 0);
+    lv_obj_align_to(lbl_battery, bar_battery, LV_ALIGN_CENTER, 0, 0);
+
+    arc_striker_steps = lv_arc_create(scr);
+    lv_obj_set_size(arc_striker_steps, 80, 80);
+    lv_obj_set_pos(arc_striker_steps, XM - 80, Y0 + 15);
+    lv_arc_set_rotation(arc_striker_steps, 270);
+    lv_arc_set_bg_angles(arc_striker_steps, 0, 360);
+    lv_obj_set_style_arc_color(arc_striker_steps, DK, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc_striker_steps, G, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(arc_striker_steps, 8, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc_striker_steps, 8, LV_PART_INDICATOR);
+    lv_obj_remove_style(arc_striker_steps, nullptr, LV_PART_KNOB);
+    lv_arc_set_value(arc_striker_steps, 0);
+
+    lbl_striker_steps = lv_label_create(scr);
+    lv_label_set_text(lbl_striker_steps, "0\nSTEPS");
+    lv_obj_set_style_text_color(lbl_striker_steps, G, 0);
+    lv_obj_set_style_text_font(lbl_striker_steps, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_align(lbl_striker_steps, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align_to(lbl_striker_steps, arc_striker_steps, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *tc = lv_obj_create(scr);
+    lv_obj_remove_style_all(tc);
+    lv_obj_set_size(tc, 360, 160);
+    lv_obj_align(tc, LV_ALIGN_CENTER, -10, -20);
+    lv_obj_clear_flag(tc, LV_OBJ_FLAG_SCROLLABLE);
+
+    lbl_time = lv_label_create(tc);
+    lv_label_set_text(lbl_time, "00:00");
+    lv_obj_set_style_text_color(lbl_time, G, 0);
+    lv_obj_set_style_text_font(lbl_time, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_letter_space(lbl_time, 2, 0);
+    lv_obj_center(lbl_time);
+    lv_obj_set_style_transform_pivot_x(lbl_time, LV_PCT(50), 0);
+    lv_obj_set_style_transform_pivot_y(lbl_time, LV_PCT(50), 0);
+    lv_obj_set_style_transform_scale(lbl_time, 512, 0);
+
+    lbl_seconds = lv_label_create(scr);
+    lv_label_set_text(lbl_seconds, ":00");
+    lv_obj_set_style_text_color(lbl_seconds, D, 0);
+    lv_obj_set_style_text_font(lbl_seconds, &lv_font_montserrat_22, 0);
+    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 90, -40);
+
+    lbl_striker_ampm = lv_label_create(scr);
+    lv_label_set_text(lbl_striker_ampm, "AM");
+    lv_obj_set_style_text_color(lbl_striker_ampm, D, 0);
+    lv_obj_set_style_text_font(lbl_striker_ampm, &lv_font_montserrat_16, 0);
+    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 90, -10);
+
+    lv_obj_t *weather_circle = lv_obj_create(scr);
+    lv_obj_remove_style_all(weather_circle);
+    lv_obj_set_size(weather_circle, 100, 100);
+    lv_obj_set_pos(weather_circle, X0 + 10, 290);
+    lv_obj_set_style_border_color(weather_circle, G, 0);
+    lv_obj_set_style_border_width(weather_circle, 2, 0);
+    lv_obj_set_style_radius(weather_circle, LV_RADIUS_CIRCLE, 0);
+    lv_obj_clear_flag(weather_circle, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *lbl_weather_icon = lv_label_create(weather_circle);
+    lv_label_set_text(lbl_weather_icon, "SUNNY");
+    lv_obj_set_style_text_color(lbl_weather_icon, D, 0);
+    lv_obj_set_style_text_font(lbl_weather_icon, &lv_font_montserrat_12, 0);
+    lv_obj_align(lbl_weather_icon, LV_ALIGN_TOP_MID, 0, 15);
+
+    lbl_temp = lv_label_create(weather_circle);
+    lv_label_set_text(lbl_temp, "--°C");
+    lv_obj_set_style_text_color(lbl_temp, G, 0);
+    lv_obj_set_style_text_font(lbl_temp, &lv_font_montserrat_22, 0);
+    lv_obj_align(lbl_temp, LV_ALIGN_BOTTOM_MID, 0, -15);
+
+    lbl_sync = lv_label_create(scr);
+    lv_label_set_recolor(lbl_sync, true);
+    lv_label_set_text(lbl_sync, "");
+    lv_obj_set_style_text_font(lbl_sync, &lv_font_montserrat_16, 0);
+    lv_obj_align(lbl_sync, LV_ALIGN_BOTTOM_RIGHT, -SAFE_RIGHT, -120);
+
+    lv_obj_t *btn_striker_stopwatch = lv_button_create(scr);
+    lv_obj_set_size(btn_striker_stopwatch, 160, 45);
+    lv_obj_set_pos(btn_striker_stopwatch, X0, YM - 45);
+    style_button_by_position(btn_striker_stopwatch, YM - 45, 45);
+    lv_obj_set_style_border_color(btn_striker_stopwatch, G, 0);
+    lv_obj_set_style_border_width(btn_striker_stopwatch, 1, 0);
+    lv_obj_set_style_bg_color(btn_striker_stopwatch, BG, 0);
+    lv_obj_set_style_bg_opa(btn_striker_stopwatch, LV_OPA_COVER, 0);
+    lv_obj_add_event_cb(btn_striker_stopwatch, stopwatch_btn_click_cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t *lbl_striker_stopwatch = lv_label_create(btn_striker_stopwatch);
+    lv_label_set_text(lbl_striker_stopwatch, "STOPWATCH");
+    lv_obj_set_style_text_color(lbl_striker_stopwatch, G, 0);
+    lv_obj_set_style_text_font(lbl_striker_stopwatch, &lv_font_montserrat_16, 0);
+    lv_obj_center(lbl_striker_stopwatch);
+
+    lv_obj_t *btn_striker_alarm = lv_button_create(scr);
+    lv_obj_set_size(btn_striker_alarm, 160, 45);
+    lv_obj_set_pos(btn_striker_alarm, XM - 160, YM - 45);
+    style_button_by_position(btn_striker_alarm, YM - 45, 45);
+    lv_obj_set_style_border_color(btn_striker_alarm, G, 0);
+    lv_obj_set_style_border_width(btn_striker_alarm, 1, 0);
+    lv_obj_set_style_bg_color(btn_striker_alarm, BG, 0);
+    lv_obj_set_style_bg_opa(btn_striker_alarm, LV_OPA_COVER, 0);
+    lv_obj_add_event_cb(btn_striker_alarm, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t *lbl_striker_alarm = lv_label_create(btn_striker_alarm);
+    lv_label_set_text(lbl_striker_alarm, "ALARM");
+    lv_obj_set_style_text_color(lbl_striker_alarm, G, 0);
+    lv_obj_set_style_text_font(lbl_striker_alarm, &lv_font_montserrat_16, 0);
+    lv_obj_center(lbl_striker_alarm);
+
+    if (c_month >= 1 && c_month <= 12 && c_wday < 7) {
+        char date_buf[64];
+        snprintf(date_buf, sizeof(date_buf), "%s, %s %d", weekday_names[c_wday], month_full[c_month-1], c_day);
+        lv_label_set_text(lbl_striker_date, date_buf);
+    }
+
+    char time_buf[8];
+    snprintf(time_buf, sizeof(time_buf), "%02d:%02d", c_hour, c_min);
+    lv_label_set_text(lbl_time, time_buf);
+
+    char sec_buf[8];
+    snprintf(sec_buf, sizeof(sec_buf), ":%02d", c_sec);
+    lv_label_set_text(lbl_seconds, sec_buf);
+
+    lv_label_set_text(lbl_striker_ampm, (c_hour >= 12) ? "PM" : "AM");
+
+    watchface_set_sync_status(c_wifi, c_ntp, c_gps);
+}
+
 static void rebuild_face(void) {
     if (scr) { lv_obj_delete(scr); scr = nullptr; }
 
@@ -680,6 +843,8 @@ static void rebuild_face(void) {
     a_time_lbl = a_date_lbl = nullptr;
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
+    lbl_striker_date = lbl_striker_ampm = nullptr;
+    arc_striker_steps = lbl_striker_steps = nullptr;
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
 
     scr = lv_obj_create(parent_scr);
@@ -693,6 +858,7 @@ static void rebuild_face(void) {
         case WF_PIPBOY:  create_pipboy(); break;
         case WF_MINIMAL: create_minimal(); break;
         case WF_ANALOG:  create_analog(); break;
+        case WF_STRIKER: create_striker(); break;
         default: create_pipboy(); break;
     }
 }
@@ -722,6 +888,9 @@ void watchface_set_time(uint8_t hour, uint8_t min) {
 
         if (lbl_time) lv_label_set_text(lbl_time, b);
         if (m_time) lv_label_set_text(m_time, b);
+        if (lbl_striker_ampm) {
+            lv_label_set_text(lbl_striker_ampm, (hour >= 12) ? "PM" : "AM");
+        }
 
         if (line_hour) {
             float h_angle = (hour % 12) * 30.0f + min * 0.5f;
@@ -761,8 +930,6 @@ void watchface_set_seconds(uint8_t sec) {
     }
 }
 
-static const char *weekday_names[] = {"SUN","MON","TUE","WED","THU","FRI","SAT"};
-
 void watchface_set_date(uint8_t day, uint8_t month, uint8_t weekday, uint8_t week_num) {
     (void)week_num;
     c_day = day; c_month = month; c_wday = weekday;
@@ -791,6 +958,11 @@ void watchface_set_date(uint8_t day, uint8_t month, uint8_t weekday, uint8_t wee
             weekday_names[weekday], month_full[month-1], day);
         lv_label_set_text(m_date, b);
     }
+    if (lbl_striker_date && weekday < 7 && month >= 1 && month <= 12) {
+        char b[64]; snprintf(b, sizeof(b), "%s, %s %d",
+            weekday_names[weekday], month_full[month-1], day);
+        lv_label_set_text(lbl_striker_date, b);
+    }
 
     if (a_date_lbl && month >= 1 && month <= 12) {
         char b[12]; snprintf(b, sizeof(b), "%s %d", month_names[month-1], day);
@@ -816,6 +988,15 @@ void watchface_set_steps(uint32_t steps, uint32_t goal) {
     if (lbl_steps_v) {
         char b[20]; snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
         lv_label_set_text(lbl_steps_v, b);
+    }
+    if (arc_striker_steps) {
+        uint32_t val = (goal > 0) ? (steps * 100 / goal) : 0;
+        if (val > 100) val = 100;
+        lv_arc_set_value(arc_striker_steps, val);
+    }
+    if (lbl_striker_steps) {
+        char b[32]; snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
+        lv_label_set_text(lbl_striker_steps, b);
     }
 }
 
@@ -902,6 +1083,8 @@ void watchface_destroy(void) {
     a_time_lbl = a_date_lbl = nullptr;
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
+    lbl_striker_date = lbl_striker_ampm = nullptr;
+    arc_striker_steps = lbl_striker_steps = nullptr;
     for (int i = 0; i < 7; i++) {
         day_labels[i] = nullptr;
         day_boxes[i] = nullptr;

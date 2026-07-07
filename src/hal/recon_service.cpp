@@ -11,6 +11,7 @@
 #include "lwip/etharp.h"
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
+#include "lwip/tcpip.h"
 #include "../web/web_server.h"
 #include "time_sync.h"
 #include "haptic.h"
@@ -23,6 +24,19 @@
 #define DEAUTH_BURST_INTERVAL_MS 50
 #define ARP_SEND_INTERVAL_MS 20
 #define ARP_COLLECT_WAIT_MS  3000
+
+#define PCAP_RING_COUNT  16
+#define PCAP_RING_MAXPKT 1600
+struct PcapRingEntry {
+    uint32_t ts_sec;
+    uint32_t ts_usec;
+    uint16_t len;
+    uint8_t  data[PCAP_RING_MAXPKT];
+};
+static PcapRingEntry   pcap_ring[PCAP_RING_COUNT];
+static volatile int    pcap_ring_head = 0;
+static volatile int    pcap_ring_tail = 0;
+static int             pcap_flush_counter = 0;
 
 static ReconWiFi wifi_results[MAX_WIFI_RESULTS];
 static int wifi_count = 0;
@@ -1121,7 +1135,9 @@ static void poll_arp_scan(void) {
                 uint8_t host_idx = (uint8_t)(arp_scan_idx + 1);
 
                 target.addr = (uint32_t)a0 | ((uint32_t)a1 << 8) | ((uint32_t)a2 << 16) | ((uint32_t)host_idx << 24);
+                LOCK_TCPIP_CORE();
                 etharp_request(iface, &target);
+                UNLOCK_TCPIP_CORE();
                 Serial.printf("[ARP] -> %d.%d.%d.%d\n", a0, a1, a2, host_idx);
             }
             arp_scan_idx++;
@@ -1138,6 +1154,7 @@ static void poll_arp_scan(void) {
             uint8_t a0 = (net_le      ) & 0xFF;
             uint8_t a1 = (net_le >>  8) & 0xFF;
             uint8_t a2 = (net_le >> 16) & 0xFF;
+            LOCK_TCPIP_CORE();
             for (int h = 1; h <= 254 && arp_count < MAX_ARP_RESULTS; h++) {
                 ip4_addr_t target;
                 uint8_t host_idx = (uint8_t)h;
@@ -1157,6 +1174,7 @@ static void poll_arp_scan(void) {
                     arp_count++;
                 }
             }
+            UNLOCK_TCPIP_CORE();
         }
         Serial.printf("[ARP] Done: %d hosts found\n", arp_count);
         state = RECON_IDLE;
@@ -1202,17 +1220,39 @@ static void IRAM_ATTR ip_sniff_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
         strncpy(sniff_unique_ips[sniff_unique_ip_count], remote, 15);
         sniff_unique_ips[sniff_unique_ip_count][15] = '\0';
         sniff_unique_ip_count++;
-        Serial.printf("[SNIFF] New remote: %s\n", remote);
     }
 
-    if (sniff_pcap_file) {
-        uint32_t ts = (uint32_t)time(nullptr), z = 0;
-        uint32_t cap = (len > 2048) ? 2048 : len;
-        uint8_t ph[16];
-        memcpy(ph+0,&ts,4); memcpy(ph+4,&z,4);
-        memcpy(ph+8,&cap,4); memcpy(ph+12,&cap,4);
-        sniff_pcap_file.write(ph, 16);
-        sniff_pcap_file.write(frame, cap);
+    int next_head = (pcap_ring_head + 1) % PCAP_RING_COUNT;
+    if (next_head == pcap_ring_tail) return;
+
+    PcapRingEntry& e = pcap_ring[pcap_ring_head];
+    int64_t us = esp_timer_get_time();
+    e.ts_sec  = (uint32_t)(us / 1000000ULL);
+    e.ts_usec = (uint32_t)(us % 1000000ULL);
+    e.len     = (len > PCAP_RING_MAXPKT) ? PCAP_RING_MAXPKT : len;
+    memcpy(e.data, frame, e.len);
+    pcap_ring_head = next_head;
+}
+
+static void poll_ip_sniff(void) {
+    while (pcap_ring_tail != pcap_ring_head) {
+        PcapRingEntry& e = pcap_ring[pcap_ring_tail];
+        if (sniff_pcap_file) {
+            uint8_t ph[16];
+            uint32_t cap = e.len;
+            memcpy(ph+0,  &e.ts_sec,  4);
+            memcpy(ph+4,  &e.ts_usec, 4);
+            memcpy(ph+8,  &cap,       4);
+            memcpy(ph+12, &cap,       4);
+            sniff_pcap_file.write(ph, 16);
+            sniff_pcap_file.write(e.data, cap);
+            pcap_flush_counter++;
+            if (pcap_flush_counter >= 20) {
+                sniff_pcap_file.flush();
+                pcap_flush_counter = 0;
+            }
+        }
+        pcap_ring_tail = (pcap_ring_tail + 1) % PCAP_RING_COUNT;
     }
 }
 
@@ -1250,13 +1290,24 @@ static void start_ip_sniff(void) {
     esp_wifi_set_promiscuous_rx_cb(ip_sniff_cb);
     int ch = WiFi.channel();
     esp_wifi_set_channel(ch > 0 ? ch : 6, WIFI_SECOND_CHAN_NONE);
+    pcap_ring_head = 0;
+    pcap_ring_tail = 0;
+    pcap_flush_counter = 0;
     state = RECON_IP_SNIFFING;
 }
 
 static void stop_ip_sniff(void) {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
-    if (sniff_pcap_file) sniff_pcap_file.close();
+    vTaskDelay(pdMS_TO_TICKS(50));
+    poll_ip_sniff();
+    if (sniff_pcap_file) {
+        sniff_pcap_file.flush();
+        sniff_pcap_file.close();
+    }
+    pcap_ring_head = 0;
+    pcap_ring_tail = 0;
+    pcap_flush_counter = 0;
     Serial.printf("[SNIFF] Stopped. Unique IPs: %d\n", sniff_unique_ip_count);
     stop_deauth_and_restore();
 }
@@ -1634,6 +1685,7 @@ void recon_service_loop(void) {
             poll_arp_scan();
             break;
         case RECON_IP_SNIFFING:
+            poll_ip_sniff();
             break;
         case RECON_ADSB_TRACKING:
             poll_adsb_track();
