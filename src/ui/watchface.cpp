@@ -750,30 +750,24 @@ static void create_striker(void) {
 
     lbl_seconds = lv_label_create(scr);
     lv_label_set_text(lbl_seconds, "00");
-    lv_obj_set_style_text_color(lbl_seconds, D, 0);
+    lv_obj_set_style_text_color(lbl_seconds, G, 0);
     lv_obj_set_style_text_font(lbl_seconds, &lv_font_montserrat_22, 0);
-    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 98, -25);
+    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 120, -25);
 
     lbl_striker_ampm = lv_label_create(scr);
     lv_label_set_text(lbl_striker_ampm, "AM");
-    lv_obj_set_style_text_color(lbl_striker_ampm, D, 0);
+    lv_obj_set_style_text_color(lbl_striker_ampm, G, 0);
     lv_obj_set_style_text_font(lbl_striker_ampm, &lv_font_montserrat_16, 0);
-    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 98, 5);
+    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 120, 5);
 
     weather_circle_obj = lv_obj_create(scr);
     lv_obj_remove_style_all(weather_circle_obj);
     lv_obj_set_size(weather_circle_obj, 100, 100);
-    lv_obj_set_pos(weather_circle_obj, 188, Y0 + 8);
+    lv_obj_set_pos(weather_circle_obj, 188, Y0 + 20);
     lv_obj_set_style_border_color(weather_circle_obj, DK, 0);
     lv_obj_set_style_border_width(weather_circle_obj, 2, 0);
     lv_obj_set_style_radius(weather_circle_obj, LV_RADIUS_CIRCLE, 0);
     lv_obj_clear_flag(weather_circle_obj, LV_OBJ_FLAG_SCROLLABLE);
-
-    lbl_weather_icon = lv_label_create(weather_circle_obj);
-    lv_label_set_text(lbl_weather_icon, "SUNNY");
-    lv_obj_set_style_text_color(lbl_weather_icon, D, 0);
-    lv_obj_set_style_text_font(lbl_weather_icon, &lv_font_montserrat_14, 0);
-    lv_obj_align(lbl_weather_icon, LV_ALIGN_TOP_MID, 0, 10);
 
     lbl_temp = lv_label_create(weather_circle_obj);
     lv_label_set_text(lbl_temp, "--°C");
@@ -787,6 +781,20 @@ static void create_striker(void) {
     lv_obj_set_style_text_font(lbl_sync, &lv_font_montserrat_16, 0);
     lv_obj_align(lbl_sync, LV_ALIGN_BOTTOM_MID, 0, -125);
     lv_obj_set_style_text_align(lbl_sync, LV_TEXT_ALIGN_CENTER, 0);
+
+    lv_obj_t *line_top = lv_obj_create(scr);
+    lv_obj_remove_style_all(line_top);
+    lv_obj_set_size(line_top, 360, 2);
+    lv_obj_set_style_bg_color(line_top, D, 0);
+    lv_obj_set_style_bg_opa(line_top, LV_OPA_COVER, 0);
+    lv_obj_align_to(line_top, lbl_sync, LV_ALIGN_OUT_TOP_MID, 0, -8);
+
+    lv_obj_t *line_bottom = lv_obj_create(scr);
+    lv_obj_remove_style_all(line_bottom);
+    lv_obj_set_size(line_bottom, 360, 2);
+    lv_obj_set_style_bg_color(line_bottom, D, 0);
+    lv_obj_set_style_bg_opa(line_bottom, LV_OPA_COVER, 0);
+    lv_obj_align_to(line_bottom, lbl_sync, LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
 
     lv_obj_t *btn_striker_stopwatch = lv_button_create(scr);
     lv_obj_set_size(btn_striker_stopwatch, 160, 45);
@@ -1084,7 +1092,7 @@ void watchface_set_temperature(int16_t temp_c) {
         weather_art_obj = lv_obj_create(weather_circle_obj);
         lv_obj_remove_style_all(weather_art_obj);
         lv_obj_set_size(weather_art_obj, 36, 36);
-        lv_obj_align(weather_art_obj, LV_ALIGN_CENTER, 0, 5);
+        lv_obj_align(weather_art_obj, LV_ALIGN_CENTER, 0, -10);
         lv_obj_clear_flag(weather_art_obj, LV_OBJ_FLAG_SCROLLABLE);
 
         if (is_night) {
