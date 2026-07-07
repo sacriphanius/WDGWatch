@@ -76,6 +76,10 @@ static lv_obj_t *weather_art_obj = nullptr;
 static lv_obj_t *weather_circle_obj = nullptr;
 static lv_obj_t *charging_container = nullptr;
 static lv_obj_t *lbl_striker_usb = nullptr;
+static lv_obj_t *btn_striker_stopwatch = nullptr;
+static lv_obj_t *btn_striker_alarm = nullptr;
+static lv_obj_t *lbl_striker_stopwatch = nullptr;
+static lv_obj_t *lbl_striker_alarm = nullptr;
 static int16_t c_temp = 20;
 
 bool watchface_alarm_is_ringing(void) {
@@ -279,6 +283,18 @@ static void min_down_cb(lv_event_t *e) {
     haptic_click();
 }
 
+static void update_striker_alarm_style(void) {
+    if (btn_striker_alarm && lbl_striker_alarm) {
+        if (alarm_enabled) {
+            lv_obj_set_style_border_color(btn_striker_alarm, G, 0);
+            lv_obj_set_style_text_color(lbl_striker_alarm, G, 0);
+        } else {
+            lv_obj_set_style_border_color(btn_striker_alarm, D, 0);
+            lv_obj_set_style_text_color(lbl_striker_alarm, D, 0);
+        }
+    }
+}
+
 static void update_toggle_button_style(void) {
     if (!btn_alarm_toggle || !lbl_alarm_toggle) return;
     if (alarm_enabled) {
@@ -302,6 +318,7 @@ static void alarm_toggle_cb(lv_event_t *e) {
         lv_obj_set_style_text_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
         lv_obj_set_style_border_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
     }
+    update_striker_alarm_style();
     haptic_click();
 }
 
@@ -799,39 +816,41 @@ static void create_striker(void) {
     lv_obj_set_style_bg_opa(line_bottom, LV_OPA_COVER, 0);
     lv_obj_align_to(line_bottom, lbl_sync, LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
 
-    lv_obj_t *btn_striker_stopwatch = lv_button_create(scr);
+    btn_striker_stopwatch = lv_button_create(scr);
     lv_obj_set_size(btn_striker_stopwatch, 160, 45);
     lv_obj_set_pos(btn_striker_stopwatch, X0, YM - 60);
     style_button_by_position(btn_striker_stopwatch, YM - 60, 45);
     lv_obj_set_style_radius(btn_striker_stopwatch, 22, 0);
-    lv_obj_set_style_border_color(btn_striker_stopwatch, G, 0);
+    lv_obj_set_style_border_color(btn_striker_stopwatch, D, 0);
     lv_obj_set_style_border_width(btn_striker_stopwatch, 1, 0);
     lv_obj_set_style_bg_color(btn_striker_stopwatch, BG, 0);
     lv_obj_set_style_bg_opa(btn_striker_stopwatch, LV_OPA_COVER, 0);
     lv_obj_add_event_cb(btn_striker_stopwatch, stopwatch_btn_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    lv_obj_t *lbl_striker_stopwatch = lv_label_create(btn_striker_stopwatch);
+    lbl_striker_stopwatch = lv_label_create(btn_striker_stopwatch);
     lv_label_set_text(lbl_striker_stopwatch, "TOOLS");
-    lv_obj_set_style_text_color(lbl_striker_stopwatch, G, 0);
+    lv_obj_set_style_text_color(lbl_striker_stopwatch, D, 0);
     lv_obj_set_style_text_font(lbl_striker_stopwatch, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_striker_stopwatch);
 
-    lv_obj_t *btn_striker_alarm = lv_button_create(scr);
+    btn_striker_alarm = lv_button_create(scr);
     lv_obj_set_size(btn_striker_alarm, 160, 45);
     lv_obj_set_pos(btn_striker_alarm, XM - 160, YM - 60);
     style_button_by_position(btn_striker_alarm, YM - 60, 45);
     lv_obj_set_style_radius(btn_striker_alarm, 22, 0);
-    lv_obj_set_style_border_color(btn_striker_alarm, G, 0);
+    lv_obj_set_style_border_color(btn_striker_alarm, D, 0);
     lv_obj_set_style_border_width(btn_striker_alarm, 1, 0);
     lv_obj_set_style_bg_color(btn_striker_alarm, BG, 0);
     lv_obj_set_style_bg_opa(btn_striker_alarm, LV_OPA_COVER, 0);
     lv_obj_add_event_cb(btn_striker_alarm, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    lv_obj_t *lbl_striker_alarm = lv_label_create(btn_striker_alarm);
+    lbl_striker_alarm = lv_label_create(btn_striker_alarm);
     lv_label_set_text(lbl_striker_alarm, "ALARM");
-    lv_obj_set_style_text_color(lbl_striker_alarm, G, 0);
+    lv_obj_set_style_text_color(lbl_striker_alarm, D, 0);
     lv_obj_set_style_text_font(lbl_striker_alarm, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_striker_alarm);
+
+    update_striker_alarm_style();
 
     charging_container = lv_obj_create(scr);
     lv_obj_remove_style_all(charging_container);
@@ -909,7 +928,7 @@ static void rebuild_face(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = btn_striker_stopwatch = btn_striker_alarm = lbl_striker_stopwatch = lbl_striker_alarm = nullptr;
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
 
     scr = lv_obj_create(parent_scr);
@@ -1238,7 +1257,7 @@ void watchface_destroy(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = btn_striker_stopwatch = btn_striker_alarm = lbl_striker_stopwatch = lbl_striker_alarm = nullptr;
     for (int i = 0; i < 7; i++) {
         day_labels[i] = nullptr;
         day_boxes[i] = nullptr;
