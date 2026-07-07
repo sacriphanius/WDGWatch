@@ -735,7 +735,7 @@ static void create_striker(void) {
     lv_obj_t *tc = lv_obj_create(scr);
     lv_obj_remove_style_all(tc);
     lv_obj_set_size(tc, 360, 160);
-    lv_obj_align(tc, LV_ALIGN_CENTER, -10, -20);
+    lv_obj_align(tc, LV_ALIGN_CENTER, -25, -20);
     lv_obj_clear_flag(tc, LV_OBJ_FLAG_SCROLLABLE);
 
     lbl_time = lv_label_create(tc);
@@ -752,13 +752,13 @@ static void create_striker(void) {
     lv_label_set_text(lbl_seconds, "00");
     lv_obj_set_style_text_color(lbl_seconds, G, 0);
     lv_obj_set_style_text_font(lbl_seconds, &lv_font_montserrat_22, 0);
-    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 120, -25);
+    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 135, -25);
 
     lbl_striker_ampm = lv_label_create(scr);
     lv_label_set_text(lbl_striker_ampm, "AM");
     lv_obj_set_style_text_color(lbl_striker_ampm, G, 0);
     lv_obj_set_style_text_font(lbl_striker_ampm, &lv_font_montserrat_16, 0);
-    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 120, 5);
+    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 135, 5);
 
     weather_circle_obj = lv_obj_create(scr);
     lv_obj_remove_style_all(weather_circle_obj);
