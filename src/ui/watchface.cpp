@@ -70,6 +70,8 @@ static lv_obj_t *lbl_striker_date = nullptr;
 static lv_obj_t *lbl_striker_ampm = nullptr;
 static lv_obj_t *arc_striker_steps = nullptr;
 static lv_obj_t *lbl_striker_steps = nullptr;
+static lv_obj_t *lbl_weather_icon = nullptr;
+static int16_t c_temp = 20;
 
 bool watchface_alarm_is_ringing(void) {
     return alarm_active_ringing;
@@ -690,8 +692,8 @@ static void create_striker(void) {
     lv_obj_align(lbl_striker_date, LV_ALIGN_TOP_MID, 0, Y0);
 
     bar_battery = lv_bar_create(scr);
-    lv_obj_set_size(bar_battery, 160, 24);
-    lv_obj_set_pos(bar_battery, X0, Y0 + 40);
+    lv_obj_set_size(bar_battery, 155, 24);
+    lv_obj_set_pos(bar_battery, X0, Y0 + 43);
     lv_bar_set_range(bar_battery, 0, 100);
     lv_bar_set_value(bar_battery, c_bat, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(bar_battery, DK, 0);
@@ -711,7 +713,7 @@ static void create_striker(void) {
 
     arc_striker_steps = lv_arc_create(scr);
     lv_obj_set_size(arc_striker_steps, 80, 80);
-    lv_obj_set_pos(arc_striker_steps, XM - 80, Y0 + 15);
+    lv_obj_set_pos(arc_striker_steps, 295, Y0 + 15);
     lv_arc_set_rotation(arc_striker_steps, 270);
     lv_arc_set_bg_angles(arc_striker_steps, 0, 360);
     lv_obj_set_style_arc_color(arc_striker_steps, DK, LV_PART_MAIN);
@@ -742,40 +744,40 @@ static void create_striker(void) {
     lv_obj_center(lbl_time);
     lv_obj_set_style_transform_pivot_x(lbl_time, LV_PCT(50), 0);
     lv_obj_set_style_transform_pivot_y(lbl_time, LV_PCT(50), 0);
-    lv_obj_set_style_transform_scale(lbl_time, 512, 0);
+    lv_obj_set_style_transform_scale(lbl_time, 640, 0);
 
     lbl_seconds = lv_label_create(scr);
-    lv_label_set_text(lbl_seconds, ":00");
+    lv_label_set_text(lbl_seconds, "00");
     lv_obj_set_style_text_color(lbl_seconds, D, 0);
     lv_obj_set_style_text_font(lbl_seconds, &lv_font_montserrat_22, 0);
-    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 90, -40);
+    lv_obj_align(lbl_seconds, LV_ALIGN_CENTER, 115, -30);
 
     lbl_striker_ampm = lv_label_create(scr);
     lv_label_set_text(lbl_striker_ampm, "AM");
     lv_obj_set_style_text_color(lbl_striker_ampm, D, 0);
     lv_obj_set_style_text_font(lbl_striker_ampm, &lv_font_montserrat_16, 0);
-    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 90, -10);
+    lv_obj_align(lbl_striker_ampm, LV_ALIGN_CENTER, 115, 5);
 
     lv_obj_t *weather_circle = lv_obj_create(scr);
     lv_obj_remove_style_all(weather_circle);
-    lv_obj_set_size(weather_circle, 100, 100);
-    lv_obj_set_pos(weather_circle, X0 + 10, 290);
-    lv_obj_set_style_border_color(weather_circle, G, 0);
+    lv_obj_set_size(weather_circle, 90, 90);
+    lv_obj_set_pos(weather_circle, 195, Y0 + 10);
+    lv_obj_set_style_border_color(weather_circle, DK, 0);
     lv_obj_set_style_border_width(weather_circle, 2, 0);
     lv_obj_set_style_radius(weather_circle, LV_RADIUS_CIRCLE, 0);
     lv_obj_clear_flag(weather_circle, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *lbl_weather_icon = lv_label_create(weather_circle);
+    lbl_weather_icon = lv_label_create(weather_circle);
     lv_label_set_text(lbl_weather_icon, "SUNNY");
     lv_obj_set_style_text_color(lbl_weather_icon, D, 0);
-    lv_obj_set_style_text_font(lbl_weather_icon, &lv_font_montserrat_12, 0);
-    lv_obj_align(lbl_weather_icon, LV_ALIGN_TOP_MID, 0, 15);
+    lv_obj_set_style_text_font(lbl_weather_icon, &lv_font_montserrat_14, 0);
+    lv_obj_align(lbl_weather_icon, LV_ALIGN_TOP_MID, 0, 18);
 
     lbl_temp = lv_label_create(weather_circle);
     lv_label_set_text(lbl_temp, "--°C");
     lv_obj_set_style_text_color(lbl_temp, G, 0);
-    lv_obj_set_style_text_font(lbl_temp, &lv_font_montserrat_22, 0);
-    lv_obj_align(lbl_temp, LV_ALIGN_BOTTOM_MID, 0, -15);
+    lv_obj_set_style_text_font(lbl_temp, &lv_font_montserrat_20, 0);
+    lv_obj_align(lbl_temp, LV_ALIGN_BOTTOM_MID, 0, -18);
 
     lbl_sync = lv_label_create(scr);
     lv_label_set_recolor(lbl_sync, true);
@@ -826,11 +828,12 @@ static void create_striker(void) {
     lv_label_set_text(lbl_time, time_buf);
 
     char sec_buf[8];
-    snprintf(sec_buf, sizeof(sec_buf), ":%02d", c_sec);
+    snprintf(sec_buf, sizeof(sec_buf), "%02d", c_sec);
     lv_label_set_text(lbl_seconds, sec_buf);
 
     lv_label_set_text(lbl_striker_ampm, (c_hour >= 12) ? "PM" : "AM");
 
+    watchface_set_temperature(c_temp);
     watchface_set_sync_status(c_wifi, c_ntp, c_gps);
 }
 
@@ -844,7 +847,7 @@ static void rebuild_face(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = nullptr;
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
 
     scr = lv_obj_create(parent_scr);
@@ -891,6 +894,9 @@ void watchface_set_time(uint8_t hour, uint8_t min) {
         if (lbl_striker_ampm) {
             lv_label_set_text(lbl_striker_ampm, (hour >= 12) ? "PM" : "AM");
         }
+        if (lbl_weather_icon) {
+            watchface_set_temperature(c_temp);
+        }
 
         if (line_hour) {
             float h_angle = (hour % 12) * 30.0f + min * 0.5f;
@@ -917,7 +923,12 @@ void watchface_set_time(uint8_t hour, uint8_t min) {
 void watchface_set_seconds(uint8_t sec) {
     c_sec = sec;
     if (lbl_seconds) {
-        char b[8]; snprintf(b, sizeof(b), ":%02d", sec);
+        char b[8];
+        if (current_style == WF_STRIKER) {
+            snprintf(b, sizeof(b), "%02d", sec);
+        } else {
+            snprintf(b, sizeof(b), ":%02d", sec);
+        }
         lv_label_set_text(lbl_seconds, b);
     }
     if (line_sec) {
@@ -1036,10 +1047,25 @@ void watchface_set_gps(float lat, float lon, float alt) {
 }
 
 void watchface_set_temperature(int16_t temp_c) {
+    c_temp = temp_c;
     if (lbl_temp) {
         char buf[16];
         snprintf(buf, sizeof(buf), "%d°C", temp_c);
         lv_label_set_text(lbl_temp, buf);
+    }
+    if (lbl_weather_icon) {
+        bool is_night = (c_hour >= 20 || c_hour < 6);
+        if (temp_c < 10) {
+            lv_label_set_text(lbl_weather_icon, "RAINY");
+        } else if (temp_c >= 10 && temp_c < 22) {
+            lv_label_set_text(lbl_weather_icon, "CLOUDY");
+        } else {
+            if (is_night) {
+                lv_label_set_text(lbl_weather_icon, "MOON");
+            } else {
+                lv_label_set_text(lbl_weather_icon, "SUNNY");
+            }
+        }
     }
 }
 
@@ -1084,7 +1110,7 @@ void watchface_destroy(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = nullptr;
     for (int i = 0; i < 7; i++) {
         day_labels[i] = nullptr;
         day_boxes[i] = nullptr;
