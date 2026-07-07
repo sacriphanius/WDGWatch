@@ -2,6 +2,7 @@
 #include "theme.h"
 #define RC_G theme_color_recolor_str
 #define RC_D theme_color_dim_recolor_str
+#include <WiFi.h>
 #include <cstdio>
 #include <math.h>
 #include "../apps/gps_app.h"
@@ -73,6 +74,8 @@ static lv_obj_t *lbl_striker_steps = nullptr;
 static lv_obj_t *lbl_weather_icon = nullptr;
 static lv_obj_t *weather_art_obj = nullptr;
 static lv_obj_t *weather_circle_obj = nullptr;
+static lv_obj_t *charging_container = nullptr;
+static lv_obj_t *lbl_striker_usb = nullptr;
 static int16_t c_temp = 20;
 
 bool watchface_alarm_is_ringing(void) {
@@ -798,8 +801,8 @@ static void create_striker(void) {
 
     lv_obj_t *btn_striker_stopwatch = lv_button_create(scr);
     lv_obj_set_size(btn_striker_stopwatch, 160, 45);
-    lv_obj_set_pos(btn_striker_stopwatch, X0, YM - 45);
-    style_button_by_position(btn_striker_stopwatch, YM - 45, 45);
+    lv_obj_set_pos(btn_striker_stopwatch, X0, YM - 60);
+    style_button_by_position(btn_striker_stopwatch, YM - 60, 45);
     lv_obj_set_style_radius(btn_striker_stopwatch, 22, 0);
     lv_obj_set_style_border_color(btn_striker_stopwatch, G, 0);
     lv_obj_set_style_border_width(btn_striker_stopwatch, 1, 0);
@@ -808,15 +811,15 @@ static void create_striker(void) {
     lv_obj_add_event_cb(btn_striker_stopwatch, stopwatch_btn_click_cb, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *lbl_striker_stopwatch = lv_label_create(btn_striker_stopwatch);
-    lv_label_set_text(lbl_striker_stopwatch, "STOPWATCH");
+    lv_label_set_text(lbl_striker_stopwatch, "TOOLS");
     lv_obj_set_style_text_color(lbl_striker_stopwatch, G, 0);
     lv_obj_set_style_text_font(lbl_striker_stopwatch, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_striker_stopwatch);
 
     lv_obj_t *btn_striker_alarm = lv_button_create(scr);
     lv_obj_set_size(btn_striker_alarm, 160, 45);
-    lv_obj_set_pos(btn_striker_alarm, XM - 160, YM - 45);
-    style_button_by_position(btn_striker_alarm, YM - 45, 45);
+    lv_obj_set_pos(btn_striker_alarm, XM - 160, YM - 60);
+    style_button_by_position(btn_striker_alarm, YM - 60, 45);
     lv_obj_set_style_radius(btn_striker_alarm, 22, 0);
     lv_obj_set_style_border_color(btn_striker_alarm, G, 0);
     lv_obj_set_style_border_width(btn_striker_alarm, 1, 0);
@@ -829,6 +832,52 @@ static void create_striker(void) {
     lv_obj_set_style_text_color(lbl_striker_alarm, G, 0);
     lv_obj_set_style_text_font(lbl_striker_alarm, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_striker_alarm);
+
+    charging_container = lv_obj_create(scr);
+    lv_obj_remove_style_all(charging_container);
+    lv_obj_set_size(charging_container, 360, 16);
+    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, -5);
+    lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *charging_track = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_track);
+    lv_obj_set_size(charging_track, 360, 2);
+    lv_obj_set_style_bg_color(charging_track, DK, 0);
+    lv_obj_set_style_bg_opa(charging_track, LV_OPA_COVER, 0);
+    lv_obj_align(charging_track, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *charging_glow = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_glow);
+    lv_obj_set_size(charging_glow, 45, 2);
+    lv_obj_set_style_bg_color(charging_glow, G, 0);
+    lv_obj_set_style_bg_opa(charging_glow, LV_OPA_COVER, 0);
+    lv_obj_align(charging_glow, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lbl_striker_usb = lv_label_create(charging_container);
+    lv_label_set_text(lbl_striker_usb, LV_SYMBOL_USB);
+    lv_obj_set_style_text_color(lbl_striker_usb, D, 0);
+    lv_obj_set_style_text_font(lbl_striker_usb, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_bg_color(lbl_striker_usb, BG, 0);
+    lv_obj_set_style_bg_opa(lbl_striker_usb, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(lbl_striker_usb, 8, 0);
+    lv_obj_align(lbl_striker_usb, LV_ALIGN_CENTER, 0, 0);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, charging_glow);
+    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
+    lv_anim_set_values(&a, -45, 360);
+    lv_anim_set_duration(&a, 1200);
+    lv_anim_set_playback_duration(&a, 0);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_repeat_delay(&a, 3000);
+    lv_anim_start(&a);
+
+    if (c_charging) {
+        lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    }
 
     if (c_month >= 1 && c_month <= 12 && c_wday < 7) {
         char date_buf[64];
@@ -860,7 +909,7 @@ static void rebuild_face(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = nullptr;
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
 
     scr = lv_obj_create(parent_scr);
@@ -1005,6 +1054,13 @@ void watchface_set_battery(uint8_t pct, bool charging) {
         char b[12]; snprintf(b, sizeof(b), "%s%d%%", charging?LV_SYMBOL_CHARGE:"", pct);
         lv_label_set_text(m_bat, b);
     }
+    if (charging_container) {
+        if (charging) {
+            lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }
 
 void watchface_set_steps(uint32_t steps, uint32_t goal) {
@@ -1140,15 +1196,25 @@ void watchface_set_sync_status(bool wifi, bool ntp_ok, bool gps_fix) {
     bool bg = recon_is_bitgotchi_active();
     bool rec = audio_rec_is_recording();
 
+    AppId current_app = app_manager_current();
+
+    bool wifi_glow = wifi || (WiFi.getMode() != WIFI_OFF) || (current_app == APP_WIFI);
+    bool gps_glow = gps_fix || gps_app_is_enabled() || (current_app == APP_GPS);
+    bool ws_glow = ws || (current_app == APP_HID);
+    bool wdg_glow = wdg || (current_app == APP_RECON) || (current_app == APP_RF);
+    bool mc_glow = mc || (current_app == APP_LORA);
+    bool bg_glow = bg || (current_app == APP_PET);
+    bool rec_glow = rec || (current_app == APP_AUDIO);
+
     snprintf(b, sizeof(b),
         "#%s " LV_SYMBOL_WIFI " %s#  #%s " LV_SYMBOL_GPS " %s#  #%s " LV_SYMBOL_KEYBOARD " %s#  #%s " LV_SYMBOL_BLUETOOTH " %s#  #%s " LV_SYMBOL_BULLET " %s#  #%s " LV_SYMBOL_EYE_OPEN " %s#  #%s " LV_SYMBOL_BULLET " REC#",
-        wifi ? RC_G : RC_D, wifi ? "ON" : "--",
-        gps_fix ? RC_G : RC_D, gps_fix ? "FIX" : "--",
-        ws ? RC_G : RC_D, ws ? "ON" : "--",
-        wdg ? RC_G : RC_D, wdg ? "ON" : "--",
-        mc ? RC_G : RC_D, mc ? "ON" : "--",
-        bg ? RC_G : RC_D, bg ? "ON" : "--",
-        rec ? "FF3333" : RC_D);
+        wifi_glow ? RC_G : RC_D, wifi ? "ON" : "--",
+        gps_glow ? RC_G : RC_D, gps_fix ? "FIX" : "--",
+        ws_glow ? RC_G : RC_D, ws ? "ON" : "--",
+        wdg_glow ? RC_G : RC_D, wdg ? "ON" : "--",
+        mc_glow ? RC_G : RC_D, mc ? "ON" : "--",
+        bg_glow ? RC_G : RC_D, bg ? "ON" : "--",
+        rec_glow ? "FF3333" : RC_D);
 
     if (lbl_sync) {
         lv_label_set_text(lbl_sync, b);
@@ -1172,7 +1238,7 @@ void watchface_destroy(void) {
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
-    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = nullptr;
+    arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = nullptr;
     for (int i = 0; i < 7; i++) {
         day_labels[i] = nullptr;
         day_boxes[i] = nullptr;
