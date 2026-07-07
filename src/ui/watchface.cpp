@@ -46,6 +46,7 @@ static uint8_t c_bat = 0;
 static bool c_charging = false;
 static bool c_ntp = false, c_wifi = false, c_gps = false;
 static uint32_t c_steps = 0;
+static uint32_t c_step_goal = 10000;
 
 static bool alarm_enabled = false;
 static uint8_t alarm_hour = 12;
@@ -460,6 +461,54 @@ static const char *month_full[] = {"JANUARY","FEBRUARY","MARCH","APRIL","MAY","J
     "JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"};
 static const char *weekday_names[] = {"SUN","MON","TUE","WED","THU","FRI","SAT"};
 
+static void create_charging_indicator(lv_obj_t *parent, int y_offset) {
+    charging_container = lv_obj_create(parent);
+    lv_obj_remove_style_all(charging_container);
+    lv_obj_set_size(charging_container, 200, 16);
+    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, y_offset);
+    lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *charging_track = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_track);
+    lv_obj_set_size(charging_track, 200, 2);
+    lv_obj_set_style_bg_color(charging_track, DK, 0);
+    lv_obj_set_style_bg_opa(charging_track, LV_OPA_COVER, 0);
+    lv_obj_align(charging_track, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *charging_glow = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_glow);
+    lv_obj_set_size(charging_glow, 45, 2);
+    lv_obj_set_style_bg_color(charging_glow, G, 0);
+    lv_obj_set_style_bg_opa(charging_glow, LV_OPA_COVER, 0);
+    lv_obj_align(charging_glow, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lbl_striker_usb = lv_label_create(charging_container);
+    lv_label_set_text(lbl_striker_usb, LV_SYMBOL_USB);
+    lv_obj_set_style_text_color(lbl_striker_usb, D, 0);
+    lv_obj_set_style_text_font(lbl_striker_usb, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_bg_color(lbl_striker_usb, BG, 0);
+    lv_obj_set_style_bg_opa(lbl_striker_usb, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(lbl_striker_usb, 8, 0);
+    lv_obj_align(lbl_striker_usb, LV_ALIGN_CENTER, 0, 0);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, charging_glow);
+    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
+    lv_anim_set_values(&a, -45, 200);
+    lv_anim_set_duration(&a, 1200);
+    lv_anim_set_playback_duration(&a, 0);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_repeat_delay(&a, 3000);
+    lv_anim_start(&a);
+
+    if (c_charging) {
+        lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 static void create_pipboy(void) {
 
     lbl_month = lv_label_create(scr);
@@ -566,6 +615,8 @@ static void create_pipboy(void) {
     lv_label_set_text(lbl_sync, "");
     lv_obj_set_style_text_font(lbl_sync, &lv_font_montserrat_16, 0);
     lv_obj_align(lbl_sync, LV_ALIGN_BOTTOM_MID, 0, -(SAFE_BOTTOM+5));
+
+    create_charging_indicator(scr, -30);
 }
 
 static void create_minimal(void) {
@@ -619,6 +670,8 @@ static void create_minimal(void) {
     lv_obj_set_style_text_color(m_sync, D, 0);
     lv_obj_set_style_text_font(m_sync, &lv_font_montserrat_16, 0);
     lv_obj_align(m_sync, LV_ALIGN_BOTTOM_MID, 0, -(SAFE_BOTTOM+5));
+
+    create_charging_indicator(scr, -30);
 }
 
 static lv_point_precise_t hour_pts[2], min_pts[2], sec_pts[2];
@@ -699,6 +752,8 @@ static void create_analog(void) {
     lv_obj_set_style_pad_top(lbl_alarm_bell, 4, 0);
     lv_obj_set_style_text_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
     lv_obj_add_event_cb(lbl_alarm_bell, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
+
+    create_charging_indicator(scr, -30);
 }
 
 static void stopwatch_btn_click_cb(lv_event_t *e) {
@@ -852,51 +907,7 @@ static void create_striker(void) {
 
     update_striker_alarm_style();
 
-    charging_container = lv_obj_create(scr);
-    lv_obj_remove_style_all(charging_container);
-    lv_obj_set_size(charging_container, 200, 16);
-    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, -22);
-    lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_SCROLLABLE);
-
-    lv_obj_t *charging_track = lv_obj_create(charging_container);
-    lv_obj_remove_style_all(charging_track);
-    lv_obj_set_size(charging_track, 200, 2);
-    lv_obj_set_style_bg_color(charging_track, DK, 0);
-    lv_obj_set_style_bg_opa(charging_track, LV_OPA_COVER, 0);
-    lv_obj_align(charging_track, LV_ALIGN_CENTER, 0, 0);
-
-    lv_obj_t *charging_glow = lv_obj_create(charging_container);
-    lv_obj_remove_style_all(charging_glow);
-    lv_obj_set_size(charging_glow, 45, 2);
-    lv_obj_set_style_bg_color(charging_glow, G, 0);
-    lv_obj_set_style_bg_opa(charging_glow, LV_OPA_COVER, 0);
-    lv_obj_align(charging_glow, LV_ALIGN_LEFT_MID, 0, 0);
-
-    lbl_striker_usb = lv_label_create(charging_container);
-    lv_label_set_text(lbl_striker_usb, LV_SYMBOL_USB);
-    lv_obj_set_style_text_color(lbl_striker_usb, D, 0);
-    lv_obj_set_style_text_font(lbl_striker_usb, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_bg_color(lbl_striker_usb, BG, 0);
-    lv_obj_set_style_bg_opa(lbl_striker_usb, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(lbl_striker_usb, 8, 0);
-    lv_obj_align(lbl_striker_usb, LV_ALIGN_CENTER, 0, 0);
-
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, charging_glow);
-    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
-    lv_anim_set_values(&a, -45, 200);
-    lv_anim_set_duration(&a, 1200);
-    lv_anim_set_playback_duration(&a, 0);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_repeat_delay(&a, 3000);
-    lv_anim_start(&a);
-
-    if (c_charging) {
-        lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
-    }
+    create_charging_indicator(scr, -22);
 
     if (c_month >= 1 && c_month <= 12 && c_wday < 7) {
         char date_buf[64];
@@ -945,6 +956,13 @@ static void rebuild_face(void) {
         case WF_STRIKER: create_striker(); break;
         default: create_pipboy(); break;
     }
+
+    watchface_set_time(c_hour, c_min);
+    watchface_set_seconds(c_sec);
+    watchface_set_date(c_day, c_month, c_wday, 0);
+    watchface_set_battery(c_bat, c_charging);
+    watchface_set_steps(c_steps, c_step_goal);
+    watchface_set_sync_status(c_wifi, c_ntp, c_gps);
 }
 
 void watchface_create(lv_obj_t *parent) {
@@ -1083,7 +1101,7 @@ void watchface_set_battery(uint8_t pct, bool charging) {
 }
 
 void watchface_set_steps(uint32_t steps, uint32_t goal) {
-    c_steps = steps;
+    c_steps = steps; c_step_goal = goal;
     if (lbl_steps_v) {
         char b[20]; snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
         lv_label_set_text(lbl_steps_v, b);
