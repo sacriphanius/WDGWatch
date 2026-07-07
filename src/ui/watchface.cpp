@@ -616,7 +616,7 @@ static void create_pipboy(void) {
     lv_obj_set_style_text_font(lbl_sync, &lv_font_montserrat_16, 0);
     lv_obj_align(lbl_sync, LV_ALIGN_BOTTOM_MID, 0, -(SAFE_BOTTOM+5));
 
-    create_charging_indicator(scr, -30);
+    create_charging_indicator(scr, -60);
 }
 
 static void create_minimal(void) {
@@ -671,7 +671,7 @@ static void create_minimal(void) {
     lv_obj_set_style_text_font(m_sync, &lv_font_montserrat_16, 0);
     lv_obj_align(m_sync, LV_ALIGN_BOTTOM_MID, 0, -(SAFE_BOTTOM+5));
 
-    create_charging_indicator(scr, -30);
+    create_charging_indicator(scr, -60);
 }
 
 static lv_point_precise_t hour_pts[2], min_pts[2], sec_pts[2];
@@ -753,7 +753,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
     lv_obj_add_event_cb(lbl_alarm_bell, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    create_charging_indicator(scr, -30);
+    create_charging_indicator(scr, -60);
 }
 
 static void stopwatch_btn_click_cb(lv_event_t *e) {
