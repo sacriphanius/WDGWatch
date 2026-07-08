@@ -61,10 +61,10 @@ static uint8_t scan_channel = 1;
 static uint32_t last_hop_time = 0;
 static int current_wifi_channel = -1;
 
-#define RESCAN_RSSI_WEAK       -72
-#define RESCAN_RSSI_WEAK_SECS   5000
-#define RESCAN_MIN_INTERVAL    12000
-#define RESCAN_SWITCH_MARGIN       5
+#define RESCAN_RSSI_WEAK       -80
+#define RESCAN_RSSI_WEAK_SECS   4000
+#define RESCAN_MIN_INTERVAL     6000
+#define RESCAN_SWITCH_MARGIN       4
 
 static volatile int8_t  live_rssi         = -100;
 static uint32_t         weak_since_ms     = 0;
@@ -350,7 +350,12 @@ static void update_loop(lv_timer_t *timer) {
         csi_history_count = 0;
         live_rssi = -100;
         weak_timer_active = false;
-        rescan_on_unlock = true;
+        rescan_on_unlock  = false;
+        if (!rescan_active) {
+            WiFi.scanNetworks(true, true);
+            rescan_active  = true;
+            last_rescan_ms = millis();
+        }
     }
 
     uint32_t now_ms = millis();
@@ -375,12 +380,10 @@ static void update_loop(lv_timer_t *timer) {
     }
 
     if (!ap_locked && rescan_on_unlock && !rescan_active) {
-        if (now_ms - last_rescan_ms > 2000) {
-            WiFi.scanNetworks(true, true);
-            rescan_active  = true;
-            last_rescan_ms = now_ms;
-            rescan_on_unlock = false;
-        }
+        WiFi.scanNetworks(true, true);
+        rescan_active  = true;
+        last_rescan_ms = now_ms;
+        rescan_on_unlock = false;
     }
 
     if (rescan_active) {
@@ -396,33 +399,32 @@ static void update_loop(lv_timer_t *timer) {
             }
 
             if (best_idx >= 0) {
+                uint8_t new_mac[6];
+                WiFi.BSSID(best_idx, new_mac);
+                bool same_ap = ap_locked && (memcmp(new_mac, locked_ap.mac, 6) == 0);
                 bool should_switch = !ap_locked
-                    || (best_rssi > (int)live_rssi + RESCAN_SWITCH_MARGIN);
+                    || (best_rssi > (int)locked_ap.rssi + RESCAN_SWITCH_MARGIN);
 
-                if (should_switch) {
-                    uint8_t new_mac[6];
-                    WiFi.BSSID(best_idx, new_mac);
-
-                    if (!ap_locked || memcmp(new_mac, locked_ap.mac, 6) != 0) {
-                        memcpy(locked_ap.mac, new_mac, 6);
-                        strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(),
-                                sizeof(locked_ap.ssid) - 1);
-                        locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
-                        locked_ap.rssi    = (int8_t)best_rssi;
-                        locked_ap.channel = WiFi.channel(best_idx);
-                        ap_locked         = true;
-                        last_packet_time  = millis();
-                        csi_history_count = 0;
-                        live_rssi         = (int8_t)best_rssi;
-                        esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
-                        current_wifi_channel = locked_ap.channel;
-                        console_log("[>] SWITCH: %s CH%d %ddBm",
-                                    locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
-                    } else {
-                        console_log("[=] Same AP, staying: %ddBm", best_rssi);
-                    }
+                if (should_switch && !same_ap) {
+                    memcpy(locked_ap.mac, new_mac, 6);
+                    strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(),
+                            sizeof(locked_ap.ssid) - 1);
+                    locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
+                    locked_ap.rssi    = (int8_t)best_rssi;
+                    locked_ap.channel = WiFi.channel(best_idx);
+                    ap_locked         = true;
+                    last_packet_time  = millis();
+                    csi_history_count = 0;
+                    live_rssi         = (int8_t)best_rssi;
+                    esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
+                    current_wifi_channel = locked_ap.channel;
+                    console_log("[>] SWITCH: %s CH%d %ddBm",
+                                locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
                 } else {
-                    console_log("[ok] Current AP best (%ddBm)", (int)live_rssi);
+                    locked_ap.rssi = (int8_t)best_rssi;
+                    live_rssi      = (int8_t)best_rssi;
+                    last_packet_time = millis();
+                    console_log("[ok] Current AP best (%ddBm)", best_rssi);
                 }
             } else {
                 console_log("[!] Rescan: no AP found");
