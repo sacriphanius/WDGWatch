@@ -84,12 +84,193 @@ struct DeauthEvent {
 
 #define MAX_DEAUTH_EVENTS 5
 static DeauthEvent deauth_log[MAX_DEAUTH_EVENTS];
+static DeauthEventExt deauth_log_ext[MAX_DEAUTH_EVENTS];
 static int deauth_log_count = 0;
 static int deauth_log_index = 0;
+
+// ─── OUI Fingerprint Table ───
+struct OuiEntry { uint8_t oui[3]; const char* vendor; };
+static const OuiEntry OUI_TABLE[] = {
+    {{0x24, 0x6F, 0x28}, "ESPRESSIF"},
+    {{0xD8, 0x3A, 0xDD}, "ESPRESSIF"},
+    {{0x48, 0x3F, 0xDA}, "ESPRESSIF"},
+    {{0xDC, 0xA6, 0x32}, "RASPBERRY PI"},
+    {{0xB8, 0x27, 0xEB}, "RASPBERRY PI"},
+    {{0xE4, 0x5F, 0x01}, "RASPBERRY PI"},
+    {{0x00, 0xC0, 0xCA}, "ALFA NETWORK"},
+    {{0x00, 0x13, 0x37}, "HAK5 GEAR"},
+    {{0x00, 0x20, 0x91}, "PANDA WIFI"},
+};
+#define OUI_TABLE_SIZE (int)(sizeof(OUI_TABLE)/sizeof(OUI_TABLE[0]))
+
+static const char* lookup_oui(const uint8_t* mac) {
+    for (int i = 0; i < OUI_TABLE_SIZE; i++) {
+        if (memcmp(mac, OUI_TABLE[i].oui, 3) == 0)
+            return OUI_TABLE[i].vendor;
+    }
+    return "UNKNOWN";
+}
+
+static float estimate_distance(int8_t rssi) {
+    if (rssi >= -42) return 1.0f;
+    return powf(10.0f, (-42.0f - (float)rssi) / 25.0f);
+}
+
+// ─── Burst tracking ───
+struct BurstTracker { uint8_t src[6]; uint8_t count; uint32_t window_ms; };
+#define MAX_BURST_TRACKERS 8
+static BurstTracker burst_trackers[MAX_BURST_TRACKERS];
+static int burst_tracker_count = 0;
+
+static uint8_t IRAM_ATTR get_burst_count(const uint8_t* src, uint32_t now) {
+    for (int i = 0; i < burst_tracker_count; i++) {
+        if (memcmp(burst_trackers[i].src, src, 6) == 0) {
+            if (now - burst_trackers[i].window_ms < 1000) {
+                burst_trackers[i].count++;
+                return burst_trackers[i].count;
+            } else {
+                burst_trackers[i].count = 1;
+                burst_trackers[i].window_ms = now;
+                return 1;
+            }
+        }
+    }
+    int slot = burst_tracker_count < MAX_BURST_TRACKERS ? burst_tracker_count++ : 0;
+    memcpy(burst_trackers[slot].src, src, 6);
+    burst_trackers[slot].count = 1;
+    burst_trackers[slot].window_ms = now;
+    return 1;
+}
+
+// ─── Suspect Window (Cross-frame attacker fingerprinting) ───
+#define MAX_SUSPECT_WINDOW 12
+struct SuspectFrame {
+    uint8_t  mac[6];
+    int8_t   rssi;
+    uint8_t  frame_subtype;
+    uint32_t ts;
+};
+static SuspectFrame suspect_window[MAX_SUSPECT_WINDOW];
+static int suspect_window_idx = 0;
+
+static void IRAM_ATTR suspect_window_push(const uint8_t* mac, int8_t rssi, uint8_t sub, uint32_t ts) {
+    memcpy(suspect_window[suspect_window_idx].mac, mac, 6);
+    suspect_window[suspect_window_idx].rssi = rssi;
+    suspect_window[suspect_window_idx].frame_subtype = sub;
+    suspect_window[suspect_window_idx].ts = ts;
+    suspect_window_idx = (suspect_window_idx + 1) % MAX_SUSPECT_WINDOW;
+}
+
+static bool find_suspect(int8_t deauth_rssi, uint32_t now,
+                          char* out_mac, char* out_type) {
+    out_mac[0] = '\0'; out_type[0] = '\0';
+    int best = -1;
+    int best_diff = 15;
+    for (int i = 0; i < MAX_SUSPECT_WINDOW; i++) {
+        const SuspectFrame& sf = suspect_window[i];
+        if (sf.ts == 0) continue;
+        if (now - sf.ts > 800) continue;
+        int diff = abs((int)sf.rssi - (int)deauth_rssi);
+        if (diff < best_diff) {
+            best_diff = diff;
+            best = i;
+        }
+    }
+    if (best < 0) return false;
+    const SuspectFrame& sf = suspect_window[best];
+    snprintf(out_mac, 18, "%02X:%02X:%02X:%02X:%02X:%02X",
+             sf.mac[0],sf.mac[1],sf.mac[2],
+             sf.mac[3],sf.mac[4],sf.mac[5]);
+    switch (sf.frame_subtype) {
+        case 0x04: strncpy(out_type, "PROBE_REQ",  15); break;
+        case 0x05: strncpy(out_type, "PROBE_RESP", 15); break;
+        case 0x08: strncpy(out_type, "BEACON",     15); break;
+        case 0x0B: strncpy(out_type, "AUTH",       15); break;
+        default:   strncpy(out_type, "MGMT",       15); break;
+    }
+    return true;
+}
+
+// ─── Channel packet counters ───
+static volatile uint32_t channel_packets[14] = {0};
+
+uint32_t recon_get_channel_packets(int ch) {
+    if (ch < 1 || ch > 13) return 0;
+    return channel_packets[ch];
+}
+void recon_reset_channel_packets(void) {
+    memset((void*)channel_packets, 0, sizeof(channel_packets));
+}
+
+// ─── SD Forensic Logger ───
+static char attacker_log_path[72] = "";
+
+static void attacker_log_open_session(void) {
+    if (attacker_log_path[0] != '\0') return;
+    if (SD.cardType() == CARD_NONE) return;
+    if (!SD.exists("/attackerlog")) SD.mkdir("/attackerlog");
+    time_t now = time(nullptr);
+    struct tm t; localtime_r(&now, &t);
+    snprintf(attacker_log_path, sizeof(attacker_log_path),
+             "/attackerlog/session_%04d%02d%02d_%02d%02d%02d.csv",
+             t.tm_year+1900, t.tm_mon+1, t.tm_mday,
+             t.tm_hour, t.tm_min, t.tm_sec);
+    File f = SD.open(attacker_log_path, FILE_WRITE);
+    if (f) {
+        f.println("timestamp,src_mac,dst_mac,bssid_mac,channel,rssi_dbm,"
+                  "est_distance_m,vendor_oui,burst_count,is_broadcast,"
+                  "attack_type,suspected_attacker_mac,suspect_frame_type");
+        f.close();
+    }
+}
+
+static void attacker_log_write_event(const DeauthEventExt* ev) {
+    if (SD.cardType() == CARD_NONE) return;
+    attacker_log_open_session();
+    if (attacker_log_path[0] == '\0') return;
+    File f = SD.open(attacker_log_path, FILE_APPEND);
+    if (!f) return;
+    char ts[24];
+    time_t now = time(nullptr);
+    struct tm t; localtime_r(&now, &t);
+    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
+             t.tm_year+1900, t.tm_mon+1, t.tm_mday,
+             t.tm_hour, t.tm_min, t.tm_sec);
+    bool is_bc = (ev->dst[0]==0xFF && ev->dst[1]==0xFF && ev->dst[2]==0xFF);
+    const char* atype;
+    if (ev->burst_count >= 5 && is_bc)      atype = "BURST_BROADCAST";
+    else if (ev->burst_count >= 5)          atype = "BURST_TARGETED";
+    else                                    atype = "SINGLE";
+    f.printf("%s,%02X:%02X:%02X:%02X:%02X:%02X,%02X:%02X:%02X:%02X:%02X:%02X,"
+             "%02X:%02X:%02X:%02X:%02X:%02X,%d,%d,%.1f,%s,%d,%s,%s,%s,%s\n",
+        ts,
+        ev->src[0],ev->src[1],ev->src[2],ev->src[3],ev->src[4],ev->src[5],
+        ev->dst[0],ev->dst[1],ev->dst[2],ev->dst[3],ev->dst[4],ev->dst[5],
+        ev->bssid[0],ev->bssid[1],ev->bssid[2],
+        ev->bssid[3],ev->bssid[4],ev->bssid[5],
+        ev->channel, ev->rssi, ev->est_distance_m,
+        ev->vendor, ev->burst_count,
+        is_bc ? "true" : "false", atype,
+        ev->suspect_mac[0] ? ev->suspect_mac : "N/A",
+        ev->suspect_type[0] ? ev->suspect_type : "N/A");
+    f.close();
+}
+
+bool recon_get_deauth_event_ext(int idx, DeauthEventExt* out) {
+    if (!out || idx < 0 || idx >= deauth_log_count) return false;
+    int actual_idx = (deauth_log_index - deauth_log_count + idx + MAX_DEAUTH_EVENTS) % MAX_DEAUTH_EVENTS;
+    *out = deauth_log_ext[actual_idx];
+    return true;
+}
 
 void recon_clear_deauth_events(void) {
     deauth_log_count = 0;
     deauth_log_index = 0;
+    burst_tracker_count = 0;
+    memset(suspect_window, 0, sizeof(suspect_window));
+    suspect_window_idx = 0;
+    attacker_log_path[0] = '\0';
+    recon_reset_channel_packets();
 }
 
 int recon_get_deauth_event_count(void) {
@@ -143,7 +324,7 @@ static const uint8_t bitgotchi_channels[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 
 #define BITGOTCHI_MAX_APS 50
 static char bitgotchi_aps[BITGOTCHI_MAX_APS][33];
 static int bitgotchi_ap_count = 0;
-static const uint8_t PWNGRID_MAC[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0xDE, 0xAD};
+static uint8_t PWNGRID_MAC[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0xDE, 0xAD};
 
 #define BITGOTCHI_HYBRID_COOLDOWN_MS  60000
 #define BITGOTCHI_MAX_TARGETS         20
@@ -224,7 +405,7 @@ static void bitgotchi_write_pcap(const char* bssid_str, const uint8_t* frame, ui
     f.close();
 }
 
-static bool bitgotchi_is_eapol(const uint8_t* frame, uint16_t len) {
+static bool IRAM_ATTR bitgotchi_is_eapol(const uint8_t* frame, uint16_t len) {
     if (len < 36) return false;
     uint8_t type    = (frame[0] & 0x0C) >> 2;
     uint8_t subtype = (frame[0] & 0xF0) >> 4;
@@ -234,7 +415,7 @@ static bool bitgotchi_is_eapol(const uint8_t* frame, uint16_t len) {
     return false;
 }
 
-static void bitgotchi_parse_ssid(const uint8_t* frame, uint16_t len, char* ssid_out, int max_len) {
+static void IRAM_ATTR bitgotchi_parse_ssid(const uint8_t* frame, uint16_t len, char* ssid_out, int max_len) {
     ssid_out[0] = '\0';
     if (len < 38) return;
     int idx = 36;
@@ -772,8 +953,8 @@ static void poll_deauth(void) {
 
 static void stop_deauth_and_restore(void) {
     Serial.printf("[RECON] Deauth stopped after %d frames. Restoring WiFi...\n", deauth_frames_sent);
-    esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
+    esp_wifi_set_promiscuous(false);
     vTaskDelay(pdMS_TO_TICKS(100));
 
     WiFi.softAPdisconnect(true);
@@ -797,19 +978,53 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
     if (type == WIFI_PKT_MGMT) {
         uint8_t subtype = (frame[0] >> 4) & 0x0F;
         sniffer_packets++;
+
+        // Channel packet counter
+        uint8_t ch = (uint8_t)pkt->rx_ctrl.channel;
+        if (ch >= 1 && ch <= 13) channel_packets[ch]++;
+
         if (subtype == 0x0C || subtype == 0x0A) {
             deauth_detected_count++;
+            uint32_t now = millis();
+            int8_t rssi = (int8_t)pkt->rx_ctrl.rssi;
+
             DeauthEvent ev;
             memcpy(ev.src, frame + 10, 6);
             memcpy(ev.dst, frame + 4, 6);
             memcpy(ev.bssid, frame + 16, 6);
             ev.subtype = subtype;
-            ev.time = millis();
+            ev.time = now;
+
+            // Extended event
+            DeauthEventExt evx;
+            memcpy(evx.src, ev.src, 6);
+            memcpy(evx.dst, ev.dst, 6);
+            memcpy(evx.bssid, ev.bssid, 6);
+            evx.subtype      = subtype;
+            evx.time         = now;
+            evx.rssi         = rssi;
+            evx.channel      = ch;
+            evx.burst_count  = get_burst_count(ev.src, now);
+            evx.is_broadcast = (ev.dst[0]==0xFF && ev.dst[1]==0xFF && ev.dst[2]==0xFF);
+            evx.est_distance_m = estimate_distance(rssi);
+            // OUI lookup — safe RAM-only operation
+            const char* v = lookup_oui(ev.src);
+            strncpy(evx.vendor, v, sizeof(evx.vendor)-1);
+            evx.vendor[sizeof(evx.vendor)-1] = '\0';
+            // Cross-frame suspect MAC
+            find_suspect(rssi, now, evx.suspect_mac, evx.suspect_type);
 
             deauth_log[deauth_log_index] = ev;
+            deauth_log_ext[deauth_log_index] = evx;
             deauth_log_index = (deauth_log_index + 1) % MAX_DEAUTH_EVENTS;
             if (deauth_log_count < MAX_DEAUTH_EVENTS) deauth_log_count++;
             deauth_log_pending = true;
+        } else {
+            // Non-deauth management frame → push to suspect window
+            // (Probe Req, Probe Resp, Beacon, Auth — captures real device MACs)
+            const uint8_t* src_mac = frame + 10;
+            int8_t rssi = (int8_t)pkt->rx_ctrl.rssi;
+            suspect_window_push(src_mac, rssi, subtype, millis());
         }
 
         if (bitgotchi_active && subtype == 0x08 && len > 16) {
@@ -1720,8 +1935,8 @@ void recon_service_loop(void) {
     if (flag_bitgotchi_stop) {
         flag_bitgotchi_stop = false;
         bitgotchi_active = false;
-        esp_wifi_set_promiscuous(false);
         esp_wifi_set_promiscuous_rx_cb(nullptr);
+        esp_wifi_set_promiscuous(false);
         vTaskDelay(pdMS_TO_TICKS(100));
 
         WiFi.softAPdisconnect(true);
@@ -1829,11 +2044,18 @@ void recon_service_loop(void) {
         deauth_log_pending = false;
         int idx = (deauth_log_index - 1 + MAX_DEAUTH_EVENTS) % MAX_DEAUTH_EVENTS;
         DeauthEvent *ev = &deauth_log[idx];
-        Serial.printf("[DEAUTH] Src: %02X:%02X:%02X:%02X:%02X:%02X -> Dst: %02X:%02X:%02X:%02X:%02X:%02X (BSSID: %02X:%02X:%02X:%02X:%02X:%02X) Subtype: 0x%02X\n",
+        DeauthEventExt *evx = &deauth_log_ext[idx];
+        Serial.printf("[DEAUTH] Src: %02X:%02X:%02X:%02X:%02X:%02X -> Dst: %02X:%02X:%02X:%02X:%02X:%02X (BSSID: %02X:%02X:%02X:%02X:%02X:%02X) Subtype: 0x%02X CH:%d RSSI:%d ~%.1fm [%s]\n",
             ev->src[0], ev->src[1], ev->src[2], ev->src[3], ev->src[4], ev->src[5],
             ev->dst[0], ev->dst[1], ev->dst[2], ev->dst[3], ev->dst[4], ev->dst[5],
             ev->bssid[0], ev->bssid[1], ev->bssid[2], ev->bssid[3], ev->bssid[4], ev->bssid[5],
-            ev->subtype);
+            ev->subtype, evx->channel, evx->rssi, evx->est_distance_m, evx->vendor);
+        if (evx->suspect_mac[0] != '\0') {
+            Serial.printf("[DEAUTH] Suspect Device: %s (via %s)\n",
+                evx->suspect_mac, evx->suspect_type);
+        }
+        // Write forensic log to SD card
+        attacker_log_write_event(evx);
     }
 }
 

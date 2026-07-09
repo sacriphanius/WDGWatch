@@ -20,7 +20,7 @@
 #define RADAR_R 130
 #define CENTER_X 205
 #define CENTER_Y 215
-#define SWEEP_TRAILS 30
+#define SWEEP_TRAILS 1
 #define MAX_TARGET_DOTS 4
 
 #define HISTORY_LEN 30
@@ -95,23 +95,20 @@ static bool was_wifi_on = false;
 
 static TaskHandle_t wifi_hop_task_handle = nullptr;
 static volatile bool wifi_hop_task_running = false;
-static volatile bool trigger_haptic_flag = false;
 
 static void wifi_hop_task(void *pvParameters) {
     (void)pvParameters;
     uint32_t last_hop_time = millis();
     wifi_hop_task_running = true;
     while (wifi_hop_task_running) {
-        if (trigger_haptic_flag) {
-            trigger_haptic_flag = false;
-            haptic_click();
-        }
         if (ap_locked) {
             if (current_wifi_channel != locked_ap.channel) {
                 esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
                 current_wifi_channel = locked_ap.channel;
-                Serial.printf("[CSI RADAR] [*] Lock AP: %02X:%02X:%02X on Ch %d\n",
-                    locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
+                if (Serial) {
+                    Serial.printf("[CSI RADAR] [*] Lock AP: %02X:%02X:%02X on Ch %d\n",
+                        locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
+                }
             }
             vTaskDelay(pdMS_TO_TICKS(25));
         } else {
@@ -135,7 +132,9 @@ static void console_log(const char *format, ...) {
     vsnprintf(buf, sizeof(buf), format, args);
     va_end(args);
 
-    Serial.printf("[CSI RADAR] %s\n", buf);
+    if (Serial) {
+        Serial.printf("[CSI RADAR] %s\n", buf);
+    }
 
     if (console_line_count < CONSOLE_LINES) {
         strncpy(console_buffer[console_line_count], buf, 63);
@@ -230,6 +229,26 @@ static float compute_motion_score(void) {
     return total_cv / active_subs;
 }
 
+static void start_rescan() {
+    if (rescan_active) return;
+    esp_wifi_set_csi(false);
+    esp_wifi_set_promiscuous(false);
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_STA);
+    delay(100);
+    WiFi.scanNetworks(true, true);
+    rescan_active = true;
+    last_rescan_ms = millis();
+}
+
+static void restore_csi_promiscuous() {
+    esp_wifi_set_promiscuous(true);
+    wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
+    esp_wifi_set_promiscuous_filter(&filter);
+    esp_wifi_set_csi(true);
+    current_wifi_channel = -1;
+}
+
 static void update_loop(lv_timer_t *timer) {
     (void)timer;
 
@@ -274,24 +293,11 @@ static void update_loop(lv_timer_t *timer) {
         lv_line_set_points(sweep_lines[i], sweep_pts[i], 2);
     }
 
-    static uint32_t last_status_update_time = 0;
-    bool should_update_status = processed_new_data || (millis() - last_status_update_time > 200);
-
-    if (should_update_status) {
-        last_status_update_time = millis();
+    if (processed_new_data) {
         float motion_score = compute_motion_score();
 
-        char status_buf[64];
-        if (imu_moving) {
-            snprintf(status_buf, sizeof(status_buf), "IMU: MOVING | THRESH: %.2f", dynamic_threshold);
-            lv_label_set_text(lbl_status, status_buf);
-            lv_obj_set_style_text_color(lbl_status, R, 0);
-        } else {
-            snprintf(status_buf, sizeof(status_buf), "IMU: STABLE | SCORE: %.3f / %.2f", motion_score, dynamic_threshold);
-            lv_label_set_text(lbl_status, status_buf);
-            lv_obj_set_style_text_color(lbl_status, G, 0);
-
-            bool is_peak = false;
+        bool is_peak = false;
+        if (!imu_moving) {
             if (motion_score > dynamic_threshold) {
                 if (motion_score > last_motion_score) {
                     score_was_rising = true;
@@ -302,25 +308,47 @@ static void update_loop(lv_timer_t *timer) {
             } else {
                 score_was_rising = false;
             }
-            last_motion_score = motion_score;
+        } else {
+            score_was_rising = false;
+        }
+        last_motion_score = motion_score;
 
-            if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
-                last_target_plot_time = millis();
+        if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
+            last_target_plot_time = millis();
 
-                float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
-                if (norm_score > 1.0f) norm_score = 1.0f;
-                float dist = RADAR_R * (1.0f - (norm_score * 0.7f));
+            float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
+            if (norm_score > 1.0f) norm_score = 1.0f;
+            float dist = RADAR_R * (1.0f - (norm_score * 0.7f));
 
-                int idx = target_dot_index;
-                target_angles[idx] = sweep_angle;
-                target_dists[idx] = dist;
-                target_opacities[idx] = 255.0f;
-                lv_obj_remove_flag(target_dots[idx], LV_OBJ_FLAG_HIDDEN);
+            int idx = target_dot_index;
+            target_angles[idx] = sweep_angle;
+            target_dists[idx] = dist;
+            target_opacities[idx] = 255.0f;
+            lv_obj_remove_flag(target_dots[idx], LV_OBJ_FLAG_HIDDEN);
 
-                target_dot_index = (target_dot_index + 1) % MAX_TARGET_DOTS;
+            target_dot_index = (target_dot_index + 1) % MAX_TARGET_DOTS;
 
-                trigger_haptic_flag = true;
-                console_log("[!] MOTION DETECTED | DIR: %03.0f deg | DIST: ~%.1fm", sweep_angle, dist / 25.0f);
+            int active_targets = 0;
+            for (int t = 0; t < MAX_TARGET_DOTS; t++) {
+                if (target_opacities[t] > 0.0f) {
+                    active_targets++;
+                }
+            }
+            console_log("[!] MOTION DETECTED | TARGETS: %d | DIST: ~%.1fm", active_targets, dist / 25.0f);
+        }
+
+        static uint32_t last_status_update_time = 0;
+        if (millis() - last_status_update_time > 250) {
+            last_status_update_time = millis();
+            char status_buf[64];
+            if (imu_moving) {
+                snprintf(status_buf, sizeof(status_buf), "IMU: MOVING | THRESH: %.2f", dynamic_threshold);
+                lv_label_set_text(lbl_status, status_buf);
+                lv_obj_set_style_text_color(lbl_status, R, 0);
+            } else {
+                snprintf(status_buf, sizeof(status_buf), "IMU: STABLE | SCORE: %.3f / %.2f", motion_score, dynamic_threshold);
+                lv_label_set_text(lbl_status, status_buf);
+                lv_obj_set_style_text_color(lbl_status, G, 0);
             }
         }
     }
@@ -352,9 +380,7 @@ static void update_loop(lv_timer_t *timer) {
         weak_timer_active = false;
         rescan_on_unlock  = false;
         if (!rescan_active) {
-            WiFi.scanNetworks(true, true);
-            rescan_active  = true;
-            last_rescan_ms = millis();
+            start_rescan();
         }
     }
 
@@ -367,10 +393,7 @@ static void update_loop(lv_timer_t *timer) {
                 weak_timer_active = true;
             } else if (now_ms - weak_since_ms > RESCAN_RSSI_WEAK_SECS) {
                 if (now_ms - last_rescan_ms > RESCAN_MIN_INTERVAL) {
-                    console_log("[~] Weak signal (%d dBm). Scanning...", (int)live_rssi);
-                    WiFi.scanNetworks(true, true);
-                    rescan_active  = true;
-                    last_rescan_ms = now_ms;
+                    start_rescan();
                     weak_timer_active = false;
                 }
             }
@@ -380,9 +403,7 @@ static void update_loop(lv_timer_t *timer) {
     }
 
     if (!ap_locked && rescan_on_unlock && !rescan_active) {
-        WiFi.scanNetworks(true, true);
-        rescan_active  = true;
-        last_rescan_ms = now_ms;
+        start_rescan();
         rescan_on_unlock = false;
     }
 
@@ -392,6 +413,10 @@ static void update_loop(lv_timer_t *timer) {
             int best_idx  = -1;
             int best_rssi = -127;
             for (int i = 0; i < result; i++) {
+                String ssid = WiFi.SSID(i);
+                if (ssid.startsWith("DIRECT-") || ssid.startsWith("direct-")) {
+                    continue;
+                }
                 if (WiFi.RSSI(i) > best_rssi) {
                     best_rssi = WiFi.RSSI(i);
                     best_idx  = i;
@@ -416,15 +441,12 @@ static void update_loop(lv_timer_t *timer) {
                     last_packet_time  = millis();
                     csi_history_count = 0;
                     live_rssi         = (int8_t)best_rssi;
-                    esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
-                    current_wifi_channel = locked_ap.channel;
                     console_log("[>] SWITCH: %s CH%d %ddBm",
                                 locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
                 } else {
                     locked_ap.rssi = (int8_t)best_rssi;
                     live_rssi      = (int8_t)best_rssi;
                     last_packet_time = millis();
-                    console_log("[ok] Current AP best (%ddBm)", best_rssi);
                 }
             } else {
                 console_log("[!] Rescan: no AP found");
@@ -432,9 +454,11 @@ static void update_loop(lv_timer_t *timer) {
 
             WiFi.scanDelete();
             rescan_active = false;
+            restore_csi_promiscuous();
         } else if (result == WIFI_SCAN_FAILED) {
             rescan_active = false;
             WiFi.scanDelete();
+            restore_csi_promiscuous();
         }
     }
 }
@@ -624,6 +648,45 @@ void csi_radar_app_create(lv_obj_t *parent) {
         delay(100);
     }
 
+    compass_load_cal();
+    if (compass_is_calibrated()) {
+        console_log("[N] Compass: TRUE-NORTH active.");
+    } else {
+        console_log("[~] No compass cal! See SENSOR menu.");
+    }
+
+    console_log("[+] SCANNING FOR BEST AP...");
+
+    WiFi.disconnect(false);
+    int n = WiFi.scanNetworks(false, true);
+    if (n > 0) {
+        int best_idx = -1;
+        int best_rssi = -127;
+        for (int i = 0; i < n; i++) {
+            String ssid = WiFi.SSID(i);
+            if (ssid.startsWith("DIRECT-") || ssid.startsWith("direct-")) {
+                continue;
+            }
+            if (WiFi.RSSI(i) > best_rssi) {
+                best_rssi = WiFi.RSSI(i);
+                best_idx  = i;
+            }
+        }
+        WiFi.BSSID(best_idx, locked_ap.mac);
+        strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(), sizeof(locked_ap.ssid) - 1);
+        locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
+        locked_ap.rssi    = (int8_t)best_rssi;
+        locked_ap.channel = WiFi.channel(best_idx);
+        ap_locked = true;
+        last_packet_time  = millis();
+        live_rssi         = (int8_t)best_rssi;
+        console_log("[+] LOCK: %s CH%d %ddBm", locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
+    } else {
+        console_log("[!] No AP found. Hopping...");
+    }
+    WiFi.scanDelete();
+
+    // Now set up sniffer/promiscuous mode and CSI config
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
@@ -641,41 +704,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     esp_wifi_set_csi_rx_cb(&csi_rx_cb, NULL);
     esp_wifi_set_csi(true);
 
-    compass_load_cal();
-    if (compass_is_calibrated()) {
-        console_log("[N] Compass: TRUE-NORTH active.");
-    } else {
-        console_log("[~] No compass cal! See SENSOR menu.");
-    }
-
-    console_log("[+] SCANNING FOR BEST AP...");
-
-    WiFi.disconnect(false);
-    int n = WiFi.scanNetworks(false, true);
-    if (n > 0) {
-        int best_idx = 0;
-        int best_rssi = WiFi.RSSI(0);
-        for (int i = 1; i < n; i++) {
-            if (WiFi.RSSI(i) > best_rssi) {
-                best_rssi = WiFi.RSSI(i);
-                best_idx  = i;
-            }
-        }
-        WiFi.BSSID(best_idx, locked_ap.mac);
-        strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(), sizeof(locked_ap.ssid) - 1);
-        locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
-        locked_ap.rssi    = (int8_t)best_rssi;
-        locked_ap.channel = WiFi.channel(best_idx);
-        ap_locked = true;
-        last_packet_time  = millis();
-        esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
-        current_wifi_channel = locked_ap.channel;
-        WiFi.scanDelete();
-        console_log("[+] LOCK: %s CH%d %ddBm", locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
-    } else {
-        WiFi.scanDelete();
-        console_log("[!] No AP found. Hopping...");
-    }
+    current_wifi_channel = -1;
 
     if (wifi_hop_task_handle == nullptr) {
         xTaskCreatePinnedToCore(wifi_hop_task, "wifi_hop", 4096, nullptr, 5, &wifi_hop_task_handle, 0);

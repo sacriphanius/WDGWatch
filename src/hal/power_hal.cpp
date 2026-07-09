@@ -9,6 +9,7 @@
 #include "nfc_service.h"
 #include "hid_service.h"
 #include "../ui/watchface.h"
+#include "recon_service.h"
 
 static uint32_t last_activity_ms = 0;
 static uint32_t sleep_timeout_ms = SLEEP_TIMEOUT_MS;
@@ -59,7 +60,17 @@ uint32_t power_hal_last_wakeup_time(void) {
 }
 
 void power_hal_light_sleep(void) {
-    if (gps_app_is_enabled() || web_server_is_active() || ble_uart_is_active() || lora_svc_is_running() || instance.pmu.isVbusIn()) {
+    bool recon_active = recon_is_bitgotchi_active() || 
+                        recon_is_deauthing() || 
+                        recon_is_sniffing() || 
+                        recon_is_evil_twin() || 
+                        recon_is_beacon_spamming() || 
+                        recon_is_deauth_detecting() || 
+                        recon_is_adsb_tracking();
+
+    if (gps_app_is_enabled() || web_server_is_active() || ble_uart_is_active() || 
+        lora_svc_is_running() || instance.pmu.isVbusIn() || 
+        recon_active || app_manager_current() == APP_CSI_RADAR) {
         screen_off = true;
         instance.setBrightness(0);
         return;

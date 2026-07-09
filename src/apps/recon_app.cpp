@@ -109,6 +109,19 @@ static lv_timer_t* adsb_update_timer = nullptr;
 static float adsb_sweep_angle = 0.0f;
 static char adsb_airport_label[32] = "";
 
+static lv_obj_t* deauth_radar_overlay = nullptr;
+static lv_obj_t* deauth_radar_title = nullptr;
+#define DEAUTH_SWEEP_TRAILS 5
+static lv_obj_t* deauth_radar_sweep_lines[DEAUTH_SWEEP_TRAILS] = {};
+static lv_point_precise_t deauth_radar_sweep_trail_pts[DEAUTH_SWEEP_TRAILS][2];
+static float deauth_radar_sweep_angle = 0.0f;
+static lv_timer_t* deauth_radar_timer = nullptr;
+static lv_obj_t* deauth_radar_dots[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+static lv_obj_t* deauth_channel_bars[13] = {};
+static lv_obj_t* deauth_channel_bg_bars[13] = {};
+static lv_obj_t* deauth_terminal_panel = nullptr;
+static lv_obj_t* deauth_terminal_lbl = nullptr;
+
 struct AdsbColumnState {
     char flight[16];
     uint32_t last_seen;
@@ -484,6 +497,353 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
     adsb_update_timer = lv_timer_create(adsb_update_cb, 500, nullptr);
     recon_request_adsb_track(lat, lon, airport_name);
     adsb_render_page();
+}
+
+static void deauth_radar_destroy_overlay(void);
+
+static void deauth_radar_close_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    recon_request_stop();
+    deauth_radar_destroy_overlay();
+}
+
+static void deauth_radar_destroy_overlay(void) {
+    if (deauth_radar_timer) {
+        lv_timer_delete(deauth_radar_timer);
+        deauth_radar_timer = nullptr;
+    }
+    if (deauth_radar_overlay) {
+        lv_obj_delete(deauth_radar_overlay);
+        deauth_radar_overlay = nullptr;
+    }
+    deauth_radar_title = nullptr;
+    deauth_terminal_panel = nullptr;
+    deauth_terminal_lbl = nullptr;
+    for (int i = 0; i < DEAUTH_SWEEP_TRAILS; i++) {
+        deauth_radar_sweep_lines[i] = nullptr;
+    }
+    for (int i = 0; i < 5; i++) {
+        deauth_radar_dots[i] = nullptr;
+    }
+    for (int i = 0; i < 13; i++) {
+        deauth_channel_bars[i] = nullptr;
+        deauth_channel_bg_bars[i] = nullptr;
+    }
+    if (scr) {
+        lv_obj_invalidate(scr);
+    }
+}
+
+static void deauth_radar_timer_cb(lv_timer_t*) {
+    if (!deauth_radar_overlay) return;
+
+    deauth_radar_sweep_angle += 4.0f;
+    if (deauth_radar_sweep_angle >= 360.0f) deauth_radar_sweep_angle -= 360.0f;
+
+    for (int i = DEAUTH_SWEEP_TRAILS - 1; i > 0; i--) {
+        deauth_radar_sweep_trail_pts[i][0] = deauth_radar_sweep_trail_pts[i-1][0];
+        deauth_radar_sweep_trail_pts[i][1] = deauth_radar_sweep_trail_pts[i-1][1];
+        if (deauth_radar_sweep_lines[i]) {
+            lv_line_set_points(deauth_radar_sweep_lines[i], deauth_radar_sweep_trail_pts[i], 2);
+        }
+    }
+
+    static const int CX = 110, CY = 145, R = 80;
+    float rad = (deauth_radar_sweep_angle - 90.0f) * (float)M_PI / 180.0f;
+    deauth_radar_sweep_trail_pts[0][0] = {CX, CY};
+    deauth_radar_sweep_trail_pts[0][1].x = (lv_value_precise_t)(CX + R * cosf(rad));
+    deauth_radar_sweep_trail_pts[0][1].y = (lv_value_precise_t)(CY + R * sinf(rad));
+    if (deauth_radar_sweep_lines[0]) {
+        lv_line_set_points(deauth_radar_sweep_lines[0], deauth_radar_sweep_trail_pts[0], 2);
+    }
+
+    static int blink_cnt = 0;
+    blink_cnt++;
+    int ec = recon_get_deauth_event_count();
+    for (int i = 0; i < 5; i++) {
+        if (deauth_radar_dots[i]) {
+            if (i < ec) {
+                if (blink_cnt % 8 == 0) {
+                    if (lv_obj_has_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN)) {
+                        lv_obj_clear_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+                    } else {
+                        lv_obj_add_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+                    }
+                }
+            } else {
+                lv_obj_add_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+    }
+}
+
+static void deauth_radar_open_overlay(void) {
+    deauth_radar_destroy_overlay();
+    deauth_radar_sweep_angle = 0.0f;
+
+    recon_reset_channel_packets();
+
+    deauth_radar_overlay = lv_obj_create(scr);
+    lv_obj_remove_style_all(deauth_radar_overlay);
+    lv_obj_set_size(deauth_radar_overlay, 410, 502);
+    lv_obj_set_pos(deauth_radar_overlay, 0, 0);
+    lv_obj_set_style_bg_color(deauth_radar_overlay, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(deauth_radar_overlay, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(deauth_radar_overlay, LV_OBJ_FLAG_SCROLLABLE);
+
+    deauth_radar_title = lv_label_create(deauth_radar_overlay);
+    lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR DETECT ]");
+    lv_obj_set_style_text_font(deauth_radar_title, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(deauth_radar_title, G, 0);
+    lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
+
+    lv_obj_t* btn_close = lv_button_create(deauth_radar_overlay);
+    lv_obj_set_size(btn_close, 90, 36);
+    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 90, SAFE_TOP + 2);
+    lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_radius(btn_close, 8, 0);
+    lv_obj_add_event_cb(btn_close, deauth_radar_close_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* cl = lv_label_create(btn_close);
+    lv_label_set_text(cl, "CLOSE");
+    lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
+    lv_obj_center(cl);
+
+    static const int CX = 110, CY = 145, R = 80;
+
+    lv_obj_t *radar_bg = lv_obj_create(deauth_radar_overlay);
+    lv_obj_remove_style_all(radar_bg);
+    lv_obj_set_size(radar_bg, R * 2, R * 2);
+    lv_obj_set_pos(radar_bg, CX - R, CY - R);
+    lv_obj_set_style_bg_color(radar_bg, G, 0);
+    lv_obj_set_style_bg_opa(radar_bg, 15, 0);
+    lv_obj_set_style_radius(radar_bg, LV_RADIUS_CIRCLE, 0);
+    lv_obj_clear_flag(radar_bg, LV_OBJ_FLAG_CLICKABLE);
+
+    for (int i = 0; i < 3; i++) {
+        int size = (R * 2) * (i + 1) / 3;
+        lv_obj_t* ring = lv_arc_create(deauth_radar_overlay);
+        lv_obj_remove_style_all(ring);
+        lv_arc_set_bg_angles(ring, 0, 360);
+        lv_obj_set_size(ring, size, size);
+        lv_obj_set_style_arc_width(ring, 1, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(ring, G, LV_PART_MAIN);
+        lv_obj_set_style_arc_opa(ring, 180 - i * 50, LV_PART_MAIN);
+        lv_obj_set_pos(ring, CX - size / 2, CY - size / 2);
+        lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+    }
+
+    static lv_point_precise_t cv[2] = {{CX, CY - R}, {CX, CY + R}};
+    lv_obj_t* lv = lv_line_create(deauth_radar_overlay);
+    lv_line_set_points(lv, cv, 2);
+    lv_obj_set_style_line_color(lv, G, 0);
+    lv_obj_set_style_line_width(lv, 1, 0);
+    lv_obj_set_style_line_opa(lv, 80, 0);
+
+    static lv_point_precise_t ch[2] = {{CX - R, CY}, {CX + R, CY}};
+    lv_obj_t* lh = lv_line_create(deauth_radar_overlay);
+    lv_line_set_points(lh, ch, 2);
+    lv_obj_set_style_line_color(lh, G, 0);
+    lv_obj_set_style_line_width(lh, 1, 0);
+    lv_obj_set_style_line_opa(lh, 80, 0);
+
+    for (int i = 0; i < DEAUTH_SWEEP_TRAILS; i++) {
+        deauth_radar_sweep_lines[i] = lv_line_create(deauth_radar_overlay);
+        deauth_radar_sweep_trail_pts[i][0] = {CX, CY};
+        deauth_radar_sweep_trail_pts[i][1] = {CX, CY};
+        lv_line_set_points(deauth_radar_sweep_lines[i], deauth_radar_sweep_trail_pts[i], 2);
+
+        if (i == 0) {
+            lv_obj_set_style_line_width(deauth_radar_sweep_lines[i], 3, 0);
+            lv_obj_set_style_line_color(deauth_radar_sweep_lines[i], G, 0);
+            lv_obj_set_style_line_opa(deauth_radar_sweep_lines[i], 255, 0);
+        } else {
+            lv_obj_set_style_line_width(deauth_radar_sweep_lines[i], 4, 0);
+            lv_obj_set_style_line_color(deauth_radar_sweep_lines[i], D, 0);
+            float factor = (float)(DEAUTH_SWEEP_TRAILS - i) / DEAUTH_SWEEP_TRAILS;
+            uint8_t line_opa = (uint8_t)(160.0f * factor * factor);
+            lv_obj_set_style_line_opa(deauth_radar_sweep_lines[i], line_opa, 0);
+        }
+    }
+
+    lv_obj_t* dot = lv_obj_create(deauth_radar_overlay);
+    lv_obj_set_size(dot, 6, 6);
+    lv_obj_set_pos(dot, CX - 3, CY - 3);
+    lv_obj_set_style_bg_color(dot, G, 0);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+
+    for (int i = 0; i < 5; i++) {
+        deauth_radar_dots[i] = lv_obj_create(deauth_radar_overlay);
+        lv_obj_set_size(deauth_radar_dots[i], 10, 10);
+        lv_obj_set_style_bg_color(deauth_radar_dots[i], lv_color_hex(0xFF3300), 0);
+        lv_obj_set_style_radius(deauth_radar_dots[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_color(deauth_radar_dots[i], G, 0);
+        lv_obj_set_style_border_width(deauth_radar_dots[i], 1, 0);
+        lv_obj_clear_flag(deauth_radar_dots[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    static const int X_start = 215, Y_bottom = 225, EQ_H = 150;
+    for (int i = 0; i < 13; i++) {
+        int x = X_start + i * 13;
+
+        deauth_channel_bg_bars[i] = lv_obj_create(deauth_radar_overlay);
+        lv_obj_remove_style_all(deauth_channel_bg_bars[i]);
+        lv_obj_set_size(deauth_channel_bg_bars[i], 8, EQ_H);
+        lv_obj_set_pos(deauth_channel_bg_bars[i], x, Y_bottom - EQ_H);
+        lv_obj_set_style_bg_color(deauth_channel_bg_bars[i], lv_color_hex(0x002200), 0);
+        lv_obj_set_style_bg_opa(deauth_channel_bg_bars[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(deauth_channel_bg_bars[i], 2, 0);
+
+        deauth_channel_bars[i] = lv_obj_create(deauth_radar_overlay);
+        lv_obj_remove_style_all(deauth_channel_bars[i]);
+        lv_obj_set_size(deauth_channel_bars[i], 8, 0);
+        lv_obj_set_pos(deauth_channel_bars[i], x, Y_bottom);
+        lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0x00FF66), 0);
+        lv_obj_set_style_bg_opa(deauth_channel_bars[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(deauth_channel_bars[i], 2, 0);
+    }
+
+    const int lbl_ch_indices[] = {0, 5, 10, 12};
+    const char* lbl_ch_names[] = {"1", "6", "11", "13"};
+    for (int k = 0; k < 4; k++) {
+        int idx = lbl_ch_indices[k];
+        lv_obj_t* clbl = lv_label_create(deauth_radar_overlay);
+        lv_label_set_text(clbl, lbl_ch_names[k]);
+        lv_obj_set_style_text_font(clbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(clbl, D, 0);
+        lv_obj_set_pos(clbl, X_start + idx * 13 - 2, Y_bottom + 4);
+    }
+
+    static lv_point_precise_t div_pts[2] = {{10, 250}, {400, 250}};
+    lv_obj_t* div_line = lv_line_create(deauth_radar_overlay);
+    lv_line_set_points(div_line, div_pts, 2);
+    lv_obj_set_style_line_color(div_line, D, 0);
+    lv_obj_set_style_line_width(div_line, 1, 0);
+
+    lv_obj_t* term_hdr = lv_label_create(deauth_radar_overlay);
+    lv_label_set_text(term_hdr, "[ DETECTED ATTACK LOGS ]");
+    lv_obj_set_style_text_font(term_hdr, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(term_hdr, G, 0);
+    lv_obj_set_pos(term_hdr, 15, 255);
+
+    deauth_terminal_panel = lv_obj_create(deauth_radar_overlay);
+    lv_obj_set_size(deauth_terminal_panel, 390, 210);
+    lv_obj_set_pos(deauth_terminal_panel, 10, 280);
+    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(deauth_terminal_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(deauth_terminal_panel, 0, 0);
+    lv_obj_set_scrollbar_mode(deauth_terminal_panel, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(deauth_terminal_panel, LV_DIR_VER);
+
+    deauth_terminal_lbl = lv_label_create(deauth_terminal_panel);
+    lv_label_set_recolor(deauth_terminal_lbl, true);
+    lv_obj_set_style_text_color(deauth_terminal_lbl, G, 0);
+    lv_obj_set_style_text_font(deauth_terminal_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_width(deauth_terminal_lbl, 370);
+    lv_label_set_long_mode(deauth_terminal_lbl, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(deauth_terminal_lbl, "INITIALIZING RADAR MONITORING...");
+
+    deauth_radar_timer = lv_timer_create(deauth_radar_timer_cb, 50, nullptr);
+}
+
+static void deauth_radar_update_overlay(void) {
+    if (!deauth_radar_overlay) return;
+
+    static const int X_start = 215, Y_bottom = 225, EQ_H = 150;
+    for (int i = 0; i < 13; i++) {
+        uint32_t pkts = recon_get_channel_packets(i + 1);
+        int bar_h = (pkts * EQ_H) / 100;
+        if (bar_h > EQ_H) bar_h = EQ_H;
+        if (bar_h < 0) bar_h = 0;
+
+        if (deauth_channel_bars[i]) {
+            lv_obj_set_size(deauth_channel_bars[i], 8, bar_h);
+            lv_obj_set_pos(deauth_channel_bars[i], X_start + i * 13, Y_bottom - bar_h);
+            
+            if (pkts > 50) {
+                lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0xFF3300), 0);
+            } else if (pkts > 15) {
+                lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0xFF9900), 0);
+            } else {
+                lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0x00FF66), 0);
+            }
+        }
+    }
+
+    static const int CX = 110, CY = 145, R = 80;
+    int ec = recon_get_deauth_event_count();
+    for (int i = 0; i < 5; i++) {
+        if (deauth_radar_dots[i]) {
+            if (i < ec) {
+                DeauthEventExt ev;
+                if (recon_get_deauth_event_ext(i, &ev)) {
+                    float angle_deg = (ev.channel - 1) * (360.0f / 13.0f) - 90.0f;
+                    float angle_rad = angle_deg * (float)M_PI / 180.0f;
+                    
+                    float dist = ev.est_distance_m;
+                    float px_dist = (dist / 30.0f) * R;
+                    if (px_dist > R) px_dist = R;
+                    if (px_dist < 10.0f) px_dist = 10.0f;
+
+                    int dot_x = CX + (int)(px_dist * cosf(angle_rad));
+                    int dot_y = CY + (int)(px_dist * sinf(angle_rad));
+
+                    lv_obj_set_pos(deauth_radar_dots[i], dot_x - 5, dot_y - 5);
+                    lv_obj_clear_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+
+                    if (ev.is_broadcast) {
+                        lv_obj_set_style_bg_color(deauth_radar_dots[i], lv_color_hex(0xFF3300), 0);
+                    } else {
+                        lv_obj_set_style_bg_color(deauth_radar_dots[i], lv_color_hex(0xFF9900), 0);
+                    }
+                }
+            } else {
+                lv_obj_add_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+    }
+
+    char term_buf[2048] = "";
+    int term_pos = 0;
+    if (ec == 0) {
+        term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
+            "SYSTEM ACTIVE - MONITORING CHANNELS 1-13\n"
+            "NO ATTACKS DETECTED YET...\n"
+            "SD CARD READY: /attackerlog/\n");
+    } else {
+        int start_idx = ec > 3 ? ec - 3 : 0;
+        for (int i = ec - 1; i >= start_idx; i--) {
+            DeauthEventExt ev;
+            if (recon_get_deauth_event_ext(i, &ev)) {
+                term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
+                    "#FF3300 [!] ATTACK DETECTED ON CH%d#\n"
+                    "  SRC: %02X:%02X:%02X:%02X:%02X:%02X (%s)\n"
+                    "  BSSID: %02X:%02X:%02X:%02X:%02X:%02X\n"
+                    "  RSSI: %ddBm (~%.1fm)  BURST: %d\n",
+                    ev.channel,
+                    ev.src[0], ev.src[1], ev.src[2], ev.src[3], ev.src[4], ev.src[5], ev.vendor,
+                    ev.bssid[0], ev.bssid[1], ev.bssid[2], ev.bssid[3], ev.bssid[4], ev.bssid[5],
+                    ev.rssi, ev.est_distance_m, ev.burst_count);
+
+                if (strlen(ev.suspect_mac) > 0) {
+                    term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
+                        "  #FF9900 [?] Suspect Attacker: %s (%s)#\n",
+                        ev.suspect_mac, ev.suspect_type);
+                }
+                term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos, "\n");
+            }
+        }
+    }
+    
+    if (deauth_terminal_lbl) {
+        lv_label_set_text(deauth_terminal_lbl, term_buf);
+        lv_obj_scroll_to_y(deauth_terminal_panel, LV_COORD_MAX, LV_ANIM_ON);
+    }
 }
 
 static lv_obj_t* adsb_airport_modal = nullptr;
@@ -2352,6 +2712,7 @@ static void deauth_sniff_selected_cb(lv_event_t *e) {
     haptic_click();
     lv_obj_t* item = (lv_obj_t*)lv_event_get_target(e);
     recon_request_deauth_detect();
+    deauth_radar_open_overlay();
 
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
@@ -2718,6 +3079,11 @@ void recon_app_create(lv_obj_t *parent) {
 void recon_app_update(void) {
     if (!scr || !lbl_status || !lbl_results) return;
 
+    if (deauth_radar_overlay) {
+        deauth_radar_update_overlay();
+        return;
+    }
+
     if (audio_rec_is_recording()) {
         const char* fname = audio_rec_get_filename();
         if (strncmp(fname, "/recordings/", 12) == 0) fname += 12;
@@ -2886,6 +3252,7 @@ void recon_app_update(void) {
 void recon_app_destroy(void) {
     ip_trc_cleanup();
     adsb_destroy_overlay();
+    deauth_radar_destroy_overlay();
     recon_request_stop();
     if (adsb_airport_modal) { lv_obj_delete(adsb_airport_modal); adsb_airport_modal = nullptr; }
     if (adsb_coords_modal) { lv_obj_delete(adsb_coords_modal); adsb_coords_modal = nullptr; }

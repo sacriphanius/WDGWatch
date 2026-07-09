@@ -61,6 +61,26 @@ int recon_sniffer_packet_count(void);
 int recon_deauth_detect_count(void);
 int recon_get_deauth_event_count(void);
 bool recon_get_deauth_event(int idx, uint8_t* src, uint8_t* dst, uint8_t* bssid, uint8_t* subtype, uint32_t* time);
+
+struct DeauthEventExt {
+    uint8_t  src[6];
+    uint8_t  dst[6];
+    uint8_t  bssid[6];
+    uint8_t  subtype;
+    uint32_t time;
+    int8_t   rssi;
+    uint8_t  channel;
+    char     vendor[24];
+    uint8_t  burst_count;
+    bool     is_broadcast;
+    float    est_distance_m;
+    char     suspect_mac[18];
+    char     suspect_type[16];
+};
+bool recon_get_deauth_event_ext(int idx, DeauthEventExt* out);
+
+uint32_t recon_get_channel_packets(int ch);
+void     recon_reset_channel_packets(void);
 int recon_beacon_active_count(void);
 
 const char* recon_et_last_cred(void);

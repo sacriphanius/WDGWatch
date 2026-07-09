@@ -41,6 +41,9 @@ static void update_watchface_data(void);
 
 void setup() {
     Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+    Serial.setTxTimeoutMs(0);
+#endif
     Serial.println("\n=================================");
     Serial.println("  WDGWatch (PipBoy-3000) v2.5.6");
     Serial.println("  T-Watch Ultra | ESP32-S3");
