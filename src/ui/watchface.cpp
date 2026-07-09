@@ -454,6 +454,24 @@ static lv_obj_t *a_canvas = nullptr;
 static lv_obj_t *a_time_lbl = nullptr;
 static lv_obj_t *a_date_lbl = nullptr;
 
+// Chronograph watchface components
+static lv_obj_t *lbl_analog_steps = nullptr;
+static lv_obj_t *lbl_analog_steps_icon = nullptr;
+static lv_obj_t *lbl_analog_top_date = nullptr; 
+static lv_obj_t *date_box_border = nullptr; 
+static lv_obj_t *lbl_analog_date_num = nullptr; 
+static lv_obj_t *lbl_analog_battery = nullptr; 
+static lv_obj_t *lbl_analog_status = nullptr; 
+
+static lv_obj_t *line_sub_min = nullptr;
+static lv_obj_t *line_sub_sec = nullptr;
+static lv_point_precise_t sub_min_pts[2], sub_sec_pts[2];
+
+static lv_obj_t *line_hour_bg = nullptr;
+static lv_obj_t *line_hour_fg = nullptr;
+static lv_obj_t *line_min_bg = nullptr;
+static lv_obj_t *line_min_fg = nullptr;
+
 static const char *day_names[] = {"MO","TU","WE","TH","FR","SA","SU"};
 static const char *month_names[] = {"JAN","FEB","MAR","APR","MAY","JUN",
     "JUL","AUG","SEP","OCT","NOV","DEC"};
@@ -693,56 +711,248 @@ static void draw_hand(lv_obj_t **line_obj, lv_point_precise_t *pts,
     lv_obj_set_style_line_color(*line_obj, color, 0);
 }
 
-static void create_analog(void) {
+static void draw_hand_at(lv_obj_t **line_obj, lv_point_precise_t *pts,
+                         int cx, int cy, float angle_deg, int len, int width, lv_color_t color) {
+    float rad = (angle_deg - 90.0f) * 3.14159f / 180.0f;
+    pts[0].x = cx; pts[0].y = cy;
+    pts[1].x = cx + (int)(cosf(rad) * len);
+    pts[1].y = cy + (int)(sinf(rad) * len);
 
-    for (int i = 0; i < 12; i++) {
-        float rad = (i * 30.0f - 90.0f) * 3.14159f / 180.0f;
-        int r1 = 170, r2 = (i % 3 == 0) ? 145 : 155;
+    if (!*line_obj) {
+        *line_obj = lv_line_create(scr);
+        lv_obj_set_style_line_rounded(*line_obj, true, 0);
+    }
+    lv_line_set_points(*line_obj, pts, 2);
+    lv_obj_set_style_line_width(*line_obj, width, 0);
+    lv_obj_set_style_line_color(*line_obj, color, 0);
+}
+
+static void draw_bordered_hand(lv_obj_t **line_bg, lv_obj_t **line_fg, lv_point_precise_t *pts,
+                               float angle_deg, int len, int bg_width, int fg_width,
+                               lv_color_t bg_color, lv_color_t fg_color) {
+    float rad = (angle_deg - 90.0f) * 3.14159f / 180.0f;
+    pts[0].x = CX; pts[0].y = CY;
+    pts[1].x = CX + (int)(cosf(rad) * len);
+    pts[1].y = CY + (int)(sinf(rad) * len);
+
+    if (!*line_bg) {
+        *line_bg = lv_line_create(scr);
+        lv_obj_set_style_line_rounded(*line_bg, true, 0);
+    }
+    lv_line_set_points(*line_bg, pts, 2);
+    lv_obj_set_style_line_width(*line_bg, bg_width, 0);
+    lv_obj_set_style_line_color(*line_bg, bg_color, 0);
+
+    if (!*line_fg) {
+        *line_fg = lv_line_create(scr);
+        lv_obj_set_style_line_rounded(*line_fg, true, 0);
+    }
+    lv_line_set_points(*line_fg, pts, 2);
+    lv_obj_set_style_line_width(*line_fg, fg_width, 0);
+    lv_obj_set_style_line_color(*line_fg, fg_color, 0);
+}
+
+static void create_analog(void) {
+    // 1. Draw outer dial tick marks (60 ticks)
+    for (int i = 0; i < 60; i++) {
+        float rad = (i * 6.0f - 90.0f) * 3.14159f / 180.0f;
+        int r1 = 170;
+        int r2 = 164;
+        int w = 1;
+        lv_color_t c = D;
+        
+        if (i % 5 == 0) {
+            r2 = 158;
+            w = 2;
+            c = G;
+        }
+        
         lv_point_precise_t pts[2];
         pts[0].x = CX + (int)(cosf(rad)*r1); pts[0].y = CY + (int)(sinf(rad)*r1);
         pts[1].x = CX + (int)(cosf(rad)*r2); pts[1].y = CY + (int)(sinf(rad)*r2);
 
-        static lv_point_precise_t marker_pts[12][2];
+        static lv_point_precise_t marker_pts[60][2];
         marker_pts[i][0] = pts[0]; marker_pts[i][1] = pts[1];
         lv_obj_t *l = lv_line_create(scr);
         lv_line_set_points(l, marker_pts[i], 2);
-        lv_obj_set_style_line_width(l, (i%3==0)?3:1, 0);
-        lv_obj_set_style_line_color(l, (i%3==0)?G:D, 0);
+        lv_obj_set_style_line_width(l, w, 0);
+        lv_obj_set_style_line_color(l, c, 0);
     }
 
+    // 2. Draw hour numbers (1 to 12) inside the tick marks
+    for (int i = 1; i <= 12; i++) {
+        float rad = (i * 30.0f - 90.0f) * 3.14159f / 180.0f;
+        int r_num = 138;
+        
+        char num_str[4];
+        snprintf(num_str, sizeof(num_str), "%d", i);
+        
+        lv_obj_t *nl = lv_label_create(scr);
+        lv_label_set_text(nl, num_str);
+        lv_obj_set_style_text_font(nl, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_color(nl, (i % 3 == 0) ? G : D, 0);
+        lv_obj_align(nl, LV_ALIGN_CENTER, (int)(cosf(rad) * r_num), (int)(sinf(rad) * r_num));
+    }
+
+    // 3. Top Sub-dial (Chronograph Minute Counter)
+    int CY_top = 160;
+    lv_obj_t *top_ring = lv_arc_create(scr);
+    lv_obj_remove_style_all(top_ring);
+    lv_arc_set_bg_angles(top_ring, 0, 360);
+    lv_obj_set_size(top_ring, 64, 64);
+    lv_obj_set_style_arc_width(top_ring, 1, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(top_ring, D, LV_PART_MAIN);
+    lv_obj_set_pos(top_ring, CX - 32, CY_top - 32);
+    lv_obj_clear_flag(top_ring, LV_OBJ_FLAG_CLICKABLE);
+
+    for (int s = 0; s < 6; s++) {
+        float s_rad = (s * 60.0f - 90.0f) * 3.14159f / 180.0f;
+        int sr1 = 32, sr2 = 28;
+        lv_point_precise_t spts[2];
+        spts[0].x = CX + (int)(cosf(s_rad)*sr1); spts[0].y = CY_top + (int)(sinf(s_rad)*sr1);
+        spts[1].x = CX + (int)(cosf(s_rad)*sr2); spts[1].y = CY_top + (int)(sinf(s_rad)*sr2);
+        
+        static lv_point_precise_t top_sub_pts[6][2];
+        top_sub_pts[s][0] = spts[0]; top_sub_pts[s][1] = spts[1];
+        lv_obj_t *sl = lv_line_create(scr);
+        lv_line_set_points(sl, top_sub_pts[s], 2);
+        lv_obj_set_style_line_width(sl, 1, 0);
+        lv_obj_set_style_line_color(sl, D, 0);
+    }
+
+    lv_obj_t *lbl_t30 = lv_label_create(scr);
+    lv_label_set_text(lbl_t30, "30");
+    lv_obj_set_style_text_font(lbl_t30, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(lbl_t30, D, 0);
+    lv_obj_align(lbl_t30, LV_ALIGN_CENTER, 0, (CY_top - CY) - 19);
+
+    lv_obj_t *lbl_t15 = lv_label_create(scr);
+    lv_label_set_text(lbl_t15, "15");
+    lv_obj_set_style_text_font(lbl_t15, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(lbl_t15, D, 0);
+    lv_obj_align(lbl_t15, LV_ALIGN_CENTER, 0, (CY_top - CY) + 19);
+
+    // 4. Bottom Sub-dial (Real Seconds Counter)
+    int CY_bot = 342;
+    lv_obj_t *bot_ring = lv_arc_create(scr);
+    lv_obj_remove_style_all(bot_ring);
+    lv_arc_set_bg_angles(bot_ring, 0, 360);
+    lv_obj_set_size(bot_ring, 64, 64);
+    lv_obj_set_style_arc_width(bot_ring, 1, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(bot_ring, D, LV_PART_MAIN);
+    lv_obj_set_pos(bot_ring, CX - 32, CY_bot - 32);
+    lv_obj_clear_flag(bot_ring, LV_OBJ_FLAG_CLICKABLE);
+
+    for (int s = 0; s < 4; s++) {
+        float s_rad = (s * 90.0f - 90.0f) * 3.14159f / 180.0f;
+        int sr1 = 32, sr2 = 28;
+        lv_point_precise_t spts[2];
+        spts[0].x = CX + (int)(cosf(s_rad)*sr1); spts[0].y = CY_bot + (int)(sinf(s_rad)*sr1);
+        spts[1].x = CX + (int)(cosf(s_rad)*sr2); spts[1].y = CY_bot + (int)(sinf(s_rad)*sr2);
+        
+        static lv_point_precise_t bot_sub_pts[4][2];
+        bot_sub_pts[s][0] = spts[0]; bot_sub_pts[s][1] = spts[1];
+        lv_obj_t *sl = lv_line_create(scr);
+        lv_line_set_points(sl, bot_sub_pts[s], 2);
+        lv_obj_set_style_line_width(sl, 1, 0);
+        lv_obj_set_style_line_color(sl, D, 0);
+    }
+
+    lv_obj_t *lbl_b60 = lv_label_create(scr);
+    lv_label_set_text(lbl_b60, "60");
+    lv_obj_set_style_text_font(lbl_b60, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(lbl_b60, D, 0);
+    lv_obj_align(lbl_b60, LV_ALIGN_CENTER, 0, (CY_bot - CY) - 19);
+
+    lv_obj_t *lbl_b30 = lv_label_create(scr);
+    lv_label_set_text(lbl_b30, "30");
+    lv_obj_set_style_text_font(lbl_b30, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(lbl_b30, D, 0);
+    lv_obj_align(lbl_b30, LV_ALIGN_CENTER, 0, (CY_bot - CY) + 19);
+
+    // 5. Center Pin
     lv_obj_t *dot = lv_obj_create(scr); lv_obj_remove_style_all(dot);
     lv_obj_set_size(dot, 10, 10); lv_obj_set_pos(dot, CX-5, CY-5);
     lv_obj_set_style_bg_color(dot, G, 0); lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
 
-    a_time_lbl = lv_label_create(scr);
-    lv_label_set_text(a_time_lbl, "00:00:00");
-    lv_obj_set_style_text_color(a_time_lbl, D, 0);
-    lv_obj_set_style_text_font(a_time_lbl, &lv_font_montserrat_20, 0);
-    lv_obj_align(a_time_lbl, LV_ALIGN_CENTER, 0, 100);
+    // 6. Date Box next to 3 o'clock
+    date_box_border = lv_obj_create(scr);
+    lv_obj_remove_style_all(date_box_border);
+    lv_obj_set_size(date_box_border, 38, 26);
+    lv_obj_set_pos(date_box_border, CX + 73, CY - 13);
+    lv_obj_set_style_bg_color(date_box_border, DK, 0);
+    lv_obj_set_style_bg_opa(date_box_border, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(date_box_border, D, 0);
+    lv_obj_set_style_border_width(date_box_border, 1, 0);
+    lv_obj_set_style_radius(date_box_border, 4, 0);
+    
+    lbl_analog_date_num = lv_label_create(date_box_border);
+    char day_buf[4]; snprintf(day_buf, sizeof(day_buf), "%02d", c_day);
+    lv_label_set_text(lbl_analog_date_num, day_buf);
+    lv_obj_set_style_text_font(lbl_analog_date_num, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_analog_date_num, G, 0);
+    lv_obj_center(lbl_analog_date_num);
 
-    lbl_temp = lv_label_create(scr);
-    lv_label_set_text(lbl_temp, "--°C");
-    lv_obj_set_style_text_color(lbl_temp, D, 0);
-    lv_obj_set_style_text_font(lbl_temp, &lv_font_montserrat_18, 0);
-    lv_obj_align(lbl_temp, LV_ALIGN_CENTER, 0, 75);
+    // 6b. Temperature Box next to 9 o'clock
+    lv_obj_t *temp_box_border = lv_obj_create(scr);
+    lv_obj_remove_style_all(temp_box_border);
+    lv_obj_set_size(temp_box_border, 38, 26);
+    lv_obj_set_pos(temp_box_border, CX - 111, CY - 13);
+    lv_obj_set_style_bg_color(temp_box_border, DK, 0);
+    lv_obj_set_style_bg_opa(temp_box_border, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(temp_box_border, D, 0);
+    lv_obj_set_style_border_width(temp_box_border, 1, 0);
+    lv_obj_set_style_radius(temp_box_border, 4, 0);
+    
+    lbl_temp = lv_label_create(temp_box_border);
+    char temp_buf[16]; snprintf(temp_buf, sizeof(temp_buf), "%d°C", c_temp);
+    lv_label_set_text(lbl_temp, temp_buf);
+    lv_obj_set_style_text_font(lbl_temp, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_temp, G, 0);
+    lv_obj_center(lbl_temp);
 
-    a_date_lbl = lv_label_create(scr);
-    lv_label_set_text(a_date_lbl, "MAR 26");
-    lv_obj_set_style_text_color(a_date_lbl, D, 0);
-    lv_obj_set_style_text_font(a_date_lbl, &lv_font_montserrat_18, 0);
-    lv_obj_align(a_date_lbl, LV_ALIGN_CENTER, 0, 125);
+    // 7. Top Horizontal Date (Ay ve Gün)
+    lbl_analog_top_date = lv_label_create(scr);
+    int year = 2026;
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo, 0)) {
+        year = timeinfo.tm_year + 1900;
+    } else {
+        year = instance.rtc.getDateTime().getYear();
+    }
+    if (c_month >= 1 && c_month <= 12 && c_wday < 7) {
+        char top_date_buf[64];
+        snprintf(top_date_buf, sizeof(top_date_buf), "%s %s %d", weekday_names[c_wday], month_full[c_month-1], year);
+        lv_label_set_text(lbl_analog_top_date, top_date_buf);
+    } else {
+        lv_label_set_text(lbl_analog_top_date, "");
+    }
+    lv_obj_set_style_text_font(lbl_analog_top_date, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(lbl_analog_top_date, G, 0);
+    lv_obj_align(lbl_analog_top_date, LV_ALIGN_TOP_MID, 0, Y0 + 13);
 
-    draw_hand(&line_hour, hour_pts, 0, 100, 5, G);
-    draw_hand(&line_min, min_pts, 0, 140, 3, G);
-    draw_hand(&line_sec, sec_pts, 0, 155, 1, D);
+    // 8. Top-Left Corner (Step Counter)
+    lbl_analog_steps_icon = lv_label_create(scr);
+    lv_label_set_text(lbl_analog_steps_icon, LV_SYMBOL_PLAY);
+    lv_obj_set_style_text_color(lbl_analog_steps_icon, G, 0);
+    lv_obj_set_style_text_font(lbl_analog_steps_icon, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(lbl_analog_steps_icon, X0 + 5, Y0 + 12);
+    
+    lbl_analog_steps = lv_label_create(scr);
+    char steps_buf[16]; snprintf(steps_buf, sizeof(steps_buf), "%lu", (unsigned long)c_steps);
+    lv_label_set_text(lbl_analog_steps, steps_buf);
+    lv_obj_set_style_text_color(lbl_analog_steps, D, 0);
+    lv_obj_set_style_text_font(lbl_analog_steps, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(lbl_analog_steps, X0 + 22, Y0 + 12);
 
+    // 9. Top-Right Corner (Alarm Bell Button)
     lbl_alarm_bell = lv_label_create(scr);
     lv_label_set_text(lbl_alarm_bell, "ALARM");
     lv_obj_set_style_text_font(lbl_alarm_bell, &lv_font_montserrat_16, 0);
-    lv_obj_set_size(lbl_alarm_bell, 85, 30);
+    lv_obj_set_size(lbl_alarm_bell, 95, 30);
     lv_obj_set_style_text_align(lbl_alarm_bell, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(lbl_alarm_bell, XM - 120, Y0 + 41);
+    lv_obj_set_pos(lbl_alarm_bell, XM - 100, Y0 + 10);
     lv_obj_add_flag(lbl_alarm_bell, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(lbl_alarm_bell, BG, 0);
     lv_obj_set_style_bg_opa(lbl_alarm_bell, LV_OPA_COVER, 0);
@@ -753,7 +963,63 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
     lv_obj_add_event_cb(lbl_alarm_bell, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    create_charging_indicator(scr, -60);
+    // 10. Bottom-Left Corner (Battery percentage)
+    lbl_analog_battery = lv_label_create(scr);
+    char bat_str[16];
+    snprintf(bat_str, sizeof(bat_str), "%s%d%%", c_charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL " ", c_bat);
+    lv_label_set_text(lbl_analog_battery, bat_str);
+    lv_obj_set_style_text_font(lbl_analog_battery, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_analog_battery, G, 0);
+    lv_obj_set_pos(lbl_analog_battery, X0 + 10, YM - 50);
+
+    // 11. Bottom-Right Corner (Active Status Symbol)
+    lbl_analog_status = lv_label_create(scr);
+    lv_obj_set_style_text_font(lbl_analog_status, &lv_font_montserrat_18, 0);
+    lv_obj_set_pos(lbl_analog_status, XM - 32, YM - 50);
+
+    bool ws = web_server_is_active();
+    bool wdg = ble_uart_is_active();
+    bool mc = lora_svc_is_running();
+    bool bg = recon_is_bitgotchi_active();
+    bool rec = audio_rec_is_recording();
+    
+    if (rec) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_AUDIO);
+        lv_obj_set_style_text_color(lbl_analog_status, lv_color_hex(0xFF3333), 0);
+    } else if (bg) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_EYE_OPEN);
+        lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+    } else if (c_wifi) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_WIFI);
+        lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+    } else if (c_gps) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_GPS);
+        lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+    } else if (wdg) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_BLUETOOTH);
+        lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+    } else if (mc) {
+        lv_label_set_text(lbl_analog_status, LV_SYMBOL_BULLET);
+        lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+    } else {
+        lv_label_set_text(lbl_analog_status, "--");
+        lv_obj_set_style_text_color(lbl_analog_status, D, 0);
+    }
+
+    // 12. Main Hands Initialization
+    float h_angle = (c_hour % 12) * 30.0f + c_min * 0.5f;
+    float m_angle = c_min * 6.0f;
+    float s_angle = c_sec * 6.0f;
+    float sub_min_angle = (c_min % 30) * 12.0f;
+    
+    draw_bordered_hand(&line_hour_bg, &line_hour_fg, hour_pts, h_angle, 90, 6, 4, DK, G);
+    draw_bordered_hand(&line_min_bg, &line_min_fg, min_pts, m_angle, 130, 4, 2, DK, G);
+    draw_hand_at(&line_sub_min, sub_min_pts, CX, CY_top, sub_min_angle, 22, 2, G);
+    draw_hand_at(&line_sub_sec, sub_sec_pts, CX, CY_bot, s_angle, 22, 2, D);
+    draw_hand(&line_sec, sec_pts, s_angle, 155, 1, D);
+
+    // 13. USB Charging Indicator
+    create_charging_indicator(scr, -30);
 }
 
 static void stopwatch_btn_click_cb(lv_event_t *e) {
@@ -938,6 +1204,10 @@ static void rebuild_face(void) {
     a_time_lbl = a_date_lbl = nullptr;
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
+    lbl_analog_steps = lbl_analog_steps_icon = lbl_analog_top_date = nullptr;
+    date_box_border = lbl_analog_date_num = lbl_analog_battery = lbl_analog_status = nullptr;
+    line_sub_min = line_sub_sec = nullptr;
+    line_hour_bg = line_hour_fg = line_min_bg = line_min_fg = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
     arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = btn_striker_stopwatch = btn_striker_alarm = lbl_striker_stopwatch = lbl_striker_alarm = nullptr;
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
@@ -1003,6 +1273,14 @@ void watchface_set_time(uint8_t hour, uint8_t min) {
             draw_hand(&line_hour, hour_pts, h_angle, 100, 5, G);
             draw_hand(&line_min, min_pts, m_angle, 140, 3, G);
         }
+        if (line_hour_fg) {
+            float h_angle = (hour % 12) * 30.0f + min * 0.5f;
+            float m_angle = min * 6.0f;
+            float sub_min_angle = (min % 30) * 12.0f;
+            draw_bordered_hand(&line_hour_bg, &line_hour_fg, hour_pts, h_angle, 90, 6, 4, DK, G);
+            draw_bordered_hand(&line_min_bg, &line_min_fg, min_pts, m_angle, 130, 4, 2, DK, G);
+            draw_hand_at(&line_sub_min, sub_min_pts, CX, 160, sub_min_angle, 22, 2, G);
+        }
         if (a_time_lbl) {
             char tb[12]; snprintf(tb, sizeof(tb), "%02d:%02d:%02d", hour, min, c_sec);
             lv_label_set_text(a_time_lbl, tb);
@@ -1033,6 +1311,10 @@ void watchface_set_seconds(uint8_t sec) {
     if (line_sec) {
         float s_angle = sec * 6.0f;
         draw_hand(&line_sec, sec_pts, s_angle, 155, 1, D);
+    }
+    if (line_sub_sec) {
+        float s_angle = sec * 6.0f;
+        draw_hand_at(&line_sub_sec, sub_sec_pts, CX, 342, s_angle, 22, 2, D);
     }
     if (a_time_lbl) {
         char b[12]; snprintf(b, sizeof(b), "%02d:%02d:%02d", c_hour, c_min, sec);
@@ -1078,6 +1360,21 @@ void watchface_set_date(uint8_t day, uint8_t month, uint8_t weekday, uint8_t wee
         char b[12]; snprintf(b, sizeof(b), "%s %d", month_names[month-1], day);
         lv_label_set_text(a_date_lbl, b);
     }
+    if (lbl_analog_top_date && month >= 1 && month <= 12 && weekday < 7) {
+        int year = 2026;
+        struct tm timeinfo;
+        if (getLocalTime(&timeinfo, 0)) {
+            year = timeinfo.tm_year + 1900;
+        } else {
+            year = instance.rtc.getDateTime().getYear();
+        }
+        char b[64]; snprintf(b, sizeof(b), "%s %s %d", weekday_names[weekday], month_full[month-1], year);
+        lv_label_set_text(lbl_analog_top_date, b);
+    }
+    if (lbl_analog_date_num) {
+        char b[4]; snprintf(b, sizeof(b), "%02d", day);
+        lv_label_set_text(lbl_analog_date_num, b);
+    }
 }
 
 void watchface_set_battery(uint8_t pct, bool charging) {
@@ -1098,6 +1395,11 @@ void watchface_set_battery(uint8_t pct, bool charging) {
             lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    if (lbl_analog_battery) {
+        char b[16];
+        snprintf(b, sizeof(b), "%s%d%%", charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL " ", pct);
+        lv_label_set_text(lbl_analog_battery, b);
+    }
 }
 
 void watchface_set_steps(uint32_t steps, uint32_t goal) {
@@ -1114,6 +1416,10 @@ void watchface_set_steps(uint32_t steps, uint32_t goal) {
     if (lbl_striker_steps) {
         char b[32]; snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
         lv_label_set_text(lbl_striker_steps, b);
+    }
+    if (lbl_analog_steps) {
+        char b[16]; snprintf(b, sizeof(b), "%lu", (unsigned long)steps);
+        lv_label_set_text(lbl_analog_steps, b);
     }
 }
 
@@ -1259,6 +1565,30 @@ void watchface_set_sync_status(bool wifi, bool ntp_ok, bool gps_fix) {
     if (m_sync) {
         lv_label_set_text(m_sync, ntp_ok ? "NTP OK" : "");
         lv_obj_set_style_text_color(m_sync, ntp_ok ? G : D, 0);
+    }
+    if (lbl_analog_status) {
+        if (rec_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_AUDIO);
+            lv_obj_set_style_text_color(lbl_analog_status, lv_color_hex(0xFF3333), 0);
+        } else if (bg_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_EYE_OPEN);
+            lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+        } else if (wifi_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_WIFI);
+            lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+        } else if (gps_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_GPS);
+            lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+        } else if (wdg_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_BLUETOOTH);
+            lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+        } else if (mc_glow) {
+            lv_label_set_text(lbl_analog_status, LV_SYMBOL_BULLET);
+            lv_obj_set_style_text_color(lbl_analog_status, G, 0);
+        } else {
+            lv_label_set_text(lbl_analog_status, "--");
+            lv_obj_set_style_text_color(lbl_analog_status, D, 0);
+        }
     }
 }
 

@@ -199,6 +199,21 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 *   **Centered Radar UI:** Displays a dynamically expanding/contracting multi-ring sonar wave radar aligned precisely to the round AMOLED layout.
 *   **Interactive Navigation:** Seamlessly accessible via a dedicated "HUMAN RADAR" button in the Sensor App menu.
 
+### 16. 🧭 Premium Chronograph Watchface
+An Apple Watch-inspired Chronograph watchface designed with premium retro-cybernetic aesthetics:
+*   **Bordered Outlined Hands:** Multi-layered hour and minute hands with border colors for high contrast and pixel-perfect legibility.
+*   **Dual Sub-Dials:** Top chronograph minute counter (0-30m) and bottom real-time sweep seconds counter (0-60s) with high-precision line drawing.
+*   **Dual Bordered Complications:** High-contrast date box at 3 o'clock and real-time system/weather temperature (°C) box at 9 o'clock.
+*   **Dynamic Date Header:** A fully textual top horizontal date displaying weekday, month, and year dynamically (e.g. `THU, JULY 2026`).
+*   **Contextual Status Slots:** Dynamic battery percentage with charging animation on the bottom-left, and dynamic active service indicator (WiFi, BLE, GPS, LoRa, Bitgotchi, Voice Recording) on the bottom-right.
+*   **Clean Alarm Button:** Text-only alarm toggle button at the top-right.
+
+### 17. 📡 Deauth Radar & Forensic Analyzer
+A full-screen forensic Wi-Fi Deauthentication analyzer integrated into the Recon suite:
+*   **Sonar Radar Sweep:** Real-time visual sonar sweep showing relative signal strength and distance of detected attackers.
+*   **13-Channel Equalizer:** A visual spectrum bar equalizer representing traffic volume across all 2.4GHz channels.
+*   **Forensic Terminal Log:** A real-time terminal window outputting attacker MAC addresses, burst packets count, OUI vendor data, and estimated proximity.
+
 ---
 
 ## 📊 Feature Matrix (English)
@@ -238,6 +253,8 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 | 🪧 **LED Sign Controller** | 🟢 Yes | 🔴 No | — | WiFi Broadcasting |
 | 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
 | 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | Motion Detection |
+| 🧭 **Premium Chronograph Face** | 🟢 Yes | 🔴 No | — | Analog Layout |
+| 📡 **Deauth Radar Analyzer** | 🟢 Yes | 🔴 No | — | Forensic UI |
 
 ---
 
@@ -566,6 +583,21 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 *   **Ortalanmış Radar Arayüzü:** AMOLED ekranın dairesel yerleşimine mükemmel uyum sağlayan, dinamik olarak genişleyen ve daralan çok halkalı bir sonar dalga radarı görüntüler.
 *   **Kolay Erişim:** Sensör Uygulaması (Sensor App) menüsüne eklenen özel "HUMAN RADAR" butonu ile arayüze doğrudan ve kararlı bir şekilde geçiş imkanı.
 
+### 16. 🧭 Premium Kronograf Saat Kadranı (Chronograph Watchface)
+Premium retro-siberbiyotik estetikle tasarlanmış, Apple Watch'tan ilham alan analog kronograf kadranı:
+*   **Çerçeveli Akrep ve Yelkovan:** Yüksek kontrast ve maksimum okunabilirlik için kenarları belirginleştirilmiş çift katmanlı kollar.
+*   **Çift Alt-Kadran:** Üstte kronometre dakika göstergesi (0-30 dk) ve altta gerçek zamanlı saniye göstergesi (0-60 sn).
+*   **Çift Çerçeveli Komplikasyon:** Saat 3 yönünde yüksek kontrastlı gün kutusu ve saat 9 yönünde gerçek zamanlı sıcaklık (°C) kutusu.
+*   **Dinamik Tarih Başlığı:** Haftanın günü, ay ve yılı tamamen yazı olarak gösteren üst tarih göstergesi (örn: `THU, JULY 2026`).
+*   **Dinamik Durum ve Pil Slotları:** Sol altta şarj animasyonlu pil yüzdesi ve sağ altta aktif arka plan servislerini (WiFi, BLE, GPS, LoRa, Bitgotchi, Ses Kaydı) gösteren dinamik durum slotu.
+*   **Yazılı Alarm Butonu:** Sağ üst köşede gereksiz simgelerden arındırılmış şık ve sadece metin içeren alarm kontrol butonu.
+
+### 17. 📡 Deauth Radarı ve Adli Analizör
+Recon uygulamasında eski metin tabanlı günlüklerin yerini alan, tam ekran Wi-Fi deauthentication analiz arayüzü:
+*   **Sonarlı Radar Taraması:** Saldırganların tahmini mesafelerini ve sinyal güçlerini gösteren gerçek zamanlı sonar tarama animasyonu.
+*   **13 Kanallı Spektrum Ekolayzırı:** 2.4GHz kanallarındaki trafik yoğunluğunu gösteren 13 kanallı görsel grafik bar ekolayzır.
+*   **Adli Terminal Günlüğü:** Saldırganların MAC adreslerini, paket sayılarını, OUI satıcı bilgilerini ve tahmini yakınlık verilerini anlık olarak döken kaydırılabilir terminal penceresi.
+
 ---
 
 ## 📊 Özellik Tablosu (Türkçe)
@@ -605,6 +637,8 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 | 🪧 **LED Tabela Kontrolcüsü** | 🟢 Evet | 🔴 Hayır | — | WiFi Yayın Desteği |
 | 🕵️‍♂️ **BLE Whisper Pair Denetleyicisi** | 🟢 Evet | 🔴 Hayır | — | Zafiyet Testi |
 | 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | Hareket Algılama |
+| 🧭 **Premium Kronograf Kadranı** | 🟢 Evet | 🔴 Hayır | — | Analog Düzen |
+| 📡 **Deauth Radar Analizörü** | 🟢 Evet | 🔴 Hayır | — | Adli Arayüz |
 
 ---
 
