@@ -5,18 +5,13 @@
 #include <SPI.h>
 #include <LilyGoLib.h>
 #include "tusb.h"
-#include <hal/usb_serial_jtag_ll.h>
-#include <soc/rtc_cntl_reg.h>
-#include <soc/usb_serial_jtag_reg.h>
-#include <driver/periph_ctrl.h>
 
-#define TAG      "[MSC]"
+#define TAG          "[MSC]"
 #define WDG_SD_CS    21
 #define WDG_SD_FREQ  4000000U
 
 static USBMSC *msc        = nullptr;
 static bool    msc_started = false;
-static bool    usb_began   = false;
 
 // ── Raw SD okuma (SPI kilitli) ────────────────────────────────────────────
 static int32_t wdg_msc_read(uint32_t lba, uint32_t offset,
@@ -58,43 +53,11 @@ static bool wdg_msc_start_stop(uint8_t power_condition,
     return true;
 }
 
-// ── PHY: Serial/JTAG → OTG Native ────────────────────────────────────────
-static void phy_to_otg(void)
-{
-    CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
-                        USB_SERIAL_JTAG_USB_PAD_ENABLE);
-    usb_serial_jtag_ll_phy_disable_pull_override();
-
-    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_PAD_ENABLE);
-    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
-    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL);
-}
-
-// ── PHY: OTG Native → Serial/JTAG ────────────────────────────────────────
-static void phy_to_serial(void)
-{
-    CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL);
-    CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
-
-    usb_serial_jtag_ll_phy_enable_external(false);
-    usb_serial_jtag_ll_phy_enable_pad(true);
-
-    usb_serial_jtag_pull_override_vals_t pull = {
-        .dp_pu = true, .dm_pu = false,
-        .dp_pd = false, .dm_pd = false
-    };
-    usb_serial_jtag_ll_phy_enable_pull_override(&pull);
-    SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
-                      USB_SERIAL_JTAG_USB_PAD_ENABLE);
-}
-
-// ── SD yeniden bağla (installSD bypass — EXPANDS_SD_DET atlıyoruz) ────────
+// ── SD yeniden bağla (EXPANDS_SD_DET atlanır) ────────────────────────────
 static bool sd_remount(void)
 {
     SD.end();
-    vTaskDelay(pdMS_TO_TICKS(300));
-    // SD.begin doğrudan çağırıyoruz; EXPANDS_SD_DET IO-expander okuyup
-    // yanlış HIGH dönme ihtimali olan instance.installSD()'yi atlıyoruz.
+    vTaskDelay(pdMS_TO_TICKS(400));
     if (!SD.begin(WDG_SD_CS, SPI, WDG_SD_FREQ, "/sd")) {
         vTaskDelay(pdMS_TO_TICKS(400));
         if (!SD.begin(WDG_SD_CS, SPI, WDG_SD_FREQ, "/sd")) {
@@ -108,6 +71,9 @@ static bool sd_remount(void)
 }
 
 // ── MSC başlat ────────────────────────────────────────────────────────────
+// Cihaz ARDUINO_USB_MODE=1 (TinyUSB OTG) ile çalışıyor.
+// PHY zaten OTG native – PHY'a hiç dokunmuyoruz.
+// tud_disconnect + tud_connect ile host yeniden enumerate ediyor.
 bool msc_service_start(void)
 {
     if (msc_started) return true;
@@ -119,18 +85,12 @@ bool msc_service_start(void)
         return false;
     }
 
-    // USB hatlarını düşür
-    pinMode(19, OUTPUT_OPEN_DRAIN); digitalWrite(19, LOW);
-    pinMode(20, OUTPUT_OPEN_DRAIN); digitalWrite(20, LOW);
-    vTaskDelay(pdMS_TO_TICKS(150));
-
-    // PHY → OTG
-    phy_to_otg();
-    vTaskDelay(pdMS_TO_TICKS(150));
-
     if (!msc) {
-        // İlk aktivasyon
-        periph_module_enable(PERIPH_USB_MODULE);
+        // İlk aktivasyon – USBMSC nesnesini oluştur ve TinyUSB'ye kayıt et.
+        // NOT: USB.begin() Arduino init sırasında zaten çağrıldı.
+        //      new USBMSC() → tinyusb_enable_interface(MSC) → kabul edilir
+        //      çünkü framework bu noktada henüz driver'ı install etmemiş olabilir.
+        //      Her iki durumda da aşağıdaki begin() + disconnect/connect yeterli.
         msc = new USBMSC();
         msc->vendorID("LILYGO");
         msc->productID("WATCH-S3-SD");
@@ -141,24 +101,17 @@ bool msc_service_start(void)
         msc->mediaPresent(true);
         msc->isWritable(true);
         msc->begin(block_count, block_size);
-
-        USB.firmwareVersion(0x0100);
-        USB.begin();
-        usb_began = true;
-        vTaskDelay(pdMS_TO_TICKS(300));
     } else {
-        // Sonraki aktivasyonlar – MSC arayüzünü taze blok sayısıyla yenile
-        msc->mediaPresent(false);
-        vTaskDelay(pdMS_TO_TICKS(50));
-        msc->begin(block_count, block_size);   // TinyUSB descriptor yenile
+        // Sonraki aktivasyonlar
+        msc->begin(block_count, block_size);
         msc->mediaPresent(true);
-        tud_connect();                          // D+ pull-up aç
-        vTaskDelay(pdMS_TO_TICKS(300));
     }
 
-    // USB hatlarını serbest bırak (OTG sürücüsü yönetir)
-    pinMode(19, INPUT);
-    pinMode(20, INPUT);
+    // Host'a yeniden enumerate yaptır (PHY'a dokunmuyoruz – OTG'de kalıyoruz)
+    tud_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(300));
+    tud_connect();
+    vTaskDelay(pdMS_TO_TICKS(200));
 
     msc_started = true;
     Serial.printf(TAG " Active – %lu blocks x %u B\n",
@@ -167,33 +120,29 @@ bool msc_service_start(void)
 }
 
 // ── MSC durdur ────────────────────────────────────────────────────────────
+// PHY'a DOKUNMUYORUZ – cihaz OTG native'de kalır.
+// Durdurunca CDC (/dev/ttyACM0) ve HID/BadUSB yeniden devreye girer.
 void msc_service_stop(void)
 {
     if (!msc_started) return;
 
-    // 1. Host'a medyayı çıkar — OS'un flush yapmasına zaman ver
+    // Host'a medyayı çıkar, flush için bekle
     if (msc) msc->mediaPresent(false);
     vTaskDelay(pdMS_TO_TICKS(800));
 
-    // 2. USB bağlantısını düzgün kes
+    // USB bağlantısını kes
     tud_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(200));
+    vTaskDelay(pdMS_TO_TICKS(300));
 
-    // 3. USB hatlarını fiziksel olarak düşür
-    pinMode(19, OUTPUT_OPEN_DRAIN); digitalWrite(19, LOW);
-    pinMode(20, OUTPUT_OPEN_DRAIN); digitalWrite(20, LOW);
-    vTaskDelay(pdMS_TO_TICKS(150));
-
-    // 4. PHY → Serial/JTAG
-    phy_to_serial();
-    pinMode(19, INPUT);
-    pinMode(20, INPUT);
-
-    // 5. SD sürücüsünü yeniden başlat
+    // SD sürücüsünü yeniden başlat
     sd_remount();
 
+    // USB'yi yeniden bağla – CDC + HID arayüzleri geri gelir
+    tud_connect();
+    vTaskDelay(pdMS_TO_TICKS(300));
+
     msc_started = false;
-    Serial.println(TAG " Stopped, SD remounted");
+    Serial.println(TAG " Stopped – CDC/HID restored");
 }
 
 bool msc_service_is_active(void)
