@@ -1,4 +1,6 @@
 #include "recon_service.h"
+#include "arp_mitm.h"
+#include <LilyGoLib.h>
 #include <WiFi.h>
 #include "esp_wifi.h"
 #include <NimBLEDevice.h>
@@ -1756,6 +1758,7 @@ int recon_sniffer_packet_count(void) {
 void recon_service_loop(void) {
     if (flag_stop) {
         flag_stop = false;
+        recon_stop_arp_mitm();
         flag_wifi_scan = false;
         flag_ble_scan = false;
         flag_deauth = false;
@@ -1812,6 +1815,9 @@ void recon_service_loop(void) {
         Serial.println("[RECON] Stopped");
         return;
     }
+
+    // ARP MITM runs independently (not tied to state machine)
+    arp_mitm_loop();
 
     if (state == RECON_IDLE) {
         if (flag_wifi_scan) {
@@ -2357,4 +2363,68 @@ int recon_get_adsb_aircraft_count(void) {
 
 const char* recon_get_adsb_status(void) {
     return adsb_status_str;
+}
+
+// ─── ARP MITM API ────────────────────────────────────────────────────────────
+static void parse_mac_str(const char* mac_str, uint8_t* out) {
+    unsigned int v[6] = {0, 0, 0, 0, 0, 0};
+    sscanf(mac_str, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
+    for (int i = 0; i < 6; i++) out[i] = (uint8_t)v[i];
+}
+
+static void parse_ip_str(const char* ip_str, uint8_t* out) {
+    unsigned int v[4] = {0, 0, 0, 0};
+    sscanf(ip_str, "%u.%u.%u.%u", &v[0], &v[1], &v[2], &v[3]);
+    for (int i = 0; i < 4; i++) out[i] = (uint8_t)v[i];
+}
+
+void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
+                             const char* gateway_ip, const char* gateway_mac) {
+    ArpMitmConfig cfg;
+    parse_ip_str(victim_ip,   cfg.victim_ip);
+    parse_mac_str(victim_mac, cfg.victim_mac);
+    parse_ip_str(gateway_ip,  cfg.gateway_ip);
+    parse_mac_str(gateway_mac, cfg.gateway_mac);
+
+    // Find next available pcap filename
+    int idx = 1;
+    instance.lockSPI(portMAX_DELAY);
+    while (idx < 1000) {
+        snprintf(cfg.save_path, sizeof(cfg.save_path), "/arplog/cap_%03d.pcap", idx);
+        if (!SD.exists(cfg.save_path)) break;
+        idx++;
+    }
+    instance.unlockSPI();
+
+    // Stop web server before MITM to prevent AP destabilization
+    was_web_server_active = web_server_is_active();
+    if (was_web_server_active) {
+        Serial.println("[MITM] Stopping web server before MITM start");
+        web_server_stop();
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+
+    arp_mitm_start(cfg);
+}
+
+void recon_stop_arp_mitm(void) {
+    arp_mitm_stop();
+    // Restore web server if it was running before MITM
+    if (was_web_server_active) {
+        Serial.println("[MITM] Restoring web server after MITM stop");
+        vTaskDelay(pdMS_TO_TICKS(200));
+        web_server_init();
+        was_web_server_active = false;
+    } else {
+        WiFi.disconnect(false);
+        WiFi.mode(WIFI_OFF);
+    }
+}
+
+bool recon_is_arp_mitm_active(void) {
+    return arp_mitm_is_active();
+}
+
+void recon_arp_mitm_get_stats(ArpMitmStats* out) {
+    arp_mitm_get_stats(out);
 }

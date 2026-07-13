@@ -136,7 +136,7 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 static void setup_routes(void) {
 
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *req) {
-        req->send(200, "text/html", WEB_INDEX_HTML);
+        req->send(200, "text/html", (const uint8_t*)WEB_INDEX_HTML, sizeof(WEB_INDEX_HTML) - 1);
     });
 
     server.on("/api/haptic", HTTP_POST, [](AsyncWebServerRequest *req) {
@@ -327,8 +327,11 @@ static void setup_routes(void) {
         }
         if (!path.startsWith("/")) path = "/" + path;
 
+        instance.lockSPI(portMAX_DELAY);
         File root = SD.open(path);
         if (!root || !root.isDirectory()) {
+            if (root) root.close();
+            instance.unlockSPI();
             req->send(404, "application/json", "{\"error\":\"Directory not found\"}");
             return;
         }
@@ -359,6 +362,7 @@ static void setup_routes(void) {
             file = root.openNextFile();
         }
         root.close();
+        instance.unlockSPI();
 
         String response;
         serializeJson(doc, response);
@@ -380,7 +384,11 @@ static void setup_routes(void) {
         String fullPath = path + name;
         if (!fullPath.startsWith("/")) fullPath = "/" + fullPath;
 
-        if (SD.mkdir(fullPath)) {
+        instance.lockSPI(portMAX_DELAY);
+        bool success = SD.mkdir(fullPath);
+        instance.unlockSPI();
+
+        if (success) {
             req->send(200, "application/json", "{\"ok\":true}");
         } else {
             req->send(500, "application/json", "{\"error\":\"mkdir failed\"}");
@@ -398,6 +406,7 @@ static void setup_routes(void) {
 
         if (!path.startsWith("/")) path = "/" + path;
 
+        instance.lockSPI(portMAX_DELAY);
         bool success = false;
         File f = SD.open(path);
         if (f) {
@@ -411,6 +420,7 @@ static void setup_routes(void) {
         } else {
             success = SD.remove(path) || SD.rmdir(path);
         }
+        instance.unlockSPI();
 
         if (success) {
             req->send(200, "application/json", "{\"ok\":true}");
@@ -433,7 +443,11 @@ static void setup_routes(void) {
         if (!path.startsWith("/")) path = "/" + path;
         if (!newPath.startsWith("/")) newPath = "/" + newPath;
 
-        if (SD.rename(path, newPath)) {
+        instance.lockSPI(portMAX_DELAY);
+        bool success = SD.rename(path, newPath);
+        instance.unlockSPI();
+
+        if (success) {
             req->send(200, "application/json", "{\"ok\":true}");
         } else {
             req->send(500, "application/json", "{\"error\":\"rename failed\"}");
@@ -448,7 +462,21 @@ static void setup_routes(void) {
         String path = req->getParam("path")->value();
         if (!path.startsWith("/")) path = "/" + path;
 
-        if (!SD.exists(path)) {
+        instance.lockSPI(portMAX_DELAY);
+        bool exists = SD.exists(path);
+        size_t file_size = 0;
+        if (exists) {
+            File f = SD.open(path, FILE_READ);
+            if (f) {
+                file_size = f.size();
+                f.close();
+            } else {
+                exists = false;
+            }
+        }
+        instance.unlockSPI();
+
+        if (!exists) {
             req->send(404, "text/plain", "File not found");
             return;
         }
@@ -458,7 +486,25 @@ static void setup_routes(void) {
         show_overlay_exfil = true;
         exfil_overlay_finished = true;
 
-        AsyncWebServerResponse *response = req->beginResponse(SD, path, "application/octet-stream", true);
+        AsyncWebServerResponse *response = req->beginResponse("application/octet-stream", file_size, [path](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
+            if (instance.lockSPI(pdMS_TO_TICKS(100))) {
+                File f = SD.open(path, FILE_READ);
+                if (!f) {
+                    instance.unlockSPI();
+                    return 0;
+                }
+                if (!f.seek(index)) {
+                    f.close();
+                    instance.unlockSPI();
+                    return 0;
+                }
+                size_t read_bytes = f.read(buffer, maxLen);
+                f.close();
+                instance.unlockSPI();
+                return read_bytes;
+            }
+            return 0;
+        });
         req->send(response);
     });
 
@@ -483,6 +529,8 @@ static void setup_routes(void) {
             if (dirPath.endsWith("/")) {
                 dirPath = dirPath.substring(0, dirPath.length() - 1);
             }
+            
+            instance.lockSPI(portMAX_DELAY);
             if (dirPath.length() > 0 && !SD.exists(dirPath)) {
                 SD.mkdir(dirPath);
             }
@@ -491,14 +539,14 @@ static void setup_routes(void) {
                 SD.remove(fullPath);
             }
 
-            uploadFile = new File(SD.open(fullPath, FILE_WRITE));
-            if (!uploadFile || !(*uploadFile)) {
-                if (uploadFile) {
-                    delete uploadFile;
-                }
+            File tempFile = SD.open(fullPath, FILE_WRITE);
+            instance.unlockSPI();
+
+            if (!tempFile || !tempFile) {
                 request->_tempObject = (void*)1;
                 uploadFile = nullptr;
             } else {
+                uploadFile = new File(tempFile);
                 request->_tempObject = (void*)uploadFile;
             }
 
@@ -509,16 +557,21 @@ static void setup_routes(void) {
         }
 
         if (uploadFile && *uploadFile && request->_tempObject != (void*)1) {
-            if (uploadFile->write(data, len) != len) {
+            instance.lockSPI(portMAX_DELAY);
+            size_t written = uploadFile->write(data, len);
+            instance.unlockSPI();
+            if (written != len) {
                 request->_tempObject = (void*)1;
             }
         }
 
         if(final){
             if (uploadFile) {
+                instance.lockSPI(portMAX_DELAY);
                 if (*uploadFile) {
                     uploadFile->close();
                 }
+                instance.unlockSPI();
                 delete uploadFile;
             }
 
@@ -538,13 +591,22 @@ static void setup_routes(void) {
     }, NULL, [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
         File *exfilFile = (File *)request->_tempObject;
         if (!index) {
+            instance.lockSPI(portMAX_DELAY);
             if (!SD.exists("/exfil")) {
                 SD.mkdir("/exfil");
             }
 
             String filename = "/exfil/data_" + String(millis()) + ".txt";
-            exfilFile = new File(SD.open(filename, FILE_WRITE));
-            request->_tempObject = (void *)exfilFile;
+            File tempFile = SD.open(filename, FILE_WRITE);
+            instance.unlockSPI();
+
+            if (tempFile) {
+                exfilFile = new File(tempFile);
+                request->_tempObject = (void *)exfilFile;
+            } else {
+                exfilFile = nullptr;
+                request->_tempObject = nullptr;
+            }
 
             snprintf(exfil_overlay_title, sizeof(exfil_overlay_title), "POST EXFIL");
             snprintf(exfil_overlay_status, sizeof(exfil_overlay_status), "Receiving: 0%%");
@@ -553,7 +615,9 @@ static void setup_routes(void) {
         }
 
         if (exfilFile && *exfilFile) {
+            instance.lockSPI(portMAX_DELAY);
             exfilFile->write(data, len);
+            instance.unlockSPI();
         }
 
         if (total > 0) {
@@ -564,7 +628,9 @@ static void setup_routes(void) {
 
         if (index + len == total) {
             if (exfilFile) {
+                instance.lockSPI(portMAX_DELAY);
                 exfilFile->close();
+                instance.unlockSPI();
                 delete exfilFile;
                 request->_tempObject = nullptr;
             }
