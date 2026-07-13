@@ -54,24 +54,41 @@ static bool score_was_rising = false;
 static uint32_t last_target_plot_time = 0;
 
 static WifiApTarget locked_ap;
-static bool ap_locked = false;
+static volatile bool ap_locked = false;
 static uint32_t last_packet_time = 0;
 static float sweep_angle = 0;
 static uint8_t scan_channel = 1;
 static uint32_t last_hop_time = 0;
-static int current_wifi_channel = -1;
+static volatile int current_wifi_channel = -1;
 
-#define RESCAN_RSSI_WEAK       -80
+#define RESCAN_RSSI_WEAK       -92
 #define RESCAN_RSSI_WEAK_SECS   4000
 #define RESCAN_MIN_INTERVAL     6000
 #define RESCAN_SWITCH_MARGIN       4
 
 static volatile int8_t  live_rssi         = -100;
 static uint32_t         weak_since_ms     = 0;
+static volatile uint32_t csi_packet_count = 0;
+static volatile uint32_t csi_matched_packet_count = 0;
+static volatile uint8_t last_incoming_mac[6] = {0};
 static bool             weak_timer_active = false;
-static bool             rescan_active     = false;
-static uint32_t         last_rescan_ms    = 0;
 static bool             rescan_on_unlock  = false;
+
+static volatile bool passive_scan_active = false;
+static uint32_t passive_scan_start_ms = 0;
+static int passive_scan_channel_idx = 0;
+static const int passive_scan_channels[] = {1, 6, 11};
+#define NUM_PASSIVE_CHANNELS 3
+
+struct MacTrack {
+    uint8_t mac[6];
+    uint32_t count;
+    int8_t rssi;
+    int channel;
+};
+#define MAX_TRACKED_MACS 16
+static MacTrack tracked_macs[MAX_TRACKED_MACS];
+static int tracked_macs_count = 0;
 
 static volatile int8_t raw_csi_buffer[SUBCARRIERS * 2];
 static volatile bool new_csi_data = false;
@@ -80,6 +97,7 @@ static float csi_history[HISTORY_LEN][SUBCARRIERS];
 static int csi_history_idx = 0;
 static int csi_history_count = 0;
 static float dynamic_threshold = 0.15f;
+static float noise_floor = 0.08f;
 
 static float imu_roll = 0, imu_pitch = 0, imu_yaw = 0;
 static float last_roll = 0, last_pitch = 0, last_yaw = 0;
@@ -169,12 +187,46 @@ static void csi_imu_cb(uint8_t sensor_id, uint8_t *data_ptr, uint32_t len, uint6
 }
 
 static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
+    csi_packet_count++;
     if (!info || !info->buf || info->len < 2) return;
 
-    bool mac_match = ap_locked && (memcmp(info->mac, locked_ap.mac, 6) == 0);
+    last_incoming_mac[0] = info->mac[0];
+    last_incoming_mac[1] = info->mac[1];
+    last_incoming_mac[2] = info->mac[2];
+    last_incoming_mac[3] = info->mac[3];
+    last_incoming_mac[4] = info->mac[4];
+    last_incoming_mac[5] = info->mac[5];
+
+    if (passive_scan_active) {
+        int idx = -1;
+        for (int i = 0; i < tracked_macs_count; i++) {
+            if (memcmp(tracked_macs[i].mac, info->mac, 6) == 0) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1 && tracked_macs_count < MAX_TRACKED_MACS) {
+            idx = tracked_macs_count++;
+            memcpy(tracked_macs[idx].mac, info->mac, 6);
+            tracked_macs[idx].count = 0;
+            tracked_macs[idx].rssi = info->rx_ctrl.rssi;
+            tracked_macs[idx].channel = current_wifi_channel;
+        }
+        if (idx != -1) {
+            tracked_macs[idx].count++;
+            if (info->rx_ctrl.rssi > tracked_macs[idx].rssi) {
+                tracked_macs[idx].rssi = info->rx_ctrl.rssi;
+            }
+        }
+        return;
+    }
+
+    bool mac_match = ap_locked && (memcmp(info->mac, (const void*)locked_ap.mac, 6) == 0);
 
     if (!ap_locked) return;
     if (!mac_match)  return;
+
+    csi_matched_packet_count++;
 
     last_packet_time = millis();
     live_rssi = (int8_t)info->rx_ctrl.rssi;
@@ -196,7 +248,7 @@ static float compute_motion_score(void) {
     last_pitch = imu_pitch;
     last_yaw = imu_yaw;
 
-    if (d_roll > 1.8f || d_pitch > 1.8f || d_yaw > 2.0f) {
+    if (d_roll > 3.0f || d_pitch > 3.0f || d_yaw > 3.5f) {
         imu_moving = true;
         return 0.0f;
     }
@@ -212,7 +264,7 @@ static float compute_motion_score(void) {
             sum += csi_history[h][s];
         }
         float mean = sum / csi_history_count;
-        if (mean < 0.5f) continue;
+        if (mean < 0.15f) continue;
 
         float var_sum = 0.0f;
         for (int h = 0; h < csi_history_count; h++) {
@@ -230,29 +282,109 @@ static float compute_motion_score(void) {
 }
 
 static void start_rescan() {
-    if (rescan_active) return;
-    esp_wifi_set_csi(false);
-    esp_wifi_set_promiscuous(false);
-    WiFi.disconnect(true);
+    if (passive_scan_active) return;
+    passive_scan_active = true;
+    passive_scan_start_ms = millis();
+    passive_scan_channel_idx = 0;
+    tracked_macs_count = 0;
+    ap_locked = false;
+    csi_history_count = 0;
+    
+    // Switch to first channel
     WiFi.mode(WIFI_STA);
-    delay(100);
-    WiFi.scanNetworks(true, true);
-    rescan_active = true;
-    last_rescan_ms = millis();
-}
-
-static void restore_csi_promiscuous() {
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_csi(false);
+    
+    int ch = passive_scan_channels[0];
+    esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+    current_wifi_channel = ch;
+    
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
     esp_wifi_set_csi(true);
-    current_wifi_channel = -1;
+    
+    console_log("[+] PASSIVE SCAN ON CH%d...", ch);
+}
+
+static void restore_csi_promiscuous() {
+    WiFi.mode(WIFI_STA);
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_csi(false);
+
+    int target_ch = ap_locked ? locked_ap.channel : 1;
+    esp_wifi_set_channel(target_ch, WIFI_SECOND_CHAN_NONE);
+    current_wifi_channel = target_ch;
+
+    esp_wifi_set_promiscuous(true);
+    wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
+    esp_wifi_set_promiscuous_filter(&filter);
+    esp_wifi_set_csi(true);
+    
+    console_log("[*] Lock AP: %02X:%02X:%02X on Ch %d",
+                locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], target_ch);
 }
 
 static void update_loop(lv_timer_t *timer) {
     (void)timer;
 
     power_hal_reset_activity();
+
+    if (passive_scan_active) {
+        uint32_t elapsed = millis() - passive_scan_start_ms;
+        if (elapsed > 1200) {
+            passive_scan_channel_idx++;
+            if (passive_scan_channel_idx < NUM_PASSIVE_CHANNELS) {
+                int next_ch = passive_scan_channels[passive_scan_channel_idx];
+                passive_scan_start_ms = millis();
+                console_log("[+] PASSIVE SCAN ON CH%d...", next_ch);
+                esp_wifi_set_channel(next_ch, WIFI_SECOND_CHAN_NONE);
+                current_wifi_channel = next_ch;
+            } else {
+                passive_scan_active = false;
+                int best_idx = -1;
+                uint32_t max_count = 0;
+                
+                for (int i = 0; i < tracked_macs_count; i++) {
+                    if (tracked_macs[i].mac[0] == 0xFF || tracked_macs[i].mac[0] == 0x00) continue;
+                    if (tracked_macs[i].mac[0] & 0x01) continue; // Skip multicast/broadcast
+                    
+                    if (tracked_macs[i].count > max_count) {
+                        max_count = tracked_macs[i].count;
+                        best_idx = i;
+                    }
+                }
+                
+                if (best_idx >= 0 && max_count >= 5) {
+                    memcpy(locked_ap.mac, tracked_macs[best_idx].mac, 6);
+                    locked_ap.channel = tracked_macs[best_idx].channel;
+                    locked_ap.rssi = tracked_macs[best_idx].rssi;
+                    snprintf(locked_ap.ssid, sizeof(locked_ap.ssid), "TX-%02X%02X", locked_ap.mac[4], locked_ap.mac[5]);
+                    ap_locked = true;
+                    last_packet_time = millis();
+                    live_rssi = locked_ap.rssi;
+                    
+                    restore_csi_promiscuous();
+                } else {
+                    console_log("[!] No active MAC. Retrying...");
+                    start_rescan();
+                }
+            }
+        }
+        return; // Skip normal update during scan
+    }
+
+    static uint32_t last_debug_time = 0;
+    if (millis() - last_debug_time > 1000) {
+        last_debug_time = millis();
+        if (Serial) {
+            Serial.printf("[DEBUG] Packets: %u | Matched: %u | RSSI: %d | IMU: %s | Score: %.4f | Last MAC: %02X:%02X:%02X | Locked: %02X:%02X:%02X\n", 
+                csi_packet_count, csi_matched_packet_count, live_rssi, 
+                imu_moving ? "MOVING" : "STABLE", last_motion_score,
+                last_incoming_mac[0], last_incoming_mac[1], last_incoming_mac[2],
+                locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2]);
+        }
+    }
 
     bool processed_new_data = false;
     if (new_csi_data) {
@@ -295,6 +427,17 @@ static void update_loop(lv_timer_t *timer) {
 
     if (processed_new_data) {
         float motion_score = compute_motion_score();
+
+        if (!imu_moving && motion_score > 0.0f) {
+            if (motion_score < dynamic_threshold * 1.5f) {
+                noise_floor = noise_floor * 0.95f + motion_score * 0.05f;
+                if (noise_floor < 0.04f) noise_floor = 0.04f;
+                if (noise_floor > 0.18f) noise_floor = 0.18f;
+                dynamic_threshold = noise_floor + 0.05f;
+                if (dynamic_threshold < 0.09f) dynamic_threshold = 0.09f;
+                if (dynamic_threshold > 0.22f) dynamic_threshold = 0.22f;
+            }
+        }
 
         bool is_peak = false;
         if (!imu_moving) {
@@ -379,87 +522,30 @@ static void update_loop(lv_timer_t *timer) {
         live_rssi = -100;
         weak_timer_active = false;
         rescan_on_unlock  = false;
-        if (!rescan_active) {
+        if (!passive_scan_active) {
             start_rescan();
         }
     }
 
     uint32_t now_ms = millis();
 
-    if (ap_locked && !rescan_active) {
+    if (ap_locked && !passive_scan_active) {
         if (live_rssi < RESCAN_RSSI_WEAK) {
             if (!weak_timer_active) {
                 weak_since_ms = now_ms;
                 weak_timer_active = true;
             } else if (now_ms - weak_since_ms > RESCAN_RSSI_WEAK_SECS) {
-                if (now_ms - last_rescan_ms > RESCAN_MIN_INTERVAL) {
-                    start_rescan();
-                    weak_timer_active = false;
-                }
+                start_rescan();
+                weak_timer_active = false;
             }
         } else {
             weak_timer_active = false;
         }
     }
 
-    if (!ap_locked && rescan_on_unlock && !rescan_active) {
+    if (!ap_locked && rescan_on_unlock && !passive_scan_active) {
         start_rescan();
         rescan_on_unlock = false;
-    }
-
-    if (rescan_active) {
-        int16_t result = WiFi.scanComplete();
-        if (result >= 0) {
-            int best_idx  = -1;
-            int best_rssi = -127;
-            for (int i = 0; i < result; i++) {
-                String ssid = WiFi.SSID(i);
-                if (ssid.startsWith("DIRECT-") || ssid.startsWith("direct-")) {
-                    continue;
-                }
-                if (WiFi.RSSI(i) > best_rssi) {
-                    best_rssi = WiFi.RSSI(i);
-                    best_idx  = i;
-                }
-            }
-
-            if (best_idx >= 0) {
-                uint8_t new_mac[6];
-                WiFi.BSSID(best_idx, new_mac);
-                bool same_ap = ap_locked && (memcmp(new_mac, locked_ap.mac, 6) == 0);
-                bool should_switch = !ap_locked
-                    || (best_rssi > (int)locked_ap.rssi + RESCAN_SWITCH_MARGIN);
-
-                if (should_switch && !same_ap) {
-                    memcpy(locked_ap.mac, new_mac, 6);
-                    strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(),
-                            sizeof(locked_ap.ssid) - 1);
-                    locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
-                    locked_ap.rssi    = (int8_t)best_rssi;
-                    locked_ap.channel = WiFi.channel(best_idx);
-                    ap_locked         = true;
-                    last_packet_time  = millis();
-                    csi_history_count = 0;
-                    live_rssi         = (int8_t)best_rssi;
-                    console_log("[>] SWITCH: %s CH%d %ddBm",
-                                locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
-                } else {
-                    locked_ap.rssi = (int8_t)best_rssi;
-                    live_rssi      = (int8_t)best_rssi;
-                    last_packet_time = millis();
-                }
-            } else {
-                console_log("[!] Rescan: no AP found");
-            }
-
-            WiFi.scanDelete();
-            rescan_active = false;
-            restore_csi_promiscuous();
-        } else if (result == WIFI_SCAN_FAILED) {
-            rescan_active = false;
-            WiFi.scanDelete();
-            restore_csi_promiscuous();
-        }
     }
 }
 
@@ -509,9 +595,13 @@ void csi_radar_app_create(lv_obj_t *parent) {
     live_rssi = -100;
     weak_since_ms = 0;
     weak_timer_active = false;
-    rescan_active = false;
-    last_rescan_ms = 0;
+    passive_scan_active = false;
+    passive_scan_start_ms = 0;
     rescan_on_unlock = false;
+    dynamic_threshold = 0.15f;
+    noise_floor = 0.08f;
+    csi_packet_count = 0;
+    csi_matched_packet_count = 0;
 
     lbl_title = lv_label_create(scr);
     lv_label_set_text(lbl_title, "[ HUMAN RADAR ]");

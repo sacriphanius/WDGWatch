@@ -1604,6 +1604,10 @@ void watchface_destroy(void) {
     a_time_lbl = a_date_lbl = nullptr;
     line_hour = line_min = line_sec = nullptr;
     lbl_alarm_bell = nullptr;
+    lbl_analog_steps = lbl_analog_steps_icon = lbl_analog_top_date = nullptr;
+    date_box_border = lbl_analog_date_num = lbl_analog_battery = lbl_analog_status = nullptr;
+    line_sub_min = line_sub_sec = nullptr;
+    line_hour_bg = line_hour_fg = line_min_bg = line_min_fg = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
     arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = btn_striker_stopwatch = btn_striker_alarm = lbl_striker_stopwatch = lbl_striker_alarm = nullptr;
     for (int i = 0; i < 7; i++) {

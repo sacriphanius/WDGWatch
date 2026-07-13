@@ -1,5 +1,6 @@
 #pragma once
 #include <LilyGoLib.h>
+#include "arp_mitm.h"
 
 #define BEACON_SSID_COUNT 15
 #define BEACON_SSID_LEN   33
@@ -98,6 +99,12 @@ void recon_request_arp_scan(void);
 bool recon_is_arp_scanning(void);
 bool recon_is_arp_waiting_wifi(void);
 int  recon_arp_scan_progress(void);
+
+void recon_request_arp_mitm(const char* victim_ip, const char* victim_mac,
+                             const char* gateway_ip, const char* gateway_mac);
+void recon_stop_arp_mitm(void);
+bool recon_is_arp_mitm_active(void);
+void recon_arp_mitm_get_stats(ArpMitmStats* out);
 
 void recon_request_ip_sniff(const char* target_ip);
 bool recon_is_ip_sniffing(void);

@@ -235,6 +235,9 @@ let currentDir = '/';
 let commandHistory = [];
 let historyIndex = -1;
 let activeEditorFile = '';
+let neofetchLoaded = false;
+let wasConnectedOnce = false;
+let isCurrentlyConnected = false;
 
 function updateCursor() {
   const input = document.getElementById('terminal-input');
@@ -248,15 +251,51 @@ function updateCursor() {
   cursor.style.left = textWidth + 'px';
 }
 
+async function tryFetchNeofetch() {
+  if (neofetchLoaded) return;
+  try {
+    let r = await api('/api/cmd', 'POST', {cmd: 'status'});
+    if (r && (r.heap !== undefined || r.heap_kb !== undefined || r.bat !== undefined)) {
+      termPrint(getNeofetchHTML(r));
+      neofetchLoaded = true;
+      document.getElementById('terminal-input').focus();
+      updateCursor();
+    }
+  } catch(e) {}
+}
+
 function wsConnect(){
  try{
   ws=new WebSocket('ws://'+location.host+'/ws');
+  ws.onopen=()=>{
+   isCurrentlyConnected = true;
+   updatePrompt();
+   if (wasConnectedOnce) {
+     termPrint("\n[System Notification] Connection to WDGWatch restored.\n", 'success');
+   }
+   wasConnectedOnce = true;
+   tryFetchNeofetch();
+  };
   ws.onmessage=e=>{
    try{let d=JSON.parse(e.data);handleWS(d)}catch(x){}
   };
-  ws.onclose=()=>setTimeout(wsConnect,3000);
+  ws.onclose=()=>{
+   if (isCurrentlyConnected) {
+     isCurrentlyConnected = false;
+     updatePrompt();
+     termPrint("\n[Warning] Connection lost. Trying to reconnect...\n", 'error');
+   }
+   setTimeout(wsConnect,3000);
+  };
   ws.onerror=()=>{try{ws.close()}catch(x){}};
- }catch(x){setTimeout(wsConnect,3000)}
+ }catch(x){
+  if (isCurrentlyConnected) {
+    isCurrentlyConnected = false;
+    updatePrompt();
+    termPrint("\n[Warning] Connection lost. Trying to reconnect...\n", 'error');
+  }
+  setTimeout(wsConnect,3000);
+ }
 }
 
 function handleWS(d){
@@ -403,14 +442,22 @@ function escapeHTML(str) {
 
 function updatePrompt() {
   let prompt = '';
+  let promptColor = isCurrentlyConnected ? '#00e5ff' : '#ff3333';
+  let menuPrefix = isCurrentlyConnected ? '' : '[OFFLINE] ';
+  
   if (currentMenu === 'root') {
-    prompt = 'root@scr-terminal #';
+    prompt = menuPrefix + 'root@scr-terminal #';
   } else if (currentMenu === 'sd') {
-    prompt = `[sd:${currentDir}] root@scr-terminal #`;
+    prompt = menuPrefix + `[sd:${currentDir}] root@scr-terminal #`;
   } else {
-    prompt = `[${currentMenu}] root@scr-terminal #`;
+    prompt = menuPrefix + `[${currentMenu}] root@scr-terminal #`;
   }
-  document.getElementById('terminal-prompt').textContent = prompt + ' ';
+  
+  const promptEl = document.getElementById('terminal-prompt');
+  if (promptEl) {
+    promptEl.textContent = prompt + ' ';
+    promptEl.style.color = promptColor;
+  }
 }
 
 function handleTerminalCommand(e) {
@@ -1729,29 +1776,7 @@ document.getElementById('terminal-container').addEventListener('click', () => {
 window.addEventListener('DOMContentLoaded', async () => {
   termPrint("Initializing SCR Terminal connection...\n", 'info');
   updatePrompt();
-  setTimeout(async () => {
-    try {
-      let r = await api('/api/cmd', 'POST', {cmd: 'status'});
-      if (r && r.heap !== undefined) {
-        termPrint(getNeofetchHTML(r));
-      } else {
-        let mockStatus = {
-          heap_kb: 320,
-          uptime_s: 120,
-          bat: 85,
-          sd_ok: true,
-          sd_size: '32 GB',
-          charging: false,
-          ip: '192.168.4.1'
-        };
-        termPrint(getNeofetchHTML(mockStatus));
-      }
-    } catch(e) {
-      termPrint("Welcome to SCR Terminal shell. Type 'help' for command list.\n\n", 'success');
-    }
-    document.getElementById('terminal-input').focus();
-    updateCursor();
-  }, 800);
+  setTimeout(tryFetchNeofetch, 800);
 });
 
 wsConnect();
