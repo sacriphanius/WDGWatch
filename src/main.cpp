@@ -49,7 +49,7 @@ void setup() {
     Serial.println("  T-Watch Ultra | ESP32-S3");
     Serial.println("=================================\n");
 
-    instance.begin();
+    instance.begin(NO_INIT_FATFS);
 
     instance.powerControl(POWER_GPS, false);
     instance.powerControl(POWER_RADIO, false);
