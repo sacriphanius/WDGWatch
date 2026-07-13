@@ -563,7 +563,57 @@ footer {
 .matrix-table-container {
     padding: 15px;
     overflow-y: auto;
-    height: 480px;
+    height: 340px;
+}
+
+.matrix-terminal {
+    background: rgba(0, 5, 5, 0.95);
+    border-top: 1px solid rgba(0, 229, 255, 0.25);
+    padding: 15px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--primary-color);
+    height: 180px;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+.terminal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px dashed rgba(0, 229, 255, 0.2);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.terminal-body {
+    flex: 1;
+    overflow-y: auto;
+    line-height: 1.5;
+    letter-spacing: 0.5px;
+}
+
+.terminal-prompt {
+    color: #ffb300;
+}
+
+.terminal-cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background-color: var(--primary-color);
+    animation: terminal-blink 1s infinite;
+    vertical-align: middle;
+    margin-left: 4px;
+}
+
+@keyframes terminal-blink {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
 }
 
 /* Custom scrollbar for matrix table container */

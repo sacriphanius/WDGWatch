@@ -317,6 +317,18 @@
                         </tbody>
                     </table>
                 </div>
+                <!-- Interactive Terminal Simulator -->
+                <div class="matrix-terminal">
+                    <div class="terminal-header">
+                        <span class="terminal-module" id="term-module">WIFI_RECON // PROMISCUOUS_SNIFFER</span>
+                        <span class="terminal-status">LIVE_FEED</span>
+                    </div>
+                    <div class="terminal-body" id="term-body">
+                        <span class="terminal-prompt">DEDSEC@SCR_TERMINAL:~$ </span><span id="term-cmd">recon --wifi</span><br>
+                        <div id="term-logs"></div>
+                        <span class="terminal-cursor"></span>
+                    </div>
+                </div>
             </section>
 
             <!-- Right Column: Flasher Panel -->
@@ -562,6 +574,141 @@
                 }
             });
         }
+
+        // Live Simulated Terminal Feed
+        const terminalSequences = [
+            {
+                title: "WIFI_RECON // PROMISCUOUS_SNIFFER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ recon --wifi",
+                lines: [
+                    "[RECON] Starting Wi-Fi Promiscuous Scan...",
+                    "[RECON] Found AP: \"Target_AP_1\" [MAC: AA:BB:CC:11:22:33] on Ch 6 (RSSI: -68dBm)",
+                    "[RECON] Attacker Burst detected! OUI: Espressif - Triggering Deauth Hunter",
+                    "[RECON] Executing Targeted Deauth Blackout on Channel 1-13...",
+                    "[RECON] Packets sent: 1,420 | Forensic blips generated. Target offline."
+                ]
+            },
+            {
+                title: "ARP_MITM // ACTIVE_POISONER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ mitm --arp --target 192.168.1.104",
+                lines: [
+                    "[ARP_MITM] Gateway resolved: 192.168.1.1 [00:11:22:33:44:55]",
+                    "[ARP_MITM] Victim resolved: 192.168.1.104 [AA:BB:CC:DD:EE:FF]",
+                    "[ARP_MITM] Sending spoofed ARP replies... (Poisoning active)",
+                    "[ARP_MITM] Captured transit packet: DNS Query -> \"github.com\"",
+                    "[ARP_MITM] Captured transit packet: HTTP GET -> \"http://example.com/login\""
+                ]
+            },
+            {
+                title: "NFC_SCAN // MIFARE_KEY_CRACKER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ nfc --scan --dict",
+                lines: [
+                    "[NFC] Initiating ISO-14443A card polling...",
+                    "[NFC] Found Mifare Classic 1K card! UID: 4A E9 8B 21 (SAK: 08)",
+                    "[NFC] Executing Dictionary Attack (Sector 0-15)... Keys tested: 480/2048",
+                    "[NFC] Key found: A0 B1 C2 D3 E4 F5 (Sector 3 - Key A)",
+                    "[NFC] Sector 3 data: [45 53 50 33 32 2D 53 33] (Decoded: \"ESP32-S3\")"
+                ]
+            },
+            {
+                title: "LORA_MESH // SCRW_NODE_CORE",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ mesh --node 0x5C8E",
+                lines: [
+                    "[LORA] Mesh Core initialized on 869.618 MHz.",
+                    "[LORA] Node ID: 0x5C8E (SCRW_EDITION)",
+                    "[LORA] Broadcast packet sent: \"PING\" [RSSI: -74 dBm, SNR: 8.5 dB]",
+                    "[LORA] Packet received from 0x2A12: \"ACK\" (Estimated Distance ~420m)",
+                    "[LORA] Mesh route stabilized. Active peers: 3"
+                ]
+            },
+            {
+                title: "CSI_RADAR // HUMAN_MOTION_DETECTOR",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ csi --radar --stream",
+                lines: [
+                    "[CSI] Wi-Fi Channel State Information stream active.",
+                    "[CSI] Subcarrier amplitude vectors computed: 64",
+                    "[CSI] Motion index: 0.12 (Static state - No vector shifts)",
+                    "[CSI] Motion index: 0.85 -> HUMAN MOTION DETECTED!",
+                    "[CSI] Triggering haptic feedback impulse (DRV2605: Click_Pattern)."
+                ]
+            },
+            {
+                title: "ADS_B // LIVE_FLIGHT_RADAR",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ radar --flight --gps",
+                lines: [
+                    "[ADS_B] Polling adsb.fi API via current GPS coords...",
+                    "[ADS_B] Coordinates locked: 41.0082° N, 28.9784° E",
+                    "[ADS_B] Flight tracked: THY123 (Boeing 777) | Alt: 34,000 ft",
+                    "[ADS_B] Heading: 270° | Speed: 480 kt | Distance: 12.4 km",
+                    "[ADS_B] Plotting vector on Chronograph analog sub-dial."
+                ]
+            }
+        ];
+
+        let currentSequenceIndex = 0;
+        const termModule = document.getElementById('term-module');
+        const termCmd = document.getElementById('term-cmd');
+        const termLogs = document.getElementById('term-logs');
+        const termBody = document.getElementById('term-body');
+
+        function runTerminalSequence() {
+            const seq = terminalSequences[currentSequenceIndex];
+            
+            // Clear and set command
+            termModule.innerText = seq.title;
+            termCmd.innerText = "";
+            termLogs.innerHTML = "";
+            
+            // Type command
+            let charIndex = 0;
+            function typeCommand() {
+                if (charIndex < seq.prompt.split('~$ ')[1].length) {
+                    termCmd.innerText += seq.prompt.split('~$ ')[1][charIndex];
+                    charIndex++;
+                    setTimeout(typeCommand, 30 + Math.random() * 30);
+                } else {
+                    // Start printing lines
+                    setTimeout(() => printTerminalLines(seq.lines, 0), 400);
+                }
+            }
+            typeCommand();
+        }
+
+        function printTerminalLines(lines, index) {
+            if (index < lines.length) {
+                const line = document.createElement('div');
+                line.style.opacity = "0";
+                line.style.transition = "opacity 0.15s ease";
+                line.innerText = lines[index];
+                termLogs.appendChild(line);
+                termBody.scrollTop = termBody.scrollHeight;
+                
+                // Force layout reflow then show with transition
+                setTimeout(() => {
+                    line.style.opacity = "1";
+                    // Audio beep on line print (very quiet click)
+                    try { AudioSynth.click(); } catch(e){}
+                }, 10);
+
+                setTimeout(() => {
+                    printTerminalLines(lines, index + 1);
+                }, 600);
+            } else {
+                // Done printing sequence. Wait and move to next sequence.
+                setTimeout(() => {
+                    currentSequenceIndex = (currentSequenceIndex + 1) % terminalSequences.length;
+                    runTerminalSequence();
+                }, 2500); // Wait 2.5s before clearing to allow reading, making it a 5s loop total
+            }
+        }
+
+        // Delay initial terminal start until intro overlay is cleared
+        const checkIntro = setInterval(() => {
+            if (!document.getElementById('intro-overlay')) {
+                clearInterval(checkIntro);
+                setTimeout(runTerminalSequence, 500);
+            }
+        }, 300);
     </script>
 </body>
 </html>
