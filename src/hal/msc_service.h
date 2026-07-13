@@ -3,18 +3,23 @@
 #include <Arduino.h>
 
 /**
- * @brief Starts the USB Mass Storage Class service.
- * Disables the USB Serial JTAG PHY and switches pins 19/20 to the native USB OTG PHY.
- * @return true on success, false if SD card is missing or initialization fails.
+ * @brief USBMSC nesnesini TinyUSB kurulmadan ÖNCE kaydeder.
+ * main.cpp'de Serial.begin() ÖNCE çağrılmalı.
+ * Bu sayede MSC arayüzü device descriptor'a dahil olur.
+ */
+void msc_service_init(void);
+
+/**
+ * @brief Mass Storage modunu aktif eder ve host'a SD kartı gösterir.
  */
 bool msc_service_start(void);
 
 /**
- * @brief Stops the USB MSC service and restores the USB Serial JTAG PHY for programming.
+ * @brief Mass Storage modunu durdurur; SD remount yapar, CDC/HID geri gelir.
  */
 void msc_service_stop(void);
 
 /**
- * @brief Checks if the Mass Storage service is currently running.
+ * @brief Mass Storage servisinin çalışıp çalışmadığını döner.
  */
 bool msc_service_is_active(void);

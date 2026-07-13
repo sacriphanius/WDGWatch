@@ -18,6 +18,7 @@
 #include "hal/hid_service.h"
 #include "apps/gps_app.h"
 #include "hal/sound_settings.h"
+#include "hal/msc_service.h"
 
 #include <bosch/BoschSensorDataHelper.hpp>
 
@@ -40,6 +41,7 @@ static SensorStepCounter *step_counter = nullptr;
 static void update_watchface_data(void);
 
 void setup() {
+    msc_service_init();
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
     Serial.setTxTimeoutMs(0);

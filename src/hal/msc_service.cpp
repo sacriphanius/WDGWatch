@@ -70,10 +70,24 @@ static bool sd_remount(void)
     return true;
 }
 
+// ── USBMSC Erken Kayıt (TinyUSB başlamadan önce çağrılmalıdır) ─────────────
+void msc_service_init(void)
+{
+    if (!msc) {
+        Serial.println(TAG " Initializing early USBMSC interface...");
+        msc = new USBMSC();
+        msc->vendorID("LILYGO");
+        msc->productID("WATCH-S3-SD");
+        msc->productRevision("1.0");
+        msc->onRead(wdg_msc_read);
+        msc->onWrite(wdg_msc_write);
+        msc->onStartStop(wdg_msc_start_stop);
+        msc->mediaPresent(false); // Boot sırasında henüz hazır değil
+        msc->isWritable(true);
+    }
+}
+
 // ── MSC başlat ────────────────────────────────────────────────────────────
-// Cihaz ARDUINO_USB_MODE=1 (TinyUSB OTG) ile çalışıyor.
-// PHY zaten OTG native – PHY'a hiç dokunmuyoruz.
-// tud_disconnect + tud_connect ile host yeniden enumerate ediyor.
 bool msc_service_start(void)
 {
     if (msc_started) return true;
@@ -85,33 +99,17 @@ bool msc_service_start(void)
         return false;
     }
 
-    if (!msc) {
-        // İlk aktivasyon – USBMSC nesnesini oluştur ve TinyUSB'ye kayıt et.
-        // NOT: USB.begin() Arduino init sırasında zaten çağrıldı.
-        //      new USBMSC() → tinyusb_enable_interface(MSC) → kabul edilir
-        //      çünkü framework bu noktada henüz driver'ı install etmemiş olabilir.
-        //      Her iki durumda da aşağıdaki begin() + disconnect/connect yeterli.
-        msc = new USBMSC();
-        msc->vendorID("LILYGO");
-        msc->productID("WATCH-S3-SD");
-        msc->productRevision("1.0");
-        msc->onRead(wdg_msc_read);
-        msc->onWrite(wdg_msc_write);
-        msc->onStartStop(wdg_msc_start_stop);
-        msc->mediaPresent(true);
-        msc->isWritable(true);
-        msc->begin(block_count, block_size);
-    } else {
-        // Sonraki aktivasyonlar
+    if (msc) {
+        // Blok sayısı ve boyutunu gerçek değerlerle kurup medyayı aktif et
         msc->begin(block_count, block_size);
         msc->mediaPresent(true);
     }
 
-    // Host'a yeniden enumerate yaptır (PHY'a dokunmuyoruz – OTG'de kalıyoruz)
+    // Host'a yeniden enumerate yaptır
     tud_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(300));
+    vTaskDelay(pdMS_TO_TICKS(400));
     tud_connect();
-    vTaskDelay(pdMS_TO_TICKS(200));
+    vTaskDelay(pdMS_TO_TICKS(300));
 
     msc_started = true;
     Serial.printf(TAG " Active – %lu blocks x %u B\n",
@@ -120,24 +118,24 @@ bool msc_service_start(void)
 }
 
 // ── MSC durdur ────────────────────────────────────────────────────────────
-// PHY'a DOKUNMUYORUZ – cihaz OTG native'de kalır.
-// Durdurunca CDC (/dev/ttyACM0) ve HID/BadUSB yeniden devreye girer.
 void msc_service_stop(void)
 {
     if (!msc_started) return;
 
-    // Host'a medyayı çıkar, flush için bekle
-    if (msc) msc->mediaPresent(false);
+    // Host'a medyanın çıkarıldığını bildir ve flush için bekle
+    if (msc) {
+        msc->mediaPresent(false);
+    }
     vTaskDelay(pdMS_TO_TICKS(800));
 
     // USB bağlantısını kes
     tud_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(300));
+    vTaskDelay(pdMS_TO_TICKS(400));
 
-    // SD sürücüsünü yeniden başlat
+    // SD sürücüsünü yerel erişim için yeniden mount et
     sd_remount();
 
-    // USB'yi yeniden bağla – CDC + HID arayüzleri geri gelir
+    // USB bağlantısını yeniden kur (CDC/HID geri gelsin)
     tud_connect();
     vTaskDelay(pdMS_TO_TICKS(300));
 
