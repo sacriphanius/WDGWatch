@@ -36,52 +36,337 @@
             <span class="badge" id="version-badge">LOADING...</span>
         </header>
 
-        <section class="card">
-            <!-- Watch Dogs Boot Screen ASCII Logo -->
-            <pre class="ascii-logo">
+        <div class="dashboard-layout">
+            <!-- Left Column: Feature Matrix -->
+            <section class="matrix-card">
+                <div class="matrix-header">
+                    <span class="matrix-dot"></span>
+                    <span class="matrix-title">DEDSEC_DATABASE // FEATURE_MATRIX</span>
+                </div>
+                <div class="matrix-table-container">
+                    <table class="matrix-table">
+                        <thead>
+                            <tr>
+                                <th>FEATURE</th>
+                                <th>WATCH UI</th>
+                                <th>WEB UI</th>
+                                <th>BLE API</th>
+                                <th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>🕰️ Watchface &amp; System Info</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>status</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>📳 Haptic Feedback (DRV2605)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>haptic</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>☀️ AMOLED Brightness Slider</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>brightness</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🧭 Compass (BHI260AP Vector)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>compass</td>
+                                <td>Calibratable</td>
+                            </tr>
+                            <tr>
+                                <td>📍 GPS Location &amp; Sats</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>gps_on/off</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>📶 WiFi Recon (2.4GHz Scan)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_wifi</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 BLE Recon + AirTag Hunt</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_ble</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>⚡ WiFi Deauth (Target/Blackout)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_deauth</td>
+                                <td>Working</td>
+                            </tr>
+                            <tr>
+                                <td>🕵️ Packet Sniffer &amp; Detect</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>sniffer_start</td>
+                                <td>Passive</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 SSID Beacon Spoofer</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Up to 15 SSIDs</td>
+                            </tr>
+                            <tr>
+                                <td>😈 Evil Twin AP Creator</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>evil_twin</td>
+                                <td>Basic AP</td>
+                            </tr>
+                            <tr>
+                                <td>🏷️ NFC Scan (ISO-14443A/NDEF)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>nfc_scan</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🔑 Mifare Classic Dict Attack</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>💳 EMV Contactless Card Reader</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🌌 LoRa MeshCore Node ("SCRW")</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>lora_send</td>
+                                <td>869.618 MHz</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 Meshtastic Chat (LongFast)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>869.525 MHz</td>
+                            </tr>
+                            <tr>
+                                <td>📟 POCSAG Pager (FSK)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>RIC Code Input</td>
+                            </tr>
+                            <tr>
+                                <td>📻 Bruce Chat (FSK)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>433/868/915</td>
+                            </tr>
+                            <tr>
+                                <td>🔐 LoRa Ed25519 Adverts</td>
+                                <td><span class="status-auto">⚙ AUTO</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Cryptographic</td>
+                            </tr>
+                            <tr>
+                                <td>👾 SCR-Bit Virtual Pet</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>pet_status</td>
+                                <td>0% Battery Idle</td>
+                            </tr>
+                            <tr>
+                                <td>📻 SX1262 Jammer + Countdown</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>rf_status</td>
+                                <td>Timer-Locked</td>
+                            </tr>
+                            <tr>
+                                <td>⚡ Tesla Port RF Signal</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>rf_tesla_send</td>
+                                <td>1-Pass Burst</td>
+                            </tr>
+                            <tr>
+                                <td>⌨️ BadUSB/BadBLE Keyboard</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>hid_status</td>
+                                <td>SCR-Keyboard</td>
+                            </tr>
+                            <tr>
+                                <td>🔒 Retro Boot Sequence</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Gesture Locked</td>
+                            </tr>
+                            <tr>
+                                <td>🕰️ Dynamic Timezone &amp; NTP</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🎤 Audio Recorder (Mic to SD)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>16kHz Mono</td>
+                            </tr>
+                            <tr>
+                                <td>✈️ ADS-B Flight Radar (Live)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>adsb.fi API / GPS</td>
+                            </tr>
+                            <tr>
+                                <td>🦋 Bit-Gotchi Recon Agent</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>PCAP → SD</td>
+                            </tr>
+                            <tr>
+                                <td>🎨 Dynamic Theme Engine</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>theme</td>
+                                <td>No Reboot</td>
+                            </tr>
+                            <tr>
+                                <td>💡 Flashlight &amp; Timers</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Haptic Alarms</td>
+                            </tr>
+                            <tr>
+                                <td>🪧 LED Sign Controller</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>WiFi Broadc.</td>
+                            </tr>
+                            <tr>
+                                <td>🕵️‍♂️ BLE Whisper Pair Auditor</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Vulnerable Test</td>
+                            </tr>
+                            <tr>
+                                <td>📡 Wi-Fi CSI Human Radar</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Motion Detect</td>
+                            </tr>
+                            <tr>
+                                <td>🧭 Premium Chronograph Face</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Analog Layout</td>
+                            </tr>
+                            <tr>
+                                <td>📡 Deauth Radar Analyzer</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Forensic UI</td>
+                            </tr>
+                            <tr>
+                                <td>⚔️ ARP MitM Poisoner</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Active Spoof</td>
+                            </tr>
+                            <tr>
+                                <td>🏃‍♂️ Striker Watchface</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Digital Sports</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Right Column: Flasher Panel -->
+            <section class="card">
+                <!-- Watch Dogs Boot Screen ASCII Logo -->
+                <pre class="ascii-logo">
   ____  ____ ____  
  / ___|/ ___|  _ \ 
  \___ \\ |   | |_) |
-  ___) || |___| _ < 
+  ___) || |___| _ &lt; 
  |____/ \____|_| \_\</pre>
 
-            <h1>FIRMWARE WEB INSTALLER</h1>
-            <p class="subtitle">Flash or update WDGWatch firmware directly from your browser.</p>
+                <h1>FIRMWARE WEB INSTALLER</h1>
+                <p class="subtitle">Flash or update WDGWatch firmware directly from your browser.</p>
 
-            <div class="status-banner">
-                <span class="status-indicator"></span>
-                <span class="status-text">SYSTEM STATUS: STANDBY / READY</span>
-            </div>
-
-            <div class="info-box">
-                <h3>⚠️ BEFORE YOU BEGIN:</h3>
-                <ul>
-                    <li>Connect your device using a high-quality USB-C cable.</li>
-                    <li>Use a browser that supports Web Serial API (Chrome, Edge, or Opera).</li>
-                    <li>Ensure no other program (PlatformIO, Arduino IDE) is holding the port.</li>
-                </ul>
-            </div>
-
-            <div class="button-wrapper">
-                <esp-web-install-button manifest="manifest.json">
-                    <button slot="activate" class="btn-primary">CONNECT & FLASH</button>
-                    <span slot="unsupported" class="unsupported-msg">Your browser does not support Web Serial API. Please use Google Chrome or MS Edge.</span>
-                </esp-web-install-button>
-            </div>
-
-            <!-- Dynamic console output box -->
-            <div class="console-box">
-                <div class="console-header">
-                    <span class="console-dot"></span>
-                    <span class="console-title">DEDSEC_CONSOLE // SYSTEM_LOG</span>
+                <div class="status-banner">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">SYSTEM STATUS: STANDBY / READY</span>
                 </div>
-                <div class="console-log">
-                    <div class="console-line">> INITIALIZING DEDSEC WEB INJECTOR...</div>
-                    <div class="console-line">> FIRMWARE: STANDBY</div>
-                    <div class="console-line">> WEB SERIAL INTERFACE: ACTIVE</div>
+
+                <div class="info-box">
+                    <h3>⚠️ BEFORE YOU BEGIN:</h3>
+                    <ul>
+                        <li>Connect your device using a high-quality USB-C cable.</li>
+                        <li>Use a browser that supports Web Serial API (Chrome, Edge, or Opera).</li>
+                        <li>Ensure no other program (PlatformIO, Arduino IDE) is holding the port.</li>
+                    </ul>
                 </div>
-            </div>
-        </section>
+
+                <div class="button-wrapper">
+                    <esp-web-install-button manifest="manifest.json">
+                        <button slot="activate" class="btn-primary">CONNECT & FLASH</button>
+                        <span slot="unsupported" class="unsupported-msg">Your browser does not support Web Serial API. Please use Google Chrome or MS Edge.</span>
+                    </esp-web-install-button>
+                </div>
+
+                <!-- Dynamic console output box -->
+                <div class="console-box">
+                    <div class="console-header">
+                        <span class="console-dot"></span>
+                        <span class="console-title">DEDSEC_CONSOLE // SYSTEM_LOG</span>
+                    </div>
+                    <div class="console-log">
+                        <div class="console-line">> INITIALIZING DEDSEC WEB INJECTOR...</div>
+                        <div class="console-line">> FIRMWARE: STANDBY</div>
+                        <div class="console-line">> WEB SERIAL INTERFACE: ACTIVE</div>
+                    </div>
+                </div>
+            </section>
+        </div>
 
         <footer>
             <p>SCR Terminal Project &copy; 2026 | GPL-3.0 License</p>
