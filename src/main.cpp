@@ -41,7 +41,6 @@ static SensorStepCounter *step_counter = nullptr;
 static void update_watchface_data(void);
 
 void setup() {
-    msc_service_init();
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
     Serial.setTxTimeoutMs(0);
@@ -52,6 +51,7 @@ void setup() {
     Serial.println("=================================\n");
 
     instance.begin(NO_INIT_FATFS);
+    msc_service_init();
 
     instance.powerControl(POWER_GPS, false);
     instance.powerControl(POWER_RADIO, false);
