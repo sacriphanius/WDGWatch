@@ -96,7 +96,11 @@ void msc_service_init(void)
     msc.mediaPresent(false);
     msc.isWritable(true);
     
-    msc.begin(0, 0);
+    uint32_t block_count = SD.numSectors();
+    uint16_t block_size  = SD.sectorSize();
+    Serial.printf(TAG " Init – SD Blocks: %lu, Sector Size: %hu\n", block_count, block_size);
+
+    msc.begin(block_count, block_size);
 
     // USB pinlerini JTAG'den Software TinyUSB OTG PHY'a yönlendir
     pinMode(19, OUTPUT_OPEN_DRAIN);
@@ -123,7 +127,6 @@ void msc_service_init(void)
     s_inited = true;
     Serial.println(TAG " Software USB stack initialized and routed to OTG");
 }
-
 // ── MSC Başlat (Diski host bilgisayara yerleştirilmiş gösterir) ────────────
 bool msc_service_start(void)
 {
@@ -137,7 +140,6 @@ bool msc_service_start(void)
         return false;
     }
 
-    // Geometriyi güncelle ve medyayı yerleştirilmiş göster
     msc.begin(block_count, block_size);
     msc.mediaPresent(true);
 
