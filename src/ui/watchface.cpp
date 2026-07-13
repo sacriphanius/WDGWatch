@@ -454,7 +454,7 @@ static lv_obj_t *a_canvas = nullptr;
 static lv_obj_t *a_time_lbl = nullptr;
 static lv_obj_t *a_date_lbl = nullptr;
 
-// Chronograph watchface components
+
 static lv_obj_t *lbl_analog_steps = nullptr;
 static lv_obj_t *lbl_analog_steps_icon = nullptr;
 static lv_obj_t *lbl_analog_top_date = nullptr; 
@@ -753,7 +753,7 @@ static void draw_bordered_hand(lv_obj_t **line_bg, lv_obj_t **line_fg, lv_point_
 }
 
 static void create_analog(void) {
-    // 1. Draw outer dial tick marks (60 ticks)
+    
     for (int i = 0; i < 60; i++) {
         float rad = (i * 6.0f - 90.0f) * 3.14159f / 180.0f;
         int r1 = 170;
@@ -779,7 +779,7 @@ static void create_analog(void) {
         lv_obj_set_style_line_color(l, c, 0);
     }
 
-    // 2. Draw hour numbers (1 to 12) inside the tick marks
+    
     for (int i = 1; i <= 12; i++) {
         float rad = (i * 30.0f - 90.0f) * 3.14159f / 180.0f;
         int r_num = 138;
@@ -794,7 +794,7 @@ static void create_analog(void) {
         lv_obj_align(nl, LV_ALIGN_CENTER, (int)(cosf(rad) * r_num), (int)(sinf(rad) * r_num));
     }
 
-    // 3. Top Sub-dial (Chronograph Minute Counter)
+    
     int CY_top = 160;
     lv_obj_t *top_ring = lv_arc_create(scr);
     lv_obj_remove_style_all(top_ring);
@@ -832,7 +832,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_t15, D, 0);
     lv_obj_align(lbl_t15, LV_ALIGN_CENTER, 0, (CY_top - CY) + 19);
 
-    // 4. Bottom Sub-dial (Real Seconds Counter)
+    
     int CY_bot = 342;
     lv_obj_t *bot_ring = lv_arc_create(scr);
     lv_obj_remove_style_all(bot_ring);
@@ -870,13 +870,13 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_b30, D, 0);
     lv_obj_align(lbl_b30, LV_ALIGN_CENTER, 0, (CY_bot - CY) + 19);
 
-    // 5. Center Pin
+    
     lv_obj_t *dot = lv_obj_create(scr); lv_obj_remove_style_all(dot);
     lv_obj_set_size(dot, 10, 10); lv_obj_set_pos(dot, CX-5, CY-5);
     lv_obj_set_style_bg_color(dot, G, 0); lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
 
-    // 6. Date Box next to 3 o'clock
+    
     date_box_border = lv_obj_create(scr);
     lv_obj_remove_style_all(date_box_border);
     lv_obj_set_size(date_box_border, 38, 26);
@@ -894,7 +894,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_analog_date_num, G, 0);
     lv_obj_center(lbl_analog_date_num);
 
-    // 6b. Temperature Box next to 9 o'clock
+    
     lv_obj_t *temp_box_border = lv_obj_create(scr);
     lv_obj_remove_style_all(temp_box_border);
     lv_obj_set_size(temp_box_border, 38, 26);
@@ -912,7 +912,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_temp, G, 0);
     lv_obj_center(lbl_temp);
 
-    // 7. Top Horizontal Date (Ay ve Gün)
+    
     lbl_analog_top_date = lv_label_create(scr);
     int year = 2026;
     struct tm timeinfo;
@@ -932,7 +932,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_analog_top_date, G, 0);
     lv_obj_align(lbl_analog_top_date, LV_ALIGN_TOP_MID, 0, Y0 + 13);
 
-    // 8. Top-Left Corner (Step Counter)
+    
     lbl_analog_steps_icon = lv_label_create(scr);
     lv_label_set_text(lbl_analog_steps_icon, LV_SYMBOL_PLAY);
     lv_obj_set_style_text_color(lbl_analog_steps_icon, G, 0);
@@ -946,7 +946,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_font(lbl_analog_steps, &lv_font_montserrat_16, 0);
     lv_obj_set_pos(lbl_analog_steps, X0 + 22, Y0 + 12);
 
-    // 9. Top-Right Corner (Alarm Bell Button)
+    
     lbl_alarm_bell = lv_label_create(scr);
     lv_label_set_text(lbl_alarm_bell, "ALARM");
     lv_obj_set_style_text_font(lbl_alarm_bell, &lv_font_montserrat_16, 0);
@@ -963,7 +963,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_alarm_bell, alarm_enabled ? G : D, 0);
     lv_obj_add_event_cb(lbl_alarm_bell, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    // 10. Bottom-Left Corner (Battery percentage)
+    
     lbl_analog_battery = lv_label_create(scr);
     char bat_str[16];
     snprintf(bat_str, sizeof(bat_str), "%s%d%%", c_charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL " ", c_bat);
@@ -972,7 +972,7 @@ static void create_analog(void) {
     lv_obj_set_style_text_color(lbl_analog_battery, G, 0);
     lv_obj_set_pos(lbl_analog_battery, X0 + 10, YM - 50);
 
-    // 11. Bottom-Right Corner (Active Status Symbol)
+    
     lbl_analog_status = lv_label_create(scr);
     lv_obj_set_style_text_font(lbl_analog_status, &lv_font_montserrat_18, 0);
     lv_obj_set_pos(lbl_analog_status, XM - 32, YM - 50);
@@ -1006,7 +1006,7 @@ static void create_analog(void) {
         lv_obj_set_style_text_color(lbl_analog_status, D, 0);
     }
 
-    // 12. Main Hands Initialization
+    
     float h_angle = (c_hour % 12) * 30.0f + c_min * 0.5f;
     float m_angle = c_min * 6.0f;
     float s_angle = c_sec * 6.0f;
@@ -1018,7 +1018,7 @@ static void create_analog(void) {
     draw_hand_at(&line_sub_sec, sub_sec_pts, CX, CY_bot, s_angle, 22, 2, D);
     draw_hand(&line_sec, sec_pts, s_angle, 155, 1, D);
 
-    // 13. USB Charging Indicator
+    
     create_charging_indicator(scr, -30);
 }
 

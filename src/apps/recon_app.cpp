@@ -29,7 +29,7 @@ static lv_obj_t  *ip_trc_status_lbl   = nullptr;
 static String     ip_trc_csv          = "";
 static bool       ip_trc_wifi_we_connected = false;
 
-// ─── ARP MITM Overlay ────────────────────────────────────────────────────────
+
 static lv_obj_t*   mitm_overlay         = nullptr;
 static lv_obj_t*   mitm_lbl_victim      = nullptr;
 static lv_obj_t*   mitm_lbl_gw          = nullptr;
@@ -1144,12 +1144,12 @@ static void adsb_btn_cb(lv_event_t *e) {
     lv_obj_center(lbl_coords);
 }
 
-// ─── ARP MITM Overlay Helpers ────────────────────────────────────────────────
+
 static void mitm_log_append(const char* line) {
-    // Prepend new line (newest at top)
+    
     char tmp[512];
     snprintf(tmp, sizeof(tmp), "%s\n%s", line, mitm_log_buf);
-    // Trim to fit buffer
+    
     tmp[sizeof(mitm_log_buf) - 1] = '\0';
     strncpy(mitm_log_buf, tmp, sizeof(mitm_log_buf) - 1);
 }
@@ -1177,7 +1177,7 @@ static void mitm_update_cb(lv_timer_t*) {
     ArpMitmStats stats;
     recon_arp_mitm_get_stats(&stats);
 
-    // Format elapsed time
+    
     uint32_t h = stats.elapsed_sec / 3600;
     uint32_t m = (stats.elapsed_sec % 3600) / 60;
     uint32_t s = stats.elapsed_sec % 60;
@@ -1195,7 +1195,7 @@ static void mitm_update_cb(lv_timer_t*) {
 
     if (mitm_lbl_stats) lv_label_set_text(mitm_lbl_stats, stats_buf);
 
-    // Append new protocol events to log
+    
     static char last_summary[64] = "";
     if (stats.last_summary[0] && strcmp(stats.last_summary, last_summary) != 0) {
         strncpy(last_summary, stats.last_summary, sizeof(last_summary) - 1);
@@ -1203,7 +1203,7 @@ static void mitm_update_cb(lv_timer_t*) {
         if (mitm_lbl_log) lv_label_set_text(mitm_lbl_log, mitm_log_buf);
     }
 
-    // Update start/stop button label
+    
     if (mitm_lbl_btn) {
         lv_label_set_text(mitm_lbl_btn,
             recon_is_arp_mitm_active() ? "STOP MITM" : "START MITM");
@@ -1230,7 +1230,7 @@ static void mitm_startstop_cb(lv_event_t* e) {
             lv_label_set_text(mitm_lbl_stats, buf);
         }
     } else {
-        // Restart with same target
+        
         strncpy(mitm_log_buf, "AWAITING TRAFFIC...\n", sizeof(mitm_log_buf) - 1);
         if (mitm_lbl_log) lv_label_set_text(mitm_lbl_log, mitm_log_buf);
         recon_request_arp_mitm(mitm_victim_ip, mitm_victim_mac,
@@ -1255,7 +1255,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     strncpy(mitm_gw_mac,     gw_mac, sizeof(mitm_gw_mac)     - 1);
     strncpy(mitm_log_buf, "AWAITING TRAFFIC...\n", sizeof(mitm_log_buf) - 1);
 
-    // ── Full-screen overlay ──
+    
     mitm_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(mitm_overlay);
     lv_obj_set_size(mitm_overlay, 410, 502);
@@ -1264,14 +1264,14 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_bg_opa(mitm_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(mitm_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    // ── Title ──
+    
     lv_obj_t* lbl_title = lv_label_create(mitm_overlay);
     lv_label_set_text(lbl_title, "[ ARP MITM INTERCEPT ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_title, lv_color_hex(0xFF3300), 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
 
-    // ── Close button ──
+    
     lv_obj_t* btn_close = lv_button_create(mitm_overlay);
     lv_obj_set_size(btn_close, 80, 36);
     lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 80, SAFE_TOP + 2);
@@ -1286,7 +1286,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_close);
 
-    // ── Separator ──
+    
     static lv_point_precise_t sep1_pts[2] = {{10, 58}, {400, 58}};
     lv_obj_t* sep1 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep1, sep1_pts, 2);
@@ -1294,7 +1294,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_line_width(sep1, 1, 0);
     lv_obj_set_style_line_opa(sep1, 120, 0);
 
-    // ── Victim / Gateway info ──
+    
     char vic_buf[80], gw_buf[80];
     snprintf(vic_buf, sizeof(vic_buf), LV_SYMBOL_WARNING " VICTIM: %s  [%s]", vic_ip, vic_mac);
     snprintf(gw_buf,  sizeof(gw_buf),  LV_SYMBOL_RIGHT   " GATEWAY: %s  [%s]", gw_ip,  gw_mac);
@@ -1311,7 +1311,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_gw, G, 0);
     lv_obj_set_pos(mitm_lbl_gw, 10, 85);
 
-    // ── Stats panel ──
+    
     lv_obj_t* stats_panel = lv_obj_create(mitm_overlay);
     lv_obj_set_size(stats_panel, 390, 72);
     lv_obj_set_pos(stats_panel, 10, 110);
@@ -1328,7 +1328,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_stats, G, 0);
     lv_obj_set_pos(mitm_lbl_stats, 6, 4);
 
-    // ── START/STOP button ──
+    
     mitm_btn_startstop = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_startstop, 380, 44);
     lv_obj_set_pos(mitm_btn_startstop, 15, 190);
@@ -1344,7 +1344,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_btn, G, 0);
     lv_obj_center(mitm_lbl_btn);
 
-    // ── Log separator ──
+    
     static lv_point_precise_t sep2_pts[2] = {{10, 242}, {400, 242}};
     lv_obj_t* sep2 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep2, sep2_pts, 2);
@@ -1357,7 +1357,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(lbl_log_hdr, D, 0);
     lv_obj_set_pos(lbl_log_hdr, 10, 248);
 
-    // ── Scrollable log area ──
+    
     lv_obj_t* log_panel = lv_obj_create(mitm_overlay);
     lv_obj_set_size(log_panel, 390, 215);
     lv_obj_set_pos(log_panel, 10, 270);
@@ -1375,31 +1375,31 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(mitm_lbl_log, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
 
-    // ── Update timer ──
+    
     mitm_update_timer = lv_timer_create(mitm_update_cb, 800, nullptr);
 
-    // Auto-start MITM
+    
     recon_request_arp_mitm(vic_ip, vic_mac, gw_ip, gw_mac);
 }
 
 static void ip_select_cb(lv_event_t *e) {
     haptic_click();
-    // Get the ArpDevice from user data (we now pass full device pointer)
+    
     const ArpDevice* d = (const ArpDevice*)lv_event_get_user_data(e);
     if (!d) return;
 
-    // Close the host list modal
+    
     lv_obj_t* item  = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
     if (scr) lv_obj_invalidate(scr);
 
-    // Resolve gateway info
+    
     IPAddress gw = WiFi.gatewayIP();
     char gw_ip_str[16];
     snprintf(gw_ip_str, sizeof(gw_ip_str), "%d.%d.%d.%d", gw[0], gw[1], gw[2], gw[3]);
 
-    // Find gateway in ARP results
+    
     char gw_mac_str[18] = "FF:FF:FF:FF:FF:FF";
     int ac = recon_arp_count();
     for (int i = 0; i < ac; i++) {

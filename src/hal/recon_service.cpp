@@ -90,7 +90,7 @@ static DeauthEventExt deauth_log_ext[MAX_DEAUTH_EVENTS];
 static int deauth_log_count = 0;
 static int deauth_log_index = 0;
 
-// ─── OUI Fingerprint Table ───
+
 struct OuiEntry { uint8_t oui[3]; const char* vendor; };
 static const OuiEntry OUI_TABLE[] = {
     {{0x24, 0x6F, 0x28}, "ESPRESSIF"},
@@ -118,7 +118,7 @@ static float estimate_distance(int8_t rssi) {
     return powf(10.0f, (-42.0f - (float)rssi) / 25.0f);
 }
 
-// ─── Burst tracking ───
+
 struct BurstTracker { uint8_t src[6]; uint8_t count; uint32_t window_ms; };
 #define MAX_BURST_TRACKERS 8
 static BurstTracker burst_trackers[MAX_BURST_TRACKERS];
@@ -144,7 +144,7 @@ static uint8_t IRAM_ATTR get_burst_count(const uint8_t* src, uint32_t now) {
     return 1;
 }
 
-// ─── Suspect Window (Cross-frame attacker fingerprinting) ───
+
 #define MAX_SUSPECT_WINDOW 12
 struct SuspectFrame {
     uint8_t  mac[6];
@@ -193,7 +193,7 @@ static bool find_suspect(int8_t deauth_rssi, uint32_t now,
     return true;
 }
 
-// ─── Channel packet counters ───
+
 static volatile uint32_t channel_packets[14] = {0};
 
 uint32_t recon_get_channel_packets(int ch) {
@@ -204,7 +204,7 @@ void recon_reset_channel_packets(void) {
     memset((void*)channel_packets, 0, sizeof(channel_packets));
 }
 
-// ─── SD Forensic Logger ───
+
 static char attacker_log_path[72] = "";
 
 static void attacker_log_open_session(void) {
@@ -981,7 +981,7 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
         uint8_t subtype = (frame[0] >> 4) & 0x0F;
         sniffer_packets++;
 
-        // Channel packet counter
+        
         uint8_t ch = (uint8_t)pkt->rx_ctrl.channel;
         if (ch >= 1 && ch <= 13) channel_packets[ch]++;
 
@@ -997,7 +997,7 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             ev.subtype = subtype;
             ev.time = now;
 
-            // Extended event
+            
             DeauthEventExt evx;
             memcpy(evx.src, ev.src, 6);
             memcpy(evx.dst, ev.dst, 6);
@@ -1009,11 +1009,11 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             evx.burst_count  = get_burst_count(ev.src, now);
             evx.is_broadcast = (ev.dst[0]==0xFF && ev.dst[1]==0xFF && ev.dst[2]==0xFF);
             evx.est_distance_m = estimate_distance(rssi);
-            // OUI lookup — safe RAM-only operation
+            
             const char* v = lookup_oui(ev.src);
             strncpy(evx.vendor, v, sizeof(evx.vendor)-1);
             evx.vendor[sizeof(evx.vendor)-1] = '\0';
-            // Cross-frame suspect MAC
+            
             find_suspect(rssi, now, evx.suspect_mac, evx.suspect_type);
 
             deauth_log[deauth_log_index] = ev;
@@ -1022,8 +1022,8 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             if (deauth_log_count < MAX_DEAUTH_EVENTS) deauth_log_count++;
             deauth_log_pending = true;
         } else {
-            // Non-deauth management frame → push to suspect window
-            // (Probe Req, Probe Resp, Beacon, Auth — captures real device MACs)
+            
+            
             const uint8_t* src_mac = frame + 10;
             int8_t rssi = (int8_t)pkt->rx_ctrl.rssi;
             suspect_window_push(src_mac, rssi, subtype, millis());
@@ -1816,7 +1816,7 @@ void recon_service_loop(void) {
         return;
     }
 
-    // ARP MITM runs independently (not tied to state machine)
+    
     arp_mitm_loop();
 
     if (state == RECON_IDLE) {
@@ -2060,7 +2060,7 @@ void recon_service_loop(void) {
             Serial.printf("[DEAUTH] Suspect Device: %s (via %s)\n",
                 evx->suspect_mac, evx->suspect_type);
         }
-        // Write forensic log to SD card
+        
         attacker_log_write_event(evx);
     }
 }
@@ -2365,7 +2365,7 @@ const char* recon_get_adsb_status(void) {
     return adsb_status_str;
 }
 
-// ─── ARP MITM API ────────────────────────────────────────────────────────────
+
 static void parse_mac_str(const char* mac_str, uint8_t* out) {
     unsigned int v[6] = {0, 0, 0, 0, 0, 0};
     sscanf(mac_str, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
@@ -2386,7 +2386,7 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
     parse_ip_str(gateway_ip,  cfg.gateway_ip);
     parse_mac_str(gateway_mac, cfg.gateway_mac);
 
-    // Find next available pcap filename
+    
     int idx = 1;
     instance.lockSPI(portMAX_DELAY);
     while (idx < 1000) {
@@ -2396,7 +2396,7 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
     }
     instance.unlockSPI();
 
-    // Stop web server before MITM to prevent AP destabilization
+    
     was_web_server_active = web_server_is_active();
     if (was_web_server_active) {
         Serial.println("[MITM] Stopping web server before MITM start");
@@ -2409,7 +2409,7 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
 
 void recon_stop_arp_mitm(void) {
     arp_mitm_stop();
-    // Restore web server if it was running before MITM
+    
     if (was_web_server_active) {
         Serial.println("[MITM] Restoring web server after MITM stop");
         vTaskDelay(pdMS_TO_TICKS(200));

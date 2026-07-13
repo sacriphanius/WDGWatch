@@ -290,7 +290,7 @@ static void start_rescan() {
     ap_locked = false;
     csi_history_count = 0;
     
-    // Switch to first channel
+    
     WiFi.mode(WIFI_STA);
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_csi(false);
@@ -347,7 +347,7 @@ static void update_loop(lv_timer_t *timer) {
                 
                 for (int i = 0; i < tracked_macs_count; i++) {
                     if (tracked_macs[i].mac[0] == 0xFF || tracked_macs[i].mac[0] == 0x00) continue;
-                    if (tracked_macs[i].mac[0] & 0x01) continue; // Skip multicast/broadcast
+                    if (tracked_macs[i].mac[0] & 0x01) continue; 
                     
                     if (tracked_macs[i].count > max_count) {
                         max_count = tracked_macs[i].count;
@@ -371,7 +371,7 @@ static void update_loop(lv_timer_t *timer) {
                 }
             }
         }
-        return; // Skip normal update during scan
+        return; 
     }
 
     static uint32_t last_debug_time = 0;
@@ -776,7 +776,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     }
     WiFi.scanDelete();
 
-    // Now set up sniffer/promiscuous mode and CSI config
+    
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);

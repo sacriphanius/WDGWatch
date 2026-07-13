@@ -16,12 +16,12 @@ struct ArpMitmStats {
     uint32_t arp_sends;
     uint32_t elapsed_sec;
     char     save_path[64];
-    char     last_proto[32];   // last detected protocol (HTTP/DNS/TLS/etc.)
-    char     last_summary[64]; // last packet one-liner
+    char     last_proto[32];   
+    char     last_summary[64]; 
 };
 
 void     arp_mitm_start(const ArpMitmConfig& cfg);
 void     arp_mitm_stop(void);
 bool     arp_mitm_is_active(void);
 void     arp_mitm_get_stats(ArpMitmStats* out);
-void     arp_mitm_loop(void);  // call from recon_service_loop
+void     arp_mitm_loop(void);  
