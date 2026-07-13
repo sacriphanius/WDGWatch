@@ -214,6 +214,18 @@ A full-screen forensic Wi-Fi Deauthentication analyzer integrated into the Recon
 *   **13-Channel Equalizer:** A visual spectrum bar equalizer representing traffic volume across all 2.4GHz channels.
 *   **Forensic Terminal Log:** A real-time terminal window outputting attacker MAC addresses, burst packets count, OUI vendor data, and estimated proximity.
 
+### 18. ⚔️ ARP Man-in-the-Middle (MitM) Poisoner
+An advanced network security auditing tool built into the Recon suite:
+*   **Gateway & Victim Autodetect:** Tapping any active host in the ARP Scan results automatically launches the MitM overlay. It automatically detects the Gateway IP and retrieves the Gateway MAC from cache.
+*   **Bidirectional Poisoning:** Executes active ARP spoofing between the victim and gateway to route transit traffic through the device.
+*   **Real-time Traffic Logger:** Displays live packet transmission statistics and logs decoded transit protocols (HTTP, DNS, TLS, etc.) on the watch screen.
+
+### 19. 🏃‍♂️ Striker Digital Watchface
+A sports-inspired digital watchface layout:
+*   **Target Step Arc:** Features a circular step counter progress arc displaying progress toward daily goals.
+*   **Integrated Shortcuts:** Embedded touch controls to launch the Stopwatch and Alarm applications directly from the watch face.
+*   **Dynamic Alarm Status:** The alarm button border colors change dynamically based on active/inactive alarm status.
+
 ---
 
 ## 📊 Feature Matrix (English)
@@ -255,6 +267,8 @@ A full-screen forensic Wi-Fi Deauthentication analyzer integrated into the Recon
 | 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | Motion Detection |
 | 🧭 **Premium Chronograph Face** | 🟢 Yes | 🔴 No | — | Analog Layout |
 | 📡 **Deauth Radar Analyzer** | 🟢 Yes | 🔴 No | — | Forensic UI |
+| ⚔️ **ARP MitM Poisoner** | 🟢 Yes | 🔴 No | — | Active Spoofing |
+| 🏃‍♂️ **Striker Watchface** | 🟢 Yes | 🔴 No | — | Digital Sports |
 
 ---
 
@@ -363,6 +377,8 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Evil Twin AP (`evil_twin`):** `{"cmd":"evil_twin", "params":{"ssid":"MyFreeWiFi","ch":1}}`
 *   **Stop Evil Twin (`evil_twin_stop`):** `{"cmd":"evil_twin_stop"}`
 *   **IP Tracer & Scanner (`recon_ip_trc`):** `{"cmd":"recon_ip_trc", "params":{"target":"google.com"}}`
+*   **ARP Scan Start (`recon_arp_start`):** `{"cmd":"recon_arp_start"}`
+*   **ARP Scan Results (`recon_arp_results`):** `{"cmd":"recon_arp_results"}`
 
 ---
 
@@ -598,6 +614,18 @@ Recon uygulamasında eski metin tabanlı günlüklerin yerini alan, tam ekran Wi
 *   **13 Kanallı Spektrum Ekolayzırı:** 2.4GHz kanallarındaki trafik yoğunluğunu gösteren 13 kanallı görsel grafik bar ekolayzır.
 *   **Adli Terminal Günlüğü:** Saldırganların MAC adreslerini, paket sayılarını, OUI satıcı bilgilerini ve tahmini yakınlık verilerini anlık olarak döken kaydırılabilir terminal penceresi.
 
+### 18. ⚔️ ARP Man-in-the-Middle (MitM) Saldırısı
+Recon uygulamasına entegre edilmiş gelişmiş ağ denetim aracı:
+*   **Hedef ve Gateway Algılama:** ARP Tarama sonuçlarındaki herhangi bir cihaza dokunulduğunda MitM arayüzü açılır. Ağ geçidi IP'sini ve MAC adresini otomatik çözer.
+*   **Çift Yönlü Zehirleme:** Hedef cihaz ile ağ geçidi arasına girerek ağ trafiğini cihaz üzerinden geçirir.
+*   **Gerçek Zamanlı Trafik Konsolu:** Ekran üzerinde canlı paket gönderim istatistiklerini gösterir ve ağdan geçen HTTP, DNS, TLS vb. protokol özetlerini listeler.
+
+### 19. 🏃‍♂️ Striker Dijital Saat Kadranı
+Spor tarzda tasarlanmış dijital saat kadranı düzeni:
+*   **Hedef Adım Arkı:** Günlük adım hedefine yaklaşıldıkça dolan dairesel ilerleme halkası.
+*   **Entegre Kısayollar:** Kadran üzerinden doğrudan Kronometre ve Alarm uygulamalarını açmayı sağlayan dokunmatik alanlar.
+*   **Dinamik Alarm Durumu:** Alarm durumuna (açık/kapalı) göre renk değiştiren alarm butonu kenarlığı.
+
 ---
 
 ## 📊 Özellik Tablosu (Türkçe)
@@ -639,6 +667,8 @@ Recon uygulamasında eski metin tabanlı günlüklerin yerini alan, tam ekran Wi
 | 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | Hareket Algılama |
 | 🧭 **Premium Kronograf Kadranı** | 🟢 Evet | 🔴 Hayır | — | Analog Düzen |
 | 📡 **Deauth Radar Analizörü** | 🟢 Evet | 🔴 Hayır | — | Adli Arayüz |
+| ⚔️ **ARP MitM Zehirleyici** | 🟢 Evet | 🔴 Hayır | — | Aktif Zehirleme |
+| 🏃‍♂️ **Striker Saat Kadranı** | 🟢 Evet | 🔴 Hayır | — | Dijital Spor |
 
 ---
 
@@ -747,6 +777,8 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Sahte Erişim Noktası (`evil_twin`):** `{"cmd":"evil_twin", "params":{"ssid":"MyFreeWiFi","ch":1}}`
 *   **Sahte Erişimi Kapat (`evil_twin_stop`):** `{"cmd":"evil_twin_stop"}`
 *   **IP İzleyici & Tarayıcı (`recon_ip_trc`):** `{"cmd":"recon_ip_trc", "params":{"target":"google.com"}}`
+*   **ARP Taraması Başlat (`recon_arp_start`):** `{"cmd":"recon_arp_start"}`
+*   **ARP Sonuçlarını Çek (`recon_arp_results`):** `{"cmd":"recon_arp_results"}`
 
 ---
 
