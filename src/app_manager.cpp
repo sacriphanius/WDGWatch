@@ -13,8 +13,6 @@
 #include "apps/pet_app.h"
 #include "apps/settings_app.h"
 #include "apps/tools_app.h"
-#include "hal/msc_service.h"
-#include "hal/hid_service.h"
 #include "apps/audio_app.h"
 #include "apps/csi_radar_app.h"
 #include "hal/rf_service.h"
@@ -88,41 +86,7 @@ static void menu_btn_cb(lv_event_t *e) {
     if (id) app_manager_show(*id);
 }
 
-static lv_obj_t *msc_btn = nullptr;
-static lv_obj_t *msc_lbl = nullptr;
-
-static void update_msc_button_style(void) {
-    if (!msc_btn || !msc_lbl) return;
-    if (msc_service_is_active()) {
-        // Active style: Background filled with green theme color, text black
-        lv_obj_set_style_bg_color(msc_btn, PIPBOY_GREEN_16, 0);
-        lv_obj_set_style_bg_opa(msc_btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_text_color(msc_lbl, lv_color_hex(0x000000), 0);
-    } else {
-        // Inactive style: Background black/transparent, border green dim, text green
-        lv_obj_set_style_bg_color(msc_btn, PIPBOY_BG_16, 0);
-        lv_obj_set_style_bg_opa(msc_btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_text_color(msc_lbl, PIPBOY_GREEN_16, 0);
-    }
-}
-
-static void msc_btn_cb(lv_event_t *e) {
-    haptic_click();
-    if (msc_service_is_active()) {
-        msc_service_stop();
-    } else {
-        // If BLE or USB HID is currently active, stop it first to prevent conflicts
-        if (hid_svc_is_active()) {
-            hid_svc_stop();
-        }
-        msc_service_start();
-    }
-    update_msc_button_style();
-}
-
 static void create_menu_screen(void) {
-    msc_btn = nullptr;
-    msc_lbl = nullptr;
     scr_menu = lv_obj_create(nullptr);
     lv_obj_set_style_bg_color(scr_menu, PIPBOY_BG_16, 0);
     lv_obj_set_style_bg_opa(scr_menu, LV_OPA_COVER, 0);
@@ -173,11 +137,13 @@ static void create_menu_screen(void) {
         lv_obj_add_event_cb(btn, menu_btn_cb, LV_EVENT_CLICKED, &btn_ids[i]);
     }
 
-    // Button 0: TOOLS
-    {
+    static AppId bot_ids[] = { APP_TOOLS, APP_SETTINGS };
+    static const char* bot_labels[] = { "TOOLS", "SETTINGS" };
+
+    for (int i = 0; i < 2; i++) {
         lv_obj_t *btn = lv_button_create(scr_menu);
-        lv_obj_set_size(btn, 110, 40);
-        lv_obj_set_pos(btn, SAFE_LEFT, 418);
+        lv_obj_set_size(btn, 160, 40);
+        lv_obj_set_pos(btn, SAFE_LEFT + i * 200, 418);
         lv_obj_set_style_bg_color(btn, PIPBOY_BG_16, 0);
         lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(btn, PIPBOY_GREEN_DIM_16, 0);
@@ -188,61 +154,12 @@ static void create_menu_screen(void) {
         lv_obj_set_style_bg_opa(btn, 50, LV_STATE_PRESSED);
 
         lv_obj_t *lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, "TOOLS");
+        lv_label_set_text(lbl, bot_labels[i]);
         lv_obj_set_style_text_color(lbl, PIPBOY_GREEN_16, 0);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
         lv_obj_center(lbl);
 
-        static AppId tools_id = APP_TOOLS;
-        lv_obj_add_event_cb(btn, menu_btn_cb, LV_EVENT_CLICKED, &tools_id);
-    }
-
-    // Button 1: MASS STRG
-    {
-        msc_btn = lv_button_create(scr_menu);
-        lv_obj_set_size(msc_btn, 110, 40);
-        lv_obj_set_pos(msc_btn, SAFE_LEFT + 125, 418);
-        lv_obj_set_style_bg_color(msc_btn, PIPBOY_BG_16, 0);
-        lv_obj_set_style_bg_opa(msc_btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(msc_btn, PIPBOY_GREEN_DIM_16, 0);
-        lv_obj_set_style_border_width(msc_btn, 1, 0);
-        lv_obj_set_style_radius(msc_btn, 8, 0);
-        lv_obj_add_flag(msc_btn, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(msc_btn, PIPBOY_GREEN_16, LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(msc_btn, 50, LV_STATE_PRESSED);
-
-        msc_lbl = lv_label_create(msc_btn);
-        lv_label_set_text(msc_lbl, "MASS STRG");
-        lv_obj_set_style_text_font(msc_lbl, &lv_font_montserrat_14, 0);
-        lv_obj_center(msc_lbl);
-
-        update_msc_button_style();
-
-        lv_obj_add_event_cb(msc_btn, msc_btn_cb, LV_EVENT_CLICKED, nullptr);
-    }
-
-    // Button 2: SETTINGS
-    {
-        lv_obj_t *btn = lv_button_create(scr_menu);
-        lv_obj_set_size(btn, 110, 40);
-        lv_obj_set_pos(btn, SAFE_LEFT + 250, 418);
-        lv_obj_set_style_bg_color(btn, PIPBOY_BG_16, 0);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(btn, PIPBOY_GREEN_DIM_16, 0);
-        lv_obj_set_style_border_width(btn, 1, 0);
-        lv_obj_set_style_radius(btn, 8, 0);
-        lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(btn, PIPBOY_GREEN_16, LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(btn, 50, LV_STATE_PRESSED);
-
-        lv_obj_t *lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, "SETTINGS");
-        lv_obj_set_style_text_color(lbl, PIPBOY_GREEN_16, 0);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-        lv_obj_center(lbl);
-
-        static AppId settings_id = APP_SETTINGS;
-        lv_obj_add_event_cb(btn, menu_btn_cb, LV_EVENT_CLICKED, &settings_id);
+        lv_obj_add_event_cb(btn, menu_btn_cb, LV_EVENT_CLICKED, &bot_ids[i]);
     }
 
     lv_obj_add_event_cb(scr_menu, [](lv_event_t *e) {

@@ -18,7 +18,6 @@
 #include "hal/hid_service.h"
 #include "apps/gps_app.h"
 #include "hal/sound_settings.h"
-#include "hal/msc_service.h"
 
 #include <bosch/BoschSensorDataHelper.hpp>
 
@@ -50,8 +49,7 @@ void setup() {
     Serial.println("  T-Watch Ultra | ESP32-S3");
     Serial.println("=================================\n");
 
-    instance.begin(NO_INIT_FATFS);
-    msc_service_init();
+    instance.begin();
 
     instance.powerControl(POWER_GPS, false);
     instance.powerControl(POWER_RADIO, false);
