@@ -4,14 +4,15 @@
 #include <SD.h>
 #include <SPI.h>
 #include <LilyGoLib.h>
-#include "tusb.h"
 
 #define TAG          "[MSC]"
 #define WDG_SD_CS    21
 #define WDG_SD_FREQ  4000000U
 
-static USBMSC *msc        = nullptr;
-static bool    msc_started = false;
+// Statik tanımlama: TinyUSB başlatılmadan önce arayüzü kaydeder
+static USBMSC msc;
+static bool   msc_started = false;
+static bool   s_inited    = false;
 
 // ── Raw SD okuma (SPI kilitli) ────────────────────────────────────────────
 static int32_t wdg_msc_read(uint32_t lba, uint32_t offset,
@@ -47,9 +48,14 @@ static int32_t wdg_msc_write(uint32_t lba, uint32_t offset,
     return bufsize;
 }
 
+// Host'un eject (START STOP UNIT) komutunu karşıla
 static bool wdg_msc_start_stop(uint8_t power_condition,
                                 bool start, bool load_eject)
 {
+    if (load_eject && !start) {
+        msc.mediaPresent(false);
+        msc_started = false;
+    }
     return true;
 }
 
@@ -70,26 +76,30 @@ static bool sd_remount(void)
     return true;
 }
 
-// ── USBMSC Erken Kayıt (TinyUSB başlamadan önce çağrılmalıdır) ─────────────
+// ── Erken Kayıt: TinyUSB başlamadan önce interface tanımlanır ──────────────
 void msc_service_init(void)
 {
-    if (!msc) {
-        Serial.println(TAG " Initializing early USBMSC interface...");
-        msc = new USBMSC();
-        msc->vendorID("LILYGO");
-        msc->productID("WATCH-S3-SD");
-        msc->productRevision("1.0");
-        msc->onRead(wdg_msc_read);
-        msc->onWrite(wdg_msc_write);
-        msc->onStartStop(wdg_msc_start_stop);
-        msc->mediaPresent(false); // Boot sırasında henüz hazır değil
-        msc->isWritable(true);
-    }
+    if (s_inited) return;
+
+    msc.vendorID("LILYGO");
+    msc.productID("WATCH-S3-SD");
+    msc.productRevision("1.0");
+    msc.onRead(wdg_msc_read);
+    msc.onWrite(wdg_msc_write);
+    msc.onStartStop(wdg_msc_start_stop);
+    
+    // Medya takılı değil olarak başlatılır (Bilgisayarda başlangıçta boş görünür)
+    msc.mediaPresent(false);
+    msc.isWritable(true);
+    
+    msc.begin(0, 0);
+    s_inited = true;
 }
 
-// ── MSC başlat ────────────────────────────────────────────────────────────
+// ── MSC Başlat (Diski host bilgisayara yerleştirilmiş gösterir) ────────────
 bool msc_service_start(void)
 {
+    if (!s_inited) return false;
     if (msc_started) return true;
 
     uint32_t block_count = SD.numSectors();
@@ -99,48 +109,31 @@ bool msc_service_start(void)
         return false;
     }
 
-    if (msc) {
-        // Blok sayısı ve boyutunu gerçek değerlerle kurup medyayı aktif et
-        msc->begin(block_count, block_size);
-        msc->mediaPresent(true);
-    }
-
-    // Host'a yeniden enumerate yaptır
-    tud_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(400));
-    tud_connect();
-    vTaskDelay(pdMS_TO_TICKS(300));
+    // Geometriyi güncelle ve medyayı yerleştirilmiş göster
+    msc.begin(block_count, block_size);
+    msc.mediaPresent(true);
 
     msc_started = true;
-    Serial.printf(TAG " Active – %lu blocks x %u B\n",
-                  block_count, block_size);
+    Serial.printf(TAG " Active – Media Present (%lu blocks)\n", block_count);
     return true;
 }
 
-// ── MSC durdur ────────────────────────────────────────────────────────────
+// ── MSC Durdur (Diski host bilgisayardan çıkartılmış gösterir) ─────────────
 void msc_service_stop(void)
 {
     if (!msc_started) return;
 
-    // Host'a medyanın çıkarıldığını bildir ve flush için bekle
-    if (msc) {
-        msc->mediaPresent(false);
-    }
+    // Medyayı çıkarılmış olarak işaretle (Host'a eject bildirir)
+    msc.mediaPresent(false);
+    
+    // OS'un kalan disk işlemlerini bitirmesi için süre ver
     vTaskDelay(pdMS_TO_TICKS(800));
 
-    // USB bağlantısını kes
-    tud_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(400));
-
-    // SD sürücüsünü yerel erişim için yeniden mount et
+    // SD kartı cihazın yerel kullanımı için yeniden mount et
     sd_remount();
 
-    // USB bağlantısını yeniden kur (CDC/HID geri gelsin)
-    tud_connect();
-    vTaskDelay(pdMS_TO_TICKS(300));
-
     msc_started = false;
-    Serial.println(TAG " Stopped – CDC/HID restored");
+    Serial.println(TAG " Stopped – Media Ejected");
 }
 
 bool msc_service_is_active(void)
