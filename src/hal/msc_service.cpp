@@ -4,6 +4,10 @@
 #include <SD.h>
 #include <SPI.h>
 #include <LilyGoLib.h>
+#include <hal/usb_serial_jtag_ll.h>
+#include <soc/rtc_cntl_reg.h>
+#include <soc/usb_serial_jtag_reg.h>
+#include <driver/periph_ctrl.h>
 
 #define TAG          "[MSC]"
 #define WDG_SD_CS    21
@@ -93,7 +97,31 @@ void msc_service_init(void)
     msc.isWritable(true);
     
     msc.begin(0, 0);
+
+    // USB pinlerini JTAG'den Software TinyUSB OTG PHY'a yönlendir
+    pinMode(19, OUTPUT_OPEN_DRAIN);
+    pinMode(20, OUTPUT_OPEN_DRAIN);
+    digitalWrite(19, LOW);
+    digitalWrite(20, LOW);
+    vTaskDelay(pdMS_TO_TICKS(150));
+
+    CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+    usb_serial_jtag_ll_phy_disable_pull_override();
+
+    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_PAD_ENABLE);
+    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
+    SET_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_USB_PHY_SEL);
+
+    periph_module_enable(PERIPH_USB_MODULE);
+
+    // TinyUSB Stack'i başlat
+    USB.begin();
+
+    pinMode(19, INPUT);
+    pinMode(20, INPUT);
+
     s_inited = true;
+    Serial.println(TAG " Software USB stack initialized and routed to OTG");
 }
 
 // ── MSC Başlat (Diski host bilgisayara yerleştirilmiş gösterir) ────────────
