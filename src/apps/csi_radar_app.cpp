@@ -92,12 +92,15 @@ static int tracked_macs_count = 0;
 
 static volatile int8_t raw_csi_buffer[SUBCARRIERS * 2];
 static volatile bool new_csi_data = false;
+static volatile int csi_subcarriers_count = 0;
+static int last_active_subs = 0;
 
 static float csi_history[HISTORY_LEN][SUBCARRIERS];
 static int csi_history_idx = 0;
 static int csi_history_count = 0;
-static float dynamic_threshold = 0.15f;
-static float noise_floor = 0.08f;
+static float dynamic_threshold = 0.06f;
+static float noise_floor = 0.03f;
+static float smoothed_motion_score = 0.0f;
 
 static float imu_roll = 0, imu_pitch = 0, imu_yaw = 0;
 static float last_roll = 0, last_pitch = 0, last_yaw = 0;
@@ -221,11 +224,10 @@ static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
         return;
     }
 
-    bool mac_match = ap_locked && (memcmp(info->mac, (const void*)locked_ap.mac, 6) == 0);
-
     if (!ap_locked) return;
-    if (!mac_match)  return;
 
+    // Kilitli kanalda gelen tüm CSI paketlerini kullan (sadece AP MAC'ini bekleme).
+    // Router beacon yerine client frame'leri geliyor; MAC filtresi hiç eşleşmiyordu.
     csi_matched_packet_count++;
 
     last_packet_time = millis();
@@ -234,6 +236,7 @@ static void IRAM_ATTR csi_rx_cb(void *ctx, wifi_csi_info_t *info) {
     int copy_len = info->len;
     if (copy_len > SUBCARRIERS * 2) copy_len = SUBCARRIERS * 2;
     memcpy((void*)raw_csi_buffer, info->buf, copy_len);
+    csi_subcarriers_count = copy_len / 2;
     new_csi_data = true;
 }
 
@@ -264,7 +267,7 @@ static float compute_motion_score(void) {
             sum += csi_history[h][s];
         }
         float mean = sum / csi_history_count;
-        if (mean < 0.15f) continue;
+        if (mean < 1.0f) continue;  // Düşük eşik: daha fazla subcarrier aktif olsun
 
         float var_sum = 0.0f;
         for (int h = 0; h < csi_history_count; h++) {
@@ -277,6 +280,7 @@ static float compute_motion_score(void) {
         active_subs++;
     }
 
+    last_active_subs = active_subs;
     if (active_subs == 0) return 0.0f;
     return total_cv / active_subs;
 }
@@ -378,9 +382,10 @@ static void update_loop(lv_timer_t *timer) {
     if (millis() - last_debug_time > 1000) {
         last_debug_time = millis();
         if (Serial) {
-            Serial.printf("[DEBUG] Packets: %u | Matched: %u | RSSI: %d | IMU: %s | Score: %.4f | Last MAC: %02X:%02X:%02X | Locked: %02X:%02X:%02X\n", 
+            Serial.printf("[DEBUG] Packets: %u | Matched: %u | RSSI: %d | IMU: %s | Score: %.4f | Subs: %d/%d | Last MAC: %02X:%02X:%02X | Locked: %02X:%02X:%02X\n", 
                 csi_packet_count, csi_matched_packet_count, live_rssi, 
                 imu_moving ? "MOVING" : "STABLE", last_motion_score,
+                last_active_subs, csi_subcarriers_count,
                 last_incoming_mac[0], last_incoming_mac[1], last_incoming_mac[2],
                 locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2]);
         }
@@ -394,11 +399,18 @@ static void update_loop(lv_timer_t *timer) {
         int8_t temp_buf[SUBCARRIERS * 2];
         memcpy(temp_buf, (void*)raw_csi_buffer, SUBCARRIERS * 2);
 
-        for (int i = 0; i < SUBCARRIERS; i++) {
+        int subcarriers_to_process = csi_subcarriers_count;
+        if (subcarriers_to_process > SUBCARRIERS) subcarriers_to_process = SUBCARRIERS;
+
+        for (int i = 0; i < subcarriers_to_process; i++) {
             int8_t r_val = temp_buf[2 * i];
             int8_t i_val = temp_buf[2 * i + 1];
             float amp = sqrtf(r_val * r_val + i_val * i_val);
             csi_history[csi_history_idx][i] = amp;
+        }
+
+        for (int i = subcarriers_to_process; i < SUBCARRIERS; i++) {
+            csi_history[csi_history_idx][i] = 0.0f;
         }
 
         csi_history_idx = (csi_history_idx + 1) % HISTORY_LEN;
@@ -426,37 +438,30 @@ static void update_loop(lv_timer_t *timer) {
     }
 
     if (processed_new_data) {
-        float motion_score = compute_motion_score();
+        float raw_score = compute_motion_score();
+        float motion_score = smoothed_motion_score * 0.7f + raw_score * 0.3f;
+        smoothed_motion_score = motion_score;
 
         if (!imu_moving && motion_score > 0.0f) {
             if (motion_score < dynamic_threshold * 1.5f) {
                 noise_floor = noise_floor * 0.95f + motion_score * 0.05f;
-                if (noise_floor < 0.04f) noise_floor = 0.04f;
-                if (noise_floor > 0.18f) noise_floor = 0.18f;
-                dynamic_threshold = noise_floor + 0.05f;
-                if (dynamic_threshold < 0.09f) dynamic_threshold = 0.09f;
-                if (dynamic_threshold > 0.22f) dynamic_threshold = 0.22f;
+                if (noise_floor < 0.015f) noise_floor = 0.015f;
+                if (noise_floor > 0.08f) noise_floor = 0.08f;
+                dynamic_threshold = noise_floor + 0.022f;
+                if (dynamic_threshold < 0.04f) dynamic_threshold = 0.04f;
+                if (dynamic_threshold > 0.12f) dynamic_threshold = 0.12f;
             }
         }
 
-        bool is_peak = false;
+        bool is_motion = false;
         if (!imu_moving) {
             if (motion_score > dynamic_threshold) {
-                if (motion_score > last_motion_score) {
-                    score_was_rising = true;
-                } else if (motion_score < last_motion_score && score_was_rising) {
-                    is_peak = true;
-                    score_was_rising = false;
-                }
-            } else {
-                score_was_rising = false;
+                is_motion = true;
             }
-        } else {
-            score_was_rising = false;
         }
         last_motion_score = motion_score;
 
-        if (ap_locked && is_peak && (millis() - last_target_plot_time > 600)) {
+        if (ap_locked && is_motion && (millis() - last_target_plot_time > 600)) {
             last_target_plot_time = millis();
 
             float norm_score = (last_motion_score - dynamic_threshold) / 0.5f;
@@ -598,8 +603,11 @@ void csi_radar_app_create(lv_obj_t *parent) {
     passive_scan_active = false;
     passive_scan_start_ms = 0;
     rescan_on_unlock = false;
-    dynamic_threshold = 0.15f;
-    noise_floor = 0.08f;
+    dynamic_threshold = 0.06f;
+    noise_floor = 0.03f;
+    smoothed_motion_score = 0.0f;
+    csi_subcarriers_count = 0;
+    last_active_subs = 0;
     csi_packet_count = 0;
     csi_matched_packet_count = 0;
 
@@ -786,7 +794,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     csi_config.htltf_en = true;
     csi_config.stbc_htltf2_en = true;
     csi_config.ltf_merge_en = true;
-    csi_config.channel_filter_en = true;
+    csi_config.channel_filter_en = false;  // Ham varyansı koru, donanım yumuşatması kapalı
     csi_config.manu_scale = false;
     csi_config.shift = 0;
     csi_config.dump_ack_en = false;
