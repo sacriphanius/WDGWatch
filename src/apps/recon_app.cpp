@@ -1235,7 +1235,10 @@ static void mitm_startstop_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_mitm_active()) {
-        recon_stop_arp_mitm();
+        // Overlay açıkken sadece MITM task'i durdur,
+        // WiFi'yı kapatma — Block modu WiFi'a ihtiyaç duyar.
+        // WiFi teardown sadece CLOSE butonunda yapılır.
+        arp_mitm_stop();
         if (mitm_lbl_stats) {
             char buf[80];
             ArpMitmStats st;
@@ -1245,7 +1248,6 @@ static void mitm_startstop_cb(lv_event_t* e) {
             lv_label_set_text(mitm_lbl_stats, buf);
         }
     } else {
-        
         strncpy(mitm_log_buf, "AWAITING TRAFFIC...\n", sizeof(mitm_log_buf) - 1);
         if (mitm_lbl_log) lv_label_set_text(mitm_lbl_log, mitm_log_buf);
         recon_request_arp_mitm(mitm_victim_ip, mitm_victim_mac,
@@ -1265,12 +1267,11 @@ static void mitm_block_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_block_active()) {
-        // Aktifse durdur — restore otomatik yapılır
+        // Block aktifse durdur — restore otomatik yapılır
         recon_stop_arp_block();
     } else {
-        // MITM aktifse önce durdur
-        if (recon_is_arp_mitm_active()) recon_stop_arp_mitm();
-        // Block başlat
+        // arp_block_start içinde arp_mitm_stop() çağrılır (WiFi kapatılmaz).
+        // recon_stop_arp_mitm() çağırMAyız — o WiFi.mode(OFF) yapıyor → crash.
         recon_request_arp_block(mitm_victim_ip, mitm_victim_mac,
                                  mitm_gw_ip,    mitm_gw_mac);
     }
