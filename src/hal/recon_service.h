@@ -106,6 +106,11 @@ void recon_stop_arp_mitm(void);
 bool recon_is_arp_mitm_active(void);
 void recon_arp_mitm_get_stats(ArpMitmStats* out);
 
+void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
+                              const char* gateway_ip, const char* gateway_mac);
+void recon_stop_arp_block(void);
+bool recon_is_arp_block_active(void);
+
 void recon_request_ip_sniff(const char* target_ip);
 bool recon_is_ip_sniffing(void);
 const char* recon_sniff_target_ip(void);

@@ -37,6 +37,8 @@ static lv_obj_t*   mitm_lbl_stats       = nullptr;
 static lv_obj_t*   mitm_lbl_log         = nullptr;
 static lv_obj_t*   mitm_btn_startstop   = nullptr;
 static lv_obj_t*   mitm_lbl_btn         = nullptr;
+static lv_obj_t*   mitm_btn_block       = nullptr;
+static lv_obj_t*   mitm_lbl_block       = nullptr;
 static lv_timer_t* mitm_update_timer    = nullptr;
 static char mitm_victim_ip[16]  = "";
 static char mitm_victim_mac[18] = "";
@@ -1169,6 +1171,8 @@ static void mitm_destroy_overlay(void) {
     mitm_lbl_log       = nullptr;
     mitm_btn_startstop = nullptr;
     mitm_lbl_btn       = nullptr;
+    mitm_btn_block     = nullptr;
+    mitm_lbl_block     = nullptr;
 }
 
 static void mitm_update_cb(lv_timer_t*) {
@@ -1214,6 +1218,17 @@ static void mitm_update_cb(lv_timer_t*) {
         lv_obj_set_style_border_color(mitm_btn_startstop,
             recon_is_arp_mitm_active() ? lv_color_hex(0xFF3300) : G, 0);
     }
+    // Block butonu durumu
+    bool block_on = recon_is_arp_block_active();
+    if (mitm_lbl_block) {
+        lv_label_set_text(mitm_lbl_block, block_on ? "BLOCK: ON" : "BLOCK CONN.");
+        lv_obj_set_style_text_color(mitm_lbl_block,
+            block_on ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0);
+    }
+    if (mitm_btn_block) {
+        lv_obj_set_style_border_color(mitm_btn_block,
+            block_on ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0);
+    }
 }
 
 static void mitm_startstop_cb(lv_event_t* e) {
@@ -1242,7 +1257,23 @@ static void mitm_close_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     recon_stop_arp_mitm();
+    recon_stop_arp_block();  // Block aktifse onu da durdur ve restore et
     mitm_destroy_overlay();
+}
+
+static void mitm_block_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    if (recon_is_arp_block_active()) {
+        // Aktifse durdur — restore otomatik yapılır
+        recon_stop_arp_block();
+    } else {
+        // MITM aktifse önce durdur
+        if (recon_is_arp_mitm_active()) recon_stop_arp_mitm();
+        // Block başlat
+        recon_request_arp_block(mitm_victim_ip, mitm_victim_mac,
+                                 mitm_gw_ip,    mitm_gw_mac);
+    }
 }
 
 static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
@@ -1329,8 +1360,9 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_pos(mitm_lbl_stats, 6, 4);
 
     
+    // START/STOP MITM butonu — daraltıldı, Block için yer açıldı
     mitm_btn_startstop = lv_button_create(mitm_overlay);
-    lv_obj_set_size(mitm_btn_startstop, 380, 44);
+    lv_obj_set_size(mitm_btn_startstop, 185, 44);
     lv_obj_set_pos(mitm_btn_startstop, 15, 190);
     lv_obj_set_style_bg_color(mitm_btn_startstop, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_color(mitm_btn_startstop, G, 0);
@@ -1340,9 +1372,25 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
 
     mitm_lbl_btn = lv_label_create(mitm_btn_startstop);
     lv_label_set_text(mitm_lbl_btn, "START MITM");
-    lv_obj_set_style_text_font(mitm_lbl_btn, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(mitm_lbl_btn, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(mitm_lbl_btn, G, 0);
     lv_obj_center(mitm_lbl_btn);
+
+    // BLOCK CONN. butonu
+    mitm_btn_block = lv_button_create(mitm_overlay);
+    lv_obj_set_size(mitm_btn_block, 185, 44);
+    lv_obj_set_pos(mitm_btn_block, 210, 190);
+    lv_obj_set_style_bg_color(mitm_btn_block, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(mitm_btn_block, lv_color_hex(0xFF9900), 0);
+    lv_obj_set_style_border_width(mitm_btn_block, 2, 0);
+    lv_obj_set_style_radius(mitm_btn_block, 6, 0);
+    lv_obj_add_event_cb(mitm_btn_block, mitm_block_cb, LV_EVENT_CLICKED, nullptr);
+
+    mitm_lbl_block = lv_label_create(mitm_btn_block);
+    lv_label_set_text(mitm_lbl_block, "BLOCK CONN.");
+    lv_obj_set_style_text_font(mitm_lbl_block, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(mitm_lbl_block, lv_color_hex(0xFF9900), 0);
+    lv_obj_center(mitm_lbl_block);
 
     
     static lv_point_precise_t sep2_pts[2] = {{10, 242}, {400, 242}};

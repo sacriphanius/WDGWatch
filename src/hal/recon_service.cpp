@@ -2428,3 +2428,36 @@ bool recon_is_arp_mitm_active(void) {
 void recon_arp_mitm_get_stats(ArpMitmStats* out) {
     arp_mitm_get_stats(out);
 }
+
+void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
+                              const char* gateway_ip, const char* gateway_mac) {
+    ArpMitmConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
+
+    // IP parse
+    sscanf(victim_ip,  "%hhu.%hhu.%hhu.%hhu",
+           &cfg.victim_ip[0],  &cfg.victim_ip[1],
+           &cfg.victim_ip[2],  &cfg.victim_ip[3]);
+    sscanf(gateway_ip, "%hhu.%hhu.%hhu.%hhu",
+           &cfg.gateway_ip[0], &cfg.gateway_ip[1],
+           &cfg.gateway_ip[2], &cfg.gateway_ip[3]);
+
+    // MAC parse
+    unsigned int m[6];
+    if (sscanf(victim_mac, "%x:%x:%x:%x:%x:%x",
+               &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
+        for (int i=0;i<6;i++) cfg.victim_mac[i]=(uint8_t)m[i];
+    if (sscanf(gateway_mac,"%x:%x:%x:%x:%x:%x",
+               &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
+        for (int i=0;i<6;i++) cfg.gateway_mac[i]=(uint8_t)m[i];
+
+    arp_block_start(cfg);
+}
+
+void recon_stop_arp_block(void) {
+    arp_block_stop();
+}
+
+bool recon_is_arp_block_active(void) {
+    return arp_block_is_active();
+}

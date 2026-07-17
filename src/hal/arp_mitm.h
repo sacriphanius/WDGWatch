@@ -24,4 +24,10 @@ void     arp_mitm_start(const ArpMitmConfig& cfg);
 void     arp_mitm_stop(void);
 bool     arp_mitm_is_active(void);
 void     arp_mitm_get_stats(ArpMitmStats* out);
-void     arp_mitm_loop(void);  
+void     arp_mitm_loop(void);
+
+// Block modu: ARP poisoning devam eder ama paketler iletilmez (internet kesilir)
+void     arp_block_start(const ArpMitmConfig& cfg);
+void     arp_block_stop(void);
+bool     arp_block_is_active(void);
+void     arp_block_restore(void);  // ARP önbelleğini restore et, internet geri gelsin
