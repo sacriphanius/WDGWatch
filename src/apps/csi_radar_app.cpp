@@ -303,6 +303,7 @@ static void start_rescan() {
     esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
     current_wifi_channel = ch;
     
+    esp_wifi_set_ps(WIFI_PS_NONE);
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
@@ -320,6 +321,7 @@ static void restore_csi_promiscuous() {
     esp_wifi_set_channel(target_ch, WIFI_SECOND_CHAN_NONE);
     current_wifi_channel = target_ch;
 
+    esp_wifi_set_ps(WIFI_PS_NONE);
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
@@ -784,7 +786,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     }
     WiFi.scanDelete();
 
-    
+    esp_wifi_set_ps(WIFI_PS_NONE);
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);

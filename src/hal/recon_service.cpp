@@ -1239,10 +1239,14 @@ static void poll_beacon_spam(void) {
 }
 
 static const char* oui_vendor(const uint8_t* mac) {
+    if (mac[0] & 0x02) {
+        return "Private MAC";
+    }
     char oui[9];
     snprintf(oui, sizeof(oui), "%02X:%02X:%02X", mac[0], mac[1], mac[2]);
     struct OuiEntry { const char* prefix; const char* name; };
     static const OuiEntry db[] = {
+        // Cameras / Surveillance
         {"44:A6:42","Hikvision"},{"70:B3:17","Hikvision"},{"9C:14:63","Hikvision"},
         {"BC:AD:28","Hikvision"},{"E4:58:B8","Hikvision"},{"CC:2D:83","Hikvision"},
         {"00:0B:3F","Dahua"},    {"3C:EF:8C","Dahua"},    {"54:4A:16","Dahua"},
@@ -1251,10 +1255,92 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"D4:A6:51","Tuya"},     {"18:69:D8","Tuya"},     {"84:E1:53","Tuya"},
         {"EC:71:DB","Reolink"},  {"F4:DE:AF","Reolink"},
         {"2C:AA:8E","Wyze"},     {"A4:DA:22","Wyze"},
-        {"50:C7:BF","TP-Link"},  {"98:DE:D0","TP-Link"},  {"D8:07:B6","TP-Link"},
         {"B0:F1:EC","Xiongmai"}, {"00:12:12","Xiongmai"},
+        // Espressif (IoT)
+        {"24:6F:28","Espressif"},{"D8:3A:DD","Espressif"},{"48:3F:DA","Espressif"},
+        {"7C:9E:BD","Espressif"},{"8C:AA:B5","Espressif"},{"A0:20:A6","Espressif"},
+        {"A4:CF:12","Espressif"},{"C0:49:EF","Espressif"},{"C4:4F:33","Espressif"},
+        {"E0:5A:1B","Espressif"},{"E8:9F:6D","Espressif"},{"E8:DB:84","Espressif"},
+        // Raspberry Pi
+        {"DC:A6:32","Raspberry Pi"},{"B8:27:EB","Raspberry Pi"},{"E4:5F:01","Raspberry Pi"},
+        {"2C:CF:67","Raspberry Pi"},
+        // Network Equipment
+        {"50:C7:BF","TP-Link"},  {"98:DE:D0","TP-Link"},  {"D8:07:B6","TP-Link"},
+        {"00:14:D1","Trendnet"}, {"00:1F:3F","Netgear"},  {"00:24:B2","Netgear"},
+        {"C0:3F:0E","Netgear"},  {"00:18:0A","Cisco"},    {"00:1A:30","Cisco"},
+        {"00:23:04","Cisco"},    {"00:1B:11","D-Link"},   {"00:24:01","D-Link"},
+        {"00:18:F8","Linksys"},  {"00:23:69","Linksys"},  {"00:1A:2B","Asus"},
+        {"38:D5:47","Asus"},     {"D8:50:E6","Asus"},
+        // Major Consumer Tech
         {"18:3A:2D","Amazon"},   {"F0:27:65","Amazon"},   {"FC:65:DE","Amazon"},
-        {"B4:75:0E","Apple"},    {"98:01:A7","Apple"},
+        {"B4:75:0E","Apple"},    {"98:01:A7","Apple"},    {"00:03:93","Apple"},
+        {"00:0A:27","Apple"},    {"00:14:51","Apple"},    {"00:1E:52","Apple"},
+        {"04:26:65","Apple"},    {"0C:4D:E9","Apple"},    {"10:93:E9","Apple"},
+        {"14:10:9F","Apple"},    {"24:A0:74","Apple"},    {"34:15:9E","Apple"},
+        {"40:30:04","Apple"},    {"58:55:CA","Apple"},    {"68:AE:20","Apple"},
+        {"70:11:24","Apple"},    {"78:31:C1","Apple"},    {"84:29:99","Apple"},
+        {"90:27:E4","Apple"},    {"A4:5E:60","Apple"},    {"B8:09:8A","Apple"},
+        {"C8:1E:E7","Apple"},    {"E0:51:63","Apple"},    {"F0:18:98","Apple"},
+        {"FC:25:3F","Apple"},
+        {"00:00:F0","Samsung"},  {"00:07:AB","Samsung"},  {"00:12:47","Samsung"},
+        {"00:1F:CC","Samsung"},  {"14:BB:6E","Samsung"},  {"30:85:A9","Samsung"},
+        {"48:D7:05","Samsung"},  {"50:CC:F8","Samsung"},  {"80:92:9F","Samsung"},
+        {"90:18:7C","Samsung"},  {"A0:0B:BA","Samsung"},  {"B0:70:2D","Samsung"},
+        {"BC:47:60","Samsung"},  {"D4:61:9D","Samsung"},  {"E0:66:78","Samsung"},
+        {"FC:1D:43","Samsung"},
+        {"00:1A:11","Google"},   {"3C:5C:C4","Google"},   {"54:60:09","Google"},
+        {"64:16:66","Google"},   {"70:3D:15","Google"},   {"A4:77:33","Google"},
+        {"D8:24:BD","Google"},   {"E8:06:A6","Google"},   {"F8:0F:F9","Google"},
+        {"00:EC:0A","Xiaomi"},   {"1C:52:16","Xiaomi"},   {"28:6C:07","Xiaomi"},
+        {"38:A4:ED","Xiaomi"},   {"50:EC:50","Xiaomi"},   {"64:CC:2E","Xiaomi"},
+        {"7C:1D:D9","Xiaomi"},   {"8C:BE:BE","Xiaomi"},   {"9C:99:A0","Xiaomi"},
+        {"AC:C1:EE","Xiaomi"},   {"C8:0E:14","Xiaomi"},   {"F0:23:B9","Xiaomi"},
+        {"00:18:82","Huawei"},   {"24:9E:AB","Huawei"},   {"3C:CD:36","Huawei"},
+        {"4C:8B:EF","Huawei"},   {"5C:43:F6","Huawei"},   {"70:54:F5","Huawei"},
+        {"80:38:BC","Huawei"},   {"90:17:AC","Huawei"},   {"AC:85:3D","Huawei"},
+        {"CC:20:E8","Huawei"},   {"E4:35:18","Huawei"},   {"F4:5C:89","Huawei"},
+        // Computers & Chips (Intel, Realtek, Microsoft, etc.)
+        {"00:13:E8","Intel"},    {"00:15:00","Intel"},    {"00:1F:3C","Intel"},
+        {"18:5E:0F","Intel"},    {"28:16:AD","Intel"},    {"34:13:E8","Intel"},
+        {"48:89:E7","Intel"},    {"70:54:B4","Intel"},    {"80:86:F2","Intel"},
+        {"98:5A:EB","Intel"},    {"A4:4E:31","Intel"},    {"B4:2E:99","Intel"},
+        {"00:E0:4C","Realtek"},  {"52:54:00","Realtek"},  {"E0:CB:4E","Realtek"},
+        {"00:03:FF","Microsoft"},{"00:15:5D","Microsoft"},{"00:50:F2","Microsoft"},
+        {"00:08:02","Hewlett-P"},{"00:0F:20","Hewlett-P"},{"00:17:08","Hewlett-P"},
+        {"00:1A:4B","Hewlett-P"},{"00:22:64","Hewlett-P"},{"00:14:22","Dell"},
+        {"00:1F:29","Dell"},     {"00:25:64","Dell"},     {"B8:CA:3A","Dell"},
+        {"00:12:FE","Lenovo"},   {"00:1A:6B","Lenovo"},   {"74:E1:B6","Lenovo"},
+        {"A4:17:31","Lenovo"},
+        // Motorola
+        {"00:0A:28","Motorola"}, {"00:14:9A","Motorola"},{"00:20:9E","Motorola"},
+        {"00:22:AA","Motorola"}, {"00:24:05","Motorola"},{"EC:8A:27","Motorola"},
+        {"A4:70:D6","Motorola"},
+        // Oppo / OnePlus
+        {"00:22:F6","Oppo"},     {"0C:A6:94","Oppo"},     {"1C:62:B6","Oppo"},
+        {"24:44:27","Oppo"},     {"34:0C:22","Oppo"},     {"3C:A5:81","Oppo"},
+        {"5C:E8:EB","Oppo"},     {"70:A8:E3","Oppo"},     {"90:4B:D1","Oppo"},
+        {"98:0C:A5","Oppo"},     {"FC:3F:7C","Oppo"},     {"E0:B9:4D","OnePlus"},
+        {"88:E7:A6","OnePlus"},  {"80:EA:96","OnePlus"},  {"90:B6:86","OnePlus"},
+        {"24:4B:03","OnePlus"},  {"10:D0:7A","OnePlus"},  {"94:65:2D","OnePlus"},
+        {"54:FA:3E","OnePlus"},
+        // Other Mobile/Hardware (LG, Sony, etc.)
+        {"00:1C:62","LG"},       {"00:1E:B2","LG"},       {"00:26:E2","LG"},
+        {"3C:BD:C5","LG"},       {"40:B0:FA","LG"},       {"58:A2:F5","LG"},
+        {"6C:D6:8A","LG"},       {"98:D6:BB","LG"},       {"A8:16:D0","LG"},
+        {"C4:36:6C","LG"},       {"00:01:4A","Sony"},     {"00:0A:D9","Sony"},
+        {"00:13:CF","Sony"},     {"00:1E:DC","Sony"},     {"00:24:EF","Sony"},
+        {"30:17:C8","Sony"},     {"70:9E:29","Sony"},     {"A8:E3:EE","Sony"},
+        {"C4:3A:35","Sony"},     {"FC:0F:E6","Sony"},
+        // Wireless Chips (Qualcomm, Broadcom, MediaTek)
+        {"00:03:7F","Qualcomm"}, {"00:25:CF","Qualcomm"}, {"0C:8D:DB","Qualcomm"},
+        {"40:0E:85","Qualcomm"}, {"44:A8:42","Qualcomm"}, {"5C:2E:59","Qualcomm"},
+        {"84:CF:BF","Qualcomm"}, {"9C:B1:0B","Qualcomm"}, {"A4:08:EA","Qualcomm"},
+        {"B0:10:41","Qualcomm"}, {"00:0A:F7","Broadcom"}, {"00:10:18","Broadcom"},
+        {"00:14:A8","Broadcom"}, {"00:1B:E9","Broadcom"}, {"14:30:C6","Broadcom"},
+        {"18:CF:5E","Broadcom"}, {"30:15:18","Broadcom"}, {"88:E3:AB","Broadcom"},
+        {"B8:E6:25","Broadcom"}, {"EC:1D:7F","Broadcom"}, {"00:0C:E7","MediaTek"},
+        {"1C:3B:F3","MediaTek"}, {"3C:33:00","MediaTek"}, {"74:4D:28","MediaTek"},
+        {"CC:3B:5F","MediaTek"},
         {nullptr, nullptr}
     };
     for (int i = 0; db[i].prefix; i++) {

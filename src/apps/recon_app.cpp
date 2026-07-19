@@ -2981,6 +2981,18 @@ static void led_ctrl_btn_cb(lv_event_t* e) {
     lv_obj_center(init_lbl);
 }
 
+static void arp_rescan_cb(lv_event_t *e) {
+    haptic_click();
+    lv_obj_t* btn = (lv_obj_t*)lv_event_get_target(e);
+    lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(btn));
+    lv_obj_delete(modal);
+    if (scr) lv_obj_invalidate(scr);
+
+    if (lbl_status) lv_label_set_text(lbl_status, "ARP SCANNING...");
+    lv_obj_set_style_text_color(lbl_status, G, 0);
+    recon_request_arp_scan();
+}
+
 static void arp_btn_cb(lv_event_t *e) {
     if (e) haptic_click();
     if (recon_is_arp_scanning()) {
@@ -3006,6 +3018,11 @@ static void arp_btn_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(close_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
     lv_obj_add_event_cb(close_btn, close_modal_cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* rescan_btn = lv_list_add_button(list, nullptr, LV_SYMBOL_REFRESH " [ RE-SCAN ]");
+    lv_obj_set_style_bg_color(rescan_btn, BG, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(rescan_btn, 0), G, 0);
+    lv_obj_add_event_cb(rescan_btn, arp_rescan_cb, LV_EVENT_CLICKED, nullptr);
 
     for (int i = 0; i < ac; i++) {
         const ArpDevice* d = recon_get_arp_device(i);

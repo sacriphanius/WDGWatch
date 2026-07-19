@@ -505,6 +505,8 @@ static void setup_routes(void) {
             }
             return 0;
         });
+        String filename = path.substring(path.lastIndexOf('/') + 1);
+        response->addHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
         req->send(response);
     });
 
