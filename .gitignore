@@ -5,6 +5,8 @@
 *.obj
 *.elf
 *.bin
+!web-flasher/firmware/*.bin
+
 *.map
 .DS_Store
 .cache/
