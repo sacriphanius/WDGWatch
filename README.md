@@ -19,7 +19,7 @@
 | 📟 DEDSEC // WEB FLASHER |
 | :---: |
 | **Flash or update WDGWatch firmware directly from your browser** |
-| [![CONNECT & FLASH](https://img.shields.io/badge/CONNECT%20%26%20FLASH%20NOW-005f6b?style=for-the-badge&logo=esphome&logoColor=00e5ff&labelColor=00151c)](https://sacriphanius.gitlab.io/scr-terninal/) |
+| [![CONNECT & FLASH](https://img.shields.io/badge/CONNECT%20%26%20FLASH%20NOW-005f6b?style=for-the-badge&logo=esphome&logoColor=00e5ff&labelColor=00151c)](https://sacriphanius.gitlab.io/scr-terminal/) |
 
 </div>
 
