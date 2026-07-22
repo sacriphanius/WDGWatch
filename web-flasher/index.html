@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCR Terminal Web Flasher</title>
+    <link rel="stylesheet" href="style.css?v=dedsec">
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+    <!-- Intrusion Boot Sequence Overlay -->
+    <div class="intro-overlay" id="intro-overlay">
+        <div class="intro-panel">
+            <h2 class="intro-title">DEDSEC // EXPLOIT.INJECTOR</h2>
+            <p class="intro-hint">Establish secure terminal uplink to active hardware.</p>
+            <button class="btn-primary intro-btn" id="start-btn">INITIALIZE UPLINK</button>
+            <div class="intro-console" id="intro-console" style="display: none;"></div>
+        </div>
+    </div>
+
+    <!-- Retro CRT Scanline overlays -->
+    <div class="scanline"></div>
+    <div class="scanbar"></div>
+    <div class="glow-bg"></div>
+
+    <!-- HUD Telemetry Elements -->
+    <div class="hud-item hud-top-left">SYS_PORT: STANDBY</div>
+    <div class="hud-item hud-top-right">BAUD_RATE: 115200</div>
+    <div class="hud-item hud-bottom-left">TARGET: TWATCH-ULTRA</div>
+    <div class="hud-item hud-bottom-right">SEC_AUTH: VERIFIED</div>
+
+    <main class="container">
+        <header class="header">
+            <div class="logo">SCR TERMINAL</div>
+            <span class="badge" id="version-badge">LOADING...</span>
+        </header>
+
+        <div class="dashboard-layout">
+            <!-- Left Column: Feature Matrix -->
+            <section class="matrix-card">
+                <div class="matrix-header">
+                    <span class="matrix-dot"></span>
+                    <span class="matrix-title">DEDSEC_DATABASE // FEATURE_MATRIX</span>
+                </div>
+                <div class="matrix-table-container">
+                    <table class="matrix-table">
+                        <thead>
+                            <tr>
+                                <th>FEATURE</th>
+                                <th>WATCH UI</th>
+                                <th>WEB UI</th>
+                                <th>BLE API</th>
+                                <th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>🕰️ Watchface &amp; System Info</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>status</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>📳 Haptic Feedback (DRV2605)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>haptic</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>☀️ AMOLED Brightness Slider</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>brightness</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🧭 Compass (BHI260AP Vector)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>compass</td>
+                                <td>Calibratable</td>
+                            </tr>
+                            <tr>
+                                <td>📍 GPS Location &amp; Sats</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>gps_on/off</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>📶 WiFi Recon (2.4GHz Scan)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_wifi</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 BLE Recon + AirTag Hunt</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_ble</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>⚡ WiFi Deauth (Target/Blackout)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>recon_deauth</td>
+                                <td>Working</td>
+                            </tr>
+                            <tr>
+                                <td>🕵️ Packet Sniffer &amp; Detect</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>sniffer_start</td>
+                                <td>Passive</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 SSID Beacon Spoofer</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Up to 15 SSIDs</td>
+                            </tr>
+                            <tr>
+                                <td>😈 Evil Twin AP Creator</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>evil_twin</td>
+                                <td>Basic AP</td>
+                            </tr>
+                            <tr>
+                                <td>🏷️ NFC Scan (ISO-14443A/NDEF)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>nfc_scan</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🔑 Mifare Classic Dict Attack</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>💳 EMV Contactless Card Reader</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🌌 LoRa MeshCore Node ("SCRW")</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>lora_send</td>
+                                <td>869.618 MHz</td>
+                            </tr>
+                            <tr>
+                                <td>🛜 Meshtastic Chat (LongFast)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>869.525 MHz</td>
+                            </tr>
+                            <tr>
+                                <td>📟 POCSAG Pager (FSK)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>RIC Code Input</td>
+                            </tr>
+                            <tr>
+                                <td>📻 Bruce Chat (FSK)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>—</td>
+                                <td>433/868/915</td>
+                            </tr>
+                            <tr>
+                                <td>🔐 LoRa Ed25519 Adverts</td>
+                                <td><span class="status-auto">⚙ AUTO</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Cryptographic</td>
+                            </tr>
+                            <tr>
+                                <td>👾 SCR-Bit Virtual Pet</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>pet_status</td>
+                                <td>0% Battery Idle</td>
+                            </tr>
+                            <tr>
+                                <td>📻 SX1262 Jammer + Countdown</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>rf_status</td>
+                                <td>Timer-Locked</td>
+                            </tr>
+                            <tr>
+                                <td>⚡ Tesla Port RF Signal</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>rf_tesla_send</td>
+                                <td>1-Pass Burst</td>
+                            </tr>
+                            <tr>
+                                <td>⌨️ BadUSB/BadBLE Keyboard</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>hid_status</td>
+                                <td>SCR-Keyboard</td>
+                            </tr>
+                            <tr>
+                                <td>🔒 Retro Boot Sequence</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Gesture Locked</td>
+                            </tr>
+                            <tr>
+                                <td>🕰️ Dynamic Timezone &amp; NTP</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Stable</td>
+                            </tr>
+                            <tr>
+                                <td>🎤 Audio Recorder (Mic to SD)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>16kHz Mono</td>
+                            </tr>
+                            <tr>
+                                <td>✈️ ADS-B Flight Radar (Live)</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>adsb.fi API / GPS</td>
+                            </tr>
+                            <tr>
+                                <td>🦋 Bit-Gotchi Recon Agent</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>PCAP → SD</td>
+                            </tr>
+                            <tr>
+                                <td>🎨 Dynamic Theme Engine</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td>theme</td>
+                                <td>No Reboot</td>
+                            </tr>
+                            <tr>
+                                <td>💡 Flashlight &amp; Timers</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Haptic Alarms</td>
+                            </tr>
+                            <tr>
+                                <td>🪧 LED Sign Controller</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>WiFi Broadc.</td>
+                            </tr>
+                            <tr>
+                                <td>🕵️‍♂️ BLE Whisper Pair Auditor</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Vulnerable Test</td>
+                            </tr>
+                            <tr>
+                                <td>📡 Wi-Fi CSI Human Radar</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Motion Detect</td>
+                            </tr>
+                            <tr>
+                                <td>🧭 Premium Chronograph Face</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Analog Layout</td>
+                            </tr>
+                            <tr>
+                                <td>📡 Deauth Radar Analyzer</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Forensic UI</td>
+                            </tr>
+                            <tr>
+                                <td>⚔️ ARP MitM Poisoner</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Active Spoof</td>
+                            </tr>
+                            <tr>
+                                <td>🏃‍♂️ Striker Watchface</td>
+                                <td><span class="status-yes">✔ YES</span></td>
+                                <td><span class="status-no">✖ NO</span></td>
+                                <td>—</td>
+                                <td>Digital Sports</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Interactive Terminal Simulator -->
+                <div class="matrix-terminal">
+                    <div class="terminal-header">
+                        <span class="terminal-module" id="term-module">WIFI_RECON // PROMISCUOUS_SNIFFER</span>
+                        <span class="terminal-status">LIVE_FEED</span>
+                    </div>
+                    <div class="terminal-body" id="term-body">
+                        <span class="terminal-prompt">DEDSEC@SCR_TERMINAL:~$ </span><span id="term-cmd">recon --wifi</span><br>
+                        <div id="term-logs"></div>
+                        <span class="terminal-cursor"></span>
+                    </div>
+                </div>
+                <!-- Glitch Hologram Logo -->
+                <div class="glitch-logo-container">
+                    <img src="logo.png" alt="SCR LOGO" class="glitch-logo">
+                </div>
+            </section>
+
+            <!-- Right Column: Flasher Panel -->
+            <section class="card">
+                <!-- Watch Dogs Boot Screen ASCII Logo -->
+                <pre class="ascii-logo">
+  ____  ____ ____  
+ / ___|/ ___|  _ \ 
+ \___ \\ |   | |_) |
+  ___) || |___| _ &lt; 
+ |____/ \____|_| \_\</pre>
+
+                <h1>FIRMWARE WEB INSTALLER</h1>
+                <p class="subtitle">Flash or update WDGWatch firmware directly from your browser.</p>
+
+                <div class="status-banner">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">SYSTEM STATUS: STANDBY / READY</span>
+                </div>
+
+                <div class="info-box">
+                    <h3>⚠️ BEFORE YOU BEGIN:</h3>
+                    <ul>
+                        <li>Connect your device using a high-quality USB-C cable.</li>
+                        <li>Use a browser that supports Web Serial API (Chrome, Edge, or Opera).</li>
+                        <li>Ensure no other program (PlatformIO, Arduino IDE) is holding the port.</li>
+                    </ul>
+                </div>
+
+                <div class="button-wrapper">
+                    <esp-web-install-button manifest="manifest.json">
+                        <button slot="activate" class="btn-primary">CONNECT & FLASH</button>
+                        <span slot="unsupported" class="unsupported-msg">Your browser does not support Web Serial API. Please use Google Chrome or MS Edge.</span>
+                    </esp-web-install-button>
+                </div>
+
+                <!-- Dynamic console output box -->
+                <div class="console-box">
+                    <div class="console-header">
+                        <span class="console-dot"></span>
+                        <span class="console-title">DEDSEC_CONSOLE // SYSTEM_LOG</span>
+                    </div>
+                    <div class="console-log">
+                        <div class="console-line">> INITIALIZING DEDSEC WEB INJECTOR...</div>
+                        <div class="console-line">> FIRMWARE: STANDBY</div>
+                        <div class="console-line">> WEB SERIAL INTERFACE: ACTIVE</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer>
+            <p>SCR Terminal Project &copy; 2026 | GPL-3.0 License</p>
+        </footer>
+    </main>
+
+    <script>
+        // Web Audio API Synthesizer for beeps and keyboard typing clicks
+        const AudioSynth = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            beep(freq, duration, type = 'sine', volume = 0.08) {
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + duration);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            },
+            click() {
+                this.init();
+                try {
+                    const bufferSize = this.ctx.sampleRate * 0.02; // 20ms
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+                    
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = 1000;
+                    filter.Q.value = 4;
+                    
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + 0.02);
+                    
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    noise.start();
+                } catch(e) {}
+            },
+            success() {
+                this.beep(880, 0.08, 'square', 0.03);
+                setTimeout(() => this.beep(1200, 0.22, 'square', 0.03), 100);
+            },
+            error() {
+                this.beep(140, 0.35, 'sawtooth', 0.12);
+            }
+        };
+
+        // Intrusion Boot Sequence Handler
+        const startBtn = document.getElementById('start-btn');
+        const introOverlay = document.getElementById('intro-overlay');
+        const introConsole = document.getElementById('intro-console');
+        const introHint = document.querySelector('.intro-hint');
+
+        const introLines = [
+            "CONNECTING TO COMPORT...",
+            "OVERRIDING CHIP SECURITY PROTOCOLS...",
+            "INJECTING DEDSEC PAYLOAD...",
+            "ESTABLISHING SECURE INJECTOR UPLINK...",
+            "ACCESS GRANTED. SYSTEM BREACH SUCCESSFUL."
+        ];
+
+        startBtn.addEventListener('click', () => {
+            AudioSynth.init();
+            startBtn.style.display = 'none';
+            introHint.style.display = 'none';
+            introConsole.style.display = 'block';
+
+            let lineIndex = 0;
+            function printLine() {
+                if (lineIndex < introLines.length) {
+                    const text = introLines[lineIndex];
+                    const lineDiv = document.createElement('div');
+                    lineDiv.className = 'intro-line';
+                    introConsole.appendChild(lineDiv);
+                    introConsole.scrollTop = introConsole.scrollHeight;
+
+                    let charIndex = 0;
+                    function typeChar() {
+                        if (charIndex < text.length) {
+                            lineDiv.innerText += text[charIndex];
+                            AudioSynth.click();
+                            charIndex++;
+                            setTimeout(typeChar, 20 + Math.random() * 20);
+                        } else {
+                            lineIndex++;
+                            AudioSynth.beep(600, 0.05, 'sine', 0.03);
+                            setTimeout(printLine, 400 + Math.random() * 200);
+                        }
+                    }
+                    typeChar();
+                } else {
+                    AudioSynth.success();
+                    setTimeout(() => {
+                        introOverlay.classList.add('fade-out');
+                        setTimeout(() => {
+                            introOverlay.remove();
+                        }, 800);
+                    }, 600);
+                }
+            }
+            printLine();
+        });
+
+        // Dynamically fetch and display the manifest version
+        const versionBadge = document.getElementById('version-badge');
+        fetch('manifest.json')
+            .then(res => res.json())
+            .then(data => {
+                versionBadge.innerText = data.version.toUpperCase() + ' STABLE';
+            })
+            .catch(() => {
+                versionBadge.innerText = 'V2.4.3 STABLE';
+            });
+
+        // Listen to ESP Web Tools installation events and print to console log
+        const button = document.querySelector('esp-web-install-button');
+        const consoleLog = document.querySelector('.console-log');
+        const statusText = document.querySelector('.status-text');
+        const statusIndicator = document.querySelector('.status-indicator');
+
+        function addLog(text, isError = false) {
+            const line = document.createElement('div');
+            line.className = 'console-line' + (isError ? ' error' : '');
+            line.innerText = `> ${text.toUpperCase()}`;
+            consoleLog.appendChild(line);
+            consoleLog.scrollTop = consoleLog.scrollHeight;
+            AudioSynth.click();
+        }
+
+        if (button) {
+            button.addEventListener('state-changed', (ev) => {
+                const state = ev.detail.state;
+                addLog(`SYS_STATE_CHANGED: ${state}`);
+                
+                switch(state) {
+                    case 'initializing':
+                        addLog('Connecting to device bootloader...');
+                        statusText.innerText = 'SYSTEM STATUS: INITIALIZING...';
+                        statusIndicator.className = 'status-indicator warning';
+                        AudioSynth.beep(500, 0.1, 'sine', 0.05);
+                        break;
+                    case 'connecting':
+                        addLog('Connection established. Syncing hardware...');
+                        statusText.innerText = 'SYSTEM STATUS: SYNCING...';
+                        statusIndicator.className = 'status-indicator warning';
+                        AudioSynth.beep(600, 0.1, 'sine', 0.05);
+                        break;
+                    case 'erasing':
+                        addLog('Erasing flash sectors on ESP32-S3...');
+                        statusText.innerText = 'SYSTEM STATUS: ERASING FLASH...';
+                        statusIndicator.className = 'status-indicator warning';
+                        AudioSynth.beep(400, 0.15, 'sawtooth', 0.03);
+                        break;
+                    case 'writing':
+                        addLog('Flashing firmware binaries... DO NOT DISCONNECT OR CLOSE THE PAGE!');
+                        statusText.innerText = 'SYSTEM STATUS: FLASHING FIRMWARE...';
+                        statusIndicator.className = 'status-indicator warning flashing';
+                        break;
+                    case 'finished':
+                        addLog('Firmware written successfully! Rebooting watch...');
+                        addLog('Device ready. Hack the planet.');
+                        statusText.innerText = 'SYSTEM STATUS: COMPLETED / READY';
+                        statusIndicator.className = 'status-indicator';
+                        AudioSynth.success();
+                        break;
+                    case 'error':
+                        addLog('ERROR: Installation failed. Check USB connection or port usage.', true);
+                        statusText.innerText = 'SYSTEM STATUS: INJECTION ERROR';
+                        statusIndicator.className = 'status-indicator error';
+                        AudioSynth.error();
+                        break;
+                }
+            });
+        }
+
+        // Live Simulated Terminal Feed
+        const terminalSequences = [
+            {
+                title: "WIFI_RECON // PROMISCUOUS_SNIFFER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ recon --wifi",
+                lines: [
+                    "[RECON] Starting Wi-Fi Promiscuous Scan...",
+                    "[RECON] Found AP: \"Target_AP_1\" [MAC: AA:BB:CC:11:22:33] on Ch 6 (RSSI: -68dBm)",
+                    "[RECON] Attacker Burst detected! OUI: Espressif - Triggering Deauth Hunter",
+                    "[RECON] Executing Targeted Deauth Blackout on Channel 1-13...",
+                    "[RECON] Packets sent: 1,420 | Forensic blips generated. Target offline."
+                ]
+            },
+            {
+                title: "ARP_MITM // ACTIVE_POISONER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ mitm --arp --target 192.168.1.104",
+                lines: [
+                    "[ARP_MITM] Gateway resolved: 192.168.1.1 [00:11:22:33:44:55]",
+                    "[ARP_MITM] Victim resolved: 192.168.1.104 [AA:BB:CC:DD:EE:FF]",
+                    "[ARP_MITM] Sending spoofed ARP replies... (Poisoning active)",
+                    "[ARP_MITM] Captured transit packet: DNS Query -> \"github.com\"",
+                    "[ARP_MITM] Captured transit packet: HTTP GET -> \"http://example.com/login\""
+                ]
+            },
+            {
+                title: "NFC_SCAN // MIFARE_KEY_CRACKER",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ nfc --scan --dict",
+                lines: [
+                    "[NFC] Initiating ISO-14443A card polling...",
+                    "[NFC] Found Mifare Classic 1K card! UID: 4A E9 8B 21 (SAK: 08)",
+                    "[NFC] Executing Dictionary Attack (Sector 0-15)... Keys tested: 480/2048",
+                    "[NFC] Key found: A0 B1 C2 D3 E4 F5 (Sector 3 - Key A)",
+                    "[NFC] Sector 3 data: [45 53 50 33 32 2D 53 33] (Decoded: \"ESP32-S3\")"
+                ]
+            },
+            {
+                title: "LORA_MESH // SCRW_NODE_CORE",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ mesh --node 0x5C8E",
+                lines: [
+                    "[LORA] Mesh Core initialized on 869.618 MHz.",
+                    "[LORA] Node ID: 0x5C8E (SCRW_EDITION)",
+                    "[LORA] Broadcast packet sent: \"PING\" [RSSI: -74 dBm, SNR: 8.5 dB]",
+                    "[LORA] Packet received from 0x2A12: \"ACK\" (Estimated Distance ~420m)",
+                    "[LORA] Mesh route stabilized. Active peers: 3"
+                ]
+            },
+            {
+                title: "CSI_RADAR // HUMAN_MOTION_DETECTOR",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ csi --radar --stream",
+                lines: [
+                    "[CSI] Wi-Fi Channel State Information stream active.",
+                    "[CSI] Subcarrier amplitude vectors computed: 64",
+                    "[CSI] Motion index: 0.12 (Static state - No vector shifts)",
+                    "[CSI] Motion index: 0.85 -> HUMAN MOTION DETECTED!",
+                    "[CSI] Triggering haptic feedback impulse (DRV2605: Click_Pattern)."
+                ]
+            },
+            {
+                title: "ADS_B // LIVE_FLIGHT_RADAR",
+                prompt: "DEDSEC@SCR_TERMINAL:~$ radar --flight --gps",
+                lines: [
+                    "[ADS_B] Polling adsb.fi API via current GPS coords...",
+                    "[ADS_B] Coordinates locked: 41.0082° N, 28.9784° E",
+                    "[ADS_B] Flight tracked: THY123 (Boeing 777) | Alt: 34,000 ft",
+                    "[ADS_B] Heading: 270° | Speed: 480 kt | Distance: 12.4 km",
+                    "[ADS_B] Plotting vector on Chronograph analog sub-dial."
+                ]
+            }
+        ];
+
+        let currentSequenceIndex = 0;
+        const termModule = document.getElementById('term-module');
+        const termCmd = document.getElementById('term-cmd');
+        const termLogs = document.getElementById('term-logs');
+        const termBody = document.getElementById('term-body');
+
+        function runTerminalSequence() {
+            const seq = terminalSequences[currentSequenceIndex];
+            
+            // Clear and set command
+            termModule.innerText = seq.title;
+            termCmd.innerText = "";
+            termLogs.innerHTML = "";
+            
+            // Type command
+            let charIndex = 0;
+            function typeCommand() {
+                if (charIndex < seq.prompt.split('~$ ')[1].length) {
+                    termCmd.innerText += seq.prompt.split('~$ ')[1][charIndex];
+                    charIndex++;
+                    setTimeout(typeCommand, 30 + Math.random() * 30);
+                } else {
+                    // Start printing lines
+                    setTimeout(() => printTerminalLines(seq.lines, 0), 400);
+                }
+            }
+            typeCommand();
+        }
+
+        function printTerminalLines(lines, index) {
+            if (index < lines.length) {
+                const line = document.createElement('div');
+                line.style.opacity = "0";
+                line.style.transition = "opacity 0.15s ease";
+                line.innerText = lines[index];
+                termLogs.appendChild(line);
+                termBody.scrollTop = termBody.scrollHeight;
+                
+                // Force layout reflow then show with transition
+                setTimeout(() => {
+                    line.style.opacity = "1";
+                    // Audio beep on line print (very quiet click)
+                    try { AudioSynth.click(); } catch(e){}
+                }, 10);
+
+                setTimeout(() => {
+                    printTerminalLines(lines, index + 1);
+                }, 600);
+            } else {
+                // Done printing sequence. Wait and move to next sequence.
+                setTimeout(() => {
+                    currentSequenceIndex = (currentSequenceIndex + 1) % terminalSequences.length;
+                    runTerminalSequence();
+                }, 2500); // Wait 2.5s before clearing to allow reading, making it a 5s loop total
+            }
+        }
+
+        // Delay initial terminal start until intro overlay is cleared
+        const checkIntro = setInterval(() => {
+            if (!document.getElementById('intro-overlay')) {
+                clearInterval(checkIntro);
+                setTimeout(runTerminalSequence, 500);
+            }
+        }, 300);
+    </script>
+</body>
+</html>

@@ -24,6 +24,5 @@ create_release.sh
 
 # Excluded directories
 firmwares/
-web-flasher/
-webflasher/
+
 

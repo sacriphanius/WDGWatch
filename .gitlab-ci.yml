@@ -1,0 +1,12 @@
+# GitLab Pages Deployment for Web Flasher
+
+pages:
+  stage: deploy
+  script:
+    - mkdir -p public
+    - cp -r web-flasher/* public/
+  artifacts:
+    paths:
+      - public
+  only:
+    - main
