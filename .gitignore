@@ -22,4 +22,8 @@ src/wifi_config.h
 serial_debug.log
 create_release.sh
 
+# Excluded directories
+firmwares/
+web-flasher/
+webflasher/
 
