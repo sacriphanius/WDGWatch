@@ -6,6 +6,7 @@
 *.elf
 *.bin
 !web-flasher/firmware/*.bin
+!firmware/*.bin
 
 *.map
 .DS_Store
