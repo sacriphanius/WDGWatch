@@ -1,3 +1,5 @@
+[![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
+
 # 📟 SCR Terminal (formerly WDGWatch) — LilyGO T-Watch Ultra Custom Firmware
 
 ```text
@@ -13,6 +15,7 @@
 ![Device](https://img.shields.io/badge/Hardware-T--Watch%20Ultra-blue?style=for-the-badge)
 ![Purpose](https://img.shields.io/badge/Purpose-Security%20%26%20Research-red?style=for-the-badge)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-green?style=for-the-badge)
+[![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
 
 <div align="center">
 
@@ -414,6 +417,7 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 ![Cihaz](https://img.shields.io/badge/Donan%C4%B1m-T--Watch%20Ultra-blue?style=for-the-badge)
 ![Amaç](https://img.shields.io/badge/Ama%C3%A7-G%C3%BCvenlik%20ve%20Ara%C5%9Ft%C4%B1rma-red?style=for-the-badge)
 ![Lisans](https://img.shields.io/badge/Lisans-GPL--3.0-green?style=for-the-badge)
+[![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
 
 <div align="center">
 
