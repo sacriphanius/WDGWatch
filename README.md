@@ -58,6 +58,7 @@ Leverages the onboard SX1262 transceiver to provide RF security research tools:
 ### 4. 🛜 WiFi Recon, BLE Hunting & Timezone Management
 *   **WiFi Sniffing & Deauth:** Scans 2.4GHz channels, lists active BSSIDs, displays RSSI, and allows targeting individual APs for authorized deauthentication or broad blackout tests **(Web UI)**.
 *   **BLE Tracker:** Searches for nearby Bluetooth Low Energy devices and actively checks manufacturer data payloads to flag Apple AirTags or other trackers **(Web UI)**.
+*   **GPS Wardriving Mode:** Automatically maps discovered Wi-Fi Access Points with real-time GPS coordinates, logging geographic location data directly to the SD card.
 *   **Dynamic Timezone Configuration:** WiFi menu includes a **CLOCK** button. When connected to WiFi, users can select from 38 global cities to configure the system timezone. Timezone is persisted in NVS and automatically triggers an NTP re-sync to apply local time offset and DST rules.
 
 ### 5. 🌌 Multi-Protocol LoRa & FSK Radio Integration
@@ -168,6 +169,10 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
     *   `beaconspam <ssids>` / `beaconspam stop` -> Flood area with fake SSIDs.
     *   `adsb start <lat> <lon>` / `adsb status` -> Track local aircraft.
     *   `ip_trc <target>` / `recon ip_trc <target>` -> Perform DNS resolution, Geo-IP lookup, and port scan. Logs auto-saved to SD card `/iptracer/tracing_X.csv`.
+    *   `wardriving start` / `wardriving stop` / `gps status` -> Enable or disable GPS wardriving AP logging.
+*   **HID & AirMouse:**
+    *   `airmouse start` / `airmouse stop` / `airmouse cal` -> Control mouse cursor using built-in IMU sensor.
+    *   `media <vol_up|vol_down|screenshot>` -> Send HID multimedia key signals.
 *   **LoRa & Radio:**
     *   `lora start [0:Mesh, 1:Meshtastic, 2:POCSAG, 3:Bruce]` / `lora stop` / `lora send <msg>`
     *   `lora history` -> Show last 20 received mesh/chat messages.
@@ -323,6 +328,9 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Compass Data (`compass`):** `{"cmd":"compass"}`
 *   **Enable GPS (`gps_on`):** `{"cmd":"gps_on"}`
 *   **Disable GPS (`gps_off`):** `{"cmd":"gps_off"}`
+*   **Start Wardriving (`gps_wardriving_start`):** `{"cmd":"gps_wardriving_start"}`
+*   **Stop Wardriving (`gps_wardriving_stop`):** `{"cmd":"gps_wardriving_stop"}`
+*   **GPS Wardriving Status (`gps_status`):** `{"cmd":"gps_status"}`
 *   **Sensor Telemetry (`sensor_data`):** `{"cmd":"sensor_data"}`
 
 ### 2. 👾 SCR-Bit Pet Commands
@@ -350,12 +358,20 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Save Script (`hid_save_script`):** `{"cmd":"hid_save_script", "params":{"path":"pay.txt","content":"STRING hello"}}`
 *   **Read Script (`hid_read_script`):** `{"cmd":"hid_read_script", "params":{"path":"pay.txt"}}`
 *   **Get HID Status (`hid_status`):** `{"cmd":"hid_status"}`
+*   **Start AirMouse (`hid_airmouse_start`):** `{"cmd":"hid_airmouse_start"}`
+*   **Stop AirMouse (`hid_airmouse_stop`):** `{"cmd":"hid_airmouse_stop"}`
+*   **Calibrate AirMouse (`hid_airmouse_calibrate`):** `{"cmd":"hid_airmouse_calibrate"}`
+*   **Media Key Control (`hid_media`):** `{"cmd":"hid_media", "params":{"action":"vol_up"}}` (action: `"vol_up"`, `"vol_down"`, `"screenshot"`)
+*   **Mouse Click (`hid_mouse_click`):** `{"cmd":"hid_mouse_click", "params":{"buttons":1}}`
+*   **Mouse Scroll (`hid_mouse_scroll`):** `{"cmd":"hid_mouse_scroll", "params":{"wheel":-1}}`
 
 ### 5. 🏷️ HF NFC Transceiver Commands
 *   **Start NFC Scan (`nfc_scan`):** `{"cmd":"nfc_scan"}`
 *   **Stop NFC Scan (`nfc_stop`):** `{"cmd":"nfc_stop"}`
 *   **Save Tag (`nfc_save`):** `{"cmd":"nfc_save"}`
 *   **List Tags (`nfc_list`):** `{"cmd":"nfc_list"}`
+*   **Select Next Tag (`nfc_select_next`):** `{"cmd":"nfc_select_next"}`
+*   **NFC Status (`nfc_status`):** `{"cmd":"nfc_status"}`
 *   **Delete Tag (`nfc_delete`):** `{"cmd":"nfc_delete", "params":{"idx":0}}`
 *   **Download Tag (`nfc_download`):** `{"cmd":"nfc_download", "params":{"idx":0}}`
 *   **Export Tags (`nfc_export`):** `{"cmd":"nfc_export"}`
@@ -382,6 +398,18 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **IP Tracer & Scanner (`recon_ip_trc`):** `{"cmd":"recon_ip_trc", "params":{"target":"google.com"}}`
 *   **ARP Scan Start (`recon_arp_start`):** `{"cmd":"recon_arp_start"}`
 *   **ARP Scan Results (`recon_arp_results`):** `{"cmd":"recon_arp_results"}`
+*   **Target IP Traffic Sniff (`recon_ip_sniff`):** `{"cmd":"recon_ip_sniff", "params":{"ip":"192.168.1.50"}}`
+*   **IP Sniff Results (`recon_ip_sniff_results`):** `{"cmd":"recon_ip_sniff_results"}`
+*   **Custom Beacon Spam (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
+
+### 8. 📁 Remote SD Card File Management Commands
+*   **List SD Directory (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`
+*   **Create SD Directory (`sd_mkdir`):** `{"cmd":"sd_mkdir", "params":{"path":"/newdir"}}`
+*   **Delete File/Directory (`sd_delete`):** `{"cmd":"sd_delete", "params":{"path":"/file.txt"}}`
+*   **Rename/Move File (`sd_rename`):** `{"cmd":"sd_rename", "params":{"old_path":"/old.txt", "new_path":"/new.txt"}}`
+*   **Copy File (`sd_copy`):** `{"cmd":"sd_copy", "params":{"src":"/a.txt", "dest":"/b.txt"}}`
+*   **Read File Content (`sd_read`):** `{"cmd":"sd_read", "params":{"path":"/file.txt"}}`
+*   **Write File Content (`sd_write`):** `{"cmd":"sd_write", "params":{"path":"/file.txt", "content":"hello"}}`
 
 ---
 
@@ -460,6 +488,7 @@ SX1262 alıcı-vericisini kullanarak güvenlik araştırması araçları sunar:
 ### 4. 🛜 WiFi Keşif, BLE Algılama ve Zaman Dilimi Yönetimi
 *   **WiFi Tarama & Deauth:** 2.4GHz kanallarını tarar, BSSID ve RSSI değerlerini listeler. Yetkili deauth veya genel sinyal karartma (blackout) testleri için hedef seçimini sağlar **(Web Arayüzü)**.
 *   **BLE Tracker:** Çevredeki Bluetooth Low Energy cihazlarını tarar ve Apple AirTag gibi takip cihazlarını tespit etmek için üretici veri paketlerini analiz eder **(Web Arayüzü)**.
+*   **GPS Wardriving Modu:** Tespit edilen Wi-Fi erişim noktalarını anlık GPS koordinatlarıyla eşleştirir ve coğrafi konum verilerini doğrudan SD karta kaydeder.
 *   **Dinamik Zaman Dilimi Ayarı (Saat Dilimi):** WiFi menüsünde **CLOCK** butonu eklenmiştir. Cihaz WiFi ağına bağlandığında aktifleşen bu buton, 38 farklı dünya şehrini içeren dokunmatik ve kaydırılabilir bir liste sunar. NVS'ye kaydedilir ve otomatik NTP senkronizasyonunu tetikler.
 
 ### 5. 🌌 Çoklu Protokol LoRa & FSK Radyo Entegrasyonu
@@ -569,6 +598,10 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
     *   `beaconspam <ssids>` / `beaconspam stop` -> Sahte SSID yayını başlatır.
     *   `adsb start <lat> <lon>` / `adsb status` -> Bölgedeki uçakları canlı takip eder.
     *   `ip_trc <hedef>` / `recon ip_trc <hedef>` -> DNS çözümleme, Geo-IP sorgulama ve port taraması gerçekleştirir. Raporlar SD kartta `/iptracer/tracing_X.csv` olarak kaydedilir.
+    *   `wardriving start` / `wardriving stop` / `gps status` -> GPS wardriving erişim noktası kaydını açar veya kapatır.
+*   **HID & AirMouse:**
+    *   `airmouse start` / `airmouse stop` / `airmouse cal` -> Dahili IMU sensörü ile fare imlecini kontrol eder.
+    *   `media <vol_up|vol_down|screenshot>` -> HID multimedya tuş sinyalleri gönderir.
 *   **LoRa ve Telsiz:**
     *   `lora start [0:Mesh, 1:Meshtastic, 2:POCSAG, 3:Bruce]` / `lora stop` / `lora send <mesaj>`
     *   `lora history` -> Son alınan 20 telsiz/sohbet mesajını gösterir.
@@ -724,6 +757,9 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Pusula Bilgisi (`compass`):** `{"cmd":"compass"}`
 *   **GPS Aç (`gps_on`):** `{"cmd":"gps_on"}`
 *   **GPS Kapat (`gps_off`):** `{"cmd":"gps_off"}`
+*   **Wardriving Başlat (`gps_wardriving_start`):** `{"cmd":"gps_wardriving_start"}`
+*   **Wardriving Durdur (`gps_wardriving_stop`):** `{"cmd":"gps_wardriving_stop"}`
+*   **GPS Wardriving Durumu (`gps_status`):** `{"cmd":"gps_status"}`
 *   **Sensör Telemetrisi (`sensor_data`):** `{"cmd":"sensor_data"}`
 
 ### 2. 👾 Sanal Pet Komutları
@@ -751,12 +787,20 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Script Kaydet (`hid_save_script`):** `{"cmd":"hid_save_script", "params":{"path":"pay.txt","content":"STRING hello"}}`
 *   **Script Oku (`hid_read_script`):** `{"cmd":"hid_read_script", "params":{"path":"pay.txt"}}`
 *   **HID Durumu (`hid_status`):** `{"cmd":"hid_status"}`
+*   **AirMouse Başlat (`hid_airmouse_start`):** `{"cmd":"hid_airmouse_start"}`
+*   **AirMouse Durdur (`hid_airmouse_stop`):** `{"cmd":"hid_airmouse_stop"}`
+*   **AirMouse Kalibre Et (`hid_airmouse_calibrate`):** `{"cmd":"hid_airmouse_calibrate"}`
+*   **Medya Tuş Kontrolü (`hid_media`):** `{"cmd":"hid_media", "params":{"action":"vol_up"}}` (action: `"vol_up"`, `"vol_down"`, `"screenshot"`)
+*   **Fare Tıklaması (`hid_mouse_click`):** `{"cmd":"hid_mouse_click", "params":{"buttons":1}}`
+*   **Fare Tekerlek Kaydırma (`hid_mouse_scroll`):** `{"cmd":"hid_mouse_scroll", "params":{"wheel":-1}}`
 
 ### 5. 🏷️ NFC Komutları
 *   **Kart Okuma Başlat (`nfc_scan`):** `{"cmd":"nfc_scan"}`
 *   **Kart Okumayı Durdur (`nfc_stop`):** `{"cmd":"nfc_stop"}`
 *   **Kartı Kaydet (`nfc_save`):** `{"cmd":"nfc_save"}`
 *   **Kartları Listele (`nfc_list`):** `{"cmd":"nfc_list"}`
+*   **Sonraki Kartı Seç (`nfc_select_next`):** `{"cmd":"nfc_select_next"}`
+*   **NFC Durumu (`nfc_status`):** `{"cmd":"nfc_status"}`
 *   **Kart Sil (`nfc_delete`):** `{"cmd":"nfc_delete", "params":{"idx":0}}`
 *   **Kart İndir (`nfc_download`):** `{"cmd":"nfc_download", "params":{"idx":0}}`
 *   **Flipper Dışa Aktarma (`nfc_export`):** `{"cmd":"nfc_export"}`
