@@ -51,7 +51,9 @@ static char mitm_log_buf[512]   = "AWAITING TRAFFIC...\n";
 // ── BLOCK GRP overlay değişkenleri ────────────────────────────────────────
 static lv_obj_t*  grp_sel_overlay = nullptr;
 static bool       grp_sel_checked[BLOCK_GRP_MAX] = {false};
-static int        grp_sel_count   = 0;  // ARP listesindeki toplam cihaz sayısı (cache)
+static int        grp_sel_count   = 0;
+// ARP tarama sonuçları MITM başlamadan önce buraya kopyalanır
+static ArpDevice  grp_arp_cache[BLOCK_GRP_MAX];
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_status = nullptr;
@@ -1376,22 +1378,19 @@ static void grp_start_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
 
-    int ac = recon_arp_count();
     ArpBlockTarget targets[BLOCK_GRP_MAX];
     int tcount = 0;
 
-    for (int i = 0; i < ac && i < BLOCK_GRP_MAX; i++) {
+    // grp_arp_cache kullan — MITM başladıktan sonra
+    // recon_arp_count() değişmiş olabilir
+    for (int i = 0; i < grp_sel_count; i++) {
         if (!grp_sel_checked[i]) continue;
-        const ArpDevice* d = recon_get_arp_device(i);
-        if (!d) continue;
 
-        // IP parse
-        sscanf(d->ip, "%hhu.%hhu.%hhu.%hhu",
+        sscanf(grp_arp_cache[i].ip, "%hhu.%hhu.%hhu.%hhu",
                &targets[tcount].victim_ip[0], &targets[tcount].victim_ip[1],
                &targets[tcount].victim_ip[2], &targets[tcount].victim_ip[3]);
-        // MAC parse
         unsigned int m[6];
-        if (sscanf(d->mac, "%x:%x:%x:%x:%x:%x",
+        if (sscanf(grp_arp_cache[i].mac, "%x:%x:%x:%x:%x:%x",
                    &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
             for (int j = 0; j < 6; j++) targets[tcount].victim_mac[j] = (uint8_t)m[j];
         tcount++;
@@ -1436,10 +1435,10 @@ static void grp_block_select_overlay(void) {
         return;
     }
 
-    int ac = recon_arp_count();
-    if (ac == 0) return;
+    // grp_arp_cache kullan — bu cache mitm_open_overlay'de
+    // MITM başlamadan önce doldurulur
+    if (grp_sel_count == 0) return;
 
-    grp_sel_count = ac < BLOCK_GRP_MAX ? ac : BLOCK_GRP_MAX;
     // Seçimleri sıfırla
     memset(grp_sel_checked, 0, sizeof(grp_sel_checked));
 
@@ -1516,8 +1515,8 @@ static void grp_block_select_overlay(void) {
     lv_obj_set_scrollbar_mode(list_panel, LV_SCROLLBAR_MODE_AUTO);
 
     for (int i = 0; i < grp_sel_count; i++) {
-        const ArpDevice* d = recon_get_arp_device(i);
-        if (!d) continue;
+        // grp_arp_cache kullan — canlı ARP listesi MITM başladıktan sonra değişmiş olabilir
+        const ArpDevice* d = &grp_arp_cache[i];
 
         lv_obj_t* row = lv_obj_create(list_panel);
         lv_obj_set_size(row, 370, 36);
@@ -1737,9 +1736,22 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
 
     
+    // ── ARP Listesini Group Block için Cache'e Kopyala ─────────────────────
+    // Bu noktada recon_arp_count() hala tam listeyi içeriyor.
+    // recon_request_arp_mitm() WiFi modunu değiştirebileceğinden
+    // MITM başlamadan ÖNCE snapshot'ı alıyoruz.
+    {
+        int ac = recon_arp_count();
+        grp_sel_count = ac < BLOCK_GRP_MAX ? ac : BLOCK_GRP_MAX;
+        memset(grp_arp_cache, 0, sizeof(grp_arp_cache));
+        for (int i = 0; i < grp_sel_count; i++) {
+            const ArpDevice* dev = recon_get_arp_device(i);
+            if (dev) grp_arp_cache[i] = *dev;
+        }
+    }
+
     mitm_update_timer = lv_timer_create(mitm_update_cb, 800, nullptr);
 
-    
     recon_request_arp_mitm(vic_ip, vic_mac, gw_ip, gw_mac);
 }
 
