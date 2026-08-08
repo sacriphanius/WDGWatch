@@ -57,6 +57,9 @@ bool recon_is_sniffing(void);
 bool recon_is_evil_twin(void);
 bool recon_is_beacon_spamming(void);
 bool recon_is_deauth_detecting(void);
+void recon_set_deauth_shield(bool enable);
+bool recon_is_deauth_shield_active(void);
+uint32_t recon_get_deauth_shield_frames(void);
 
 int recon_sniffer_packet_count(void);
 int recon_deauth_detect_count(void);

@@ -139,6 +139,8 @@ static lv_obj_t* deauth_channel_bars[13] = {};
 static lv_obj_t* deauth_channel_bg_bars[13] = {};
 static lv_obj_t* deauth_terminal_panel = nullptr;
 static lv_obj_t* deauth_terminal_lbl = nullptr;
+static lv_obj_t* deauth_btn_shield = nullptr;
+static lv_obj_t* deauth_lbl_shield = nullptr;
 
 struct AdsbColumnState {
     char flight[16];
@@ -525,6 +527,23 @@ static void deauth_radar_close_cb(lv_event_t *e) {
     deauth_radar_destroy_overlay();
 }
 
+static void deauth_radar_shield_toggle_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    bool cur = recon_is_deauth_shield_active();
+    recon_set_deauth_shield(!cur);
+    if (deauth_lbl_shield && deauth_btn_shield) {
+        if (!cur) {
+            lv_label_set_text(deauth_lbl_shield, "[ SHIELD: ACTIVE ]");
+            lv_obj_set_style_text_color(deauth_lbl_shield, lv_color_hex(0x00FF66), 0);
+            lv_obj_set_style_border_color(deauth_btn_shield, lv_color_hex(0x00FF66), 0);
+        } else {
+            lv_label_set_text(deauth_lbl_shield, "[ SHIELD: PASSIVE ]");
+            lv_obj_set_style_text_color(deauth_lbl_shield, lv_color_hex(0x888888), 0);
+            lv_obj_set_style_border_color(deauth_btn_shield, lv_color_hex(0x555555), 0);
+        }
+    }
+}
+
 static void deauth_radar_destroy_overlay(void) {
     if (deauth_radar_timer) {
         lv_timer_delete(deauth_radar_timer);
@@ -537,6 +556,8 @@ static void deauth_radar_destroy_overlay(void) {
     deauth_radar_title = nullptr;
     deauth_terminal_panel = nullptr;
     deauth_terminal_lbl = nullptr;
+    deauth_btn_shield = nullptr;
+    deauth_lbl_shield = nullptr;
     for (int i = 0; i < DEAUTH_SWEEP_TRAILS; i++) {
         deauth_radar_sweep_lines[i] = nullptr;
     }
@@ -610,14 +631,14 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_clear_flag(deauth_radar_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
     deauth_radar_title = lv_label_create(deauth_radar_overlay);
-    lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR DETECT ]");
+    lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR ]");
     lv_obj_set_style_text_font(deauth_radar_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(deauth_radar_title, G, 0);
-    lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
+    lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_LEFT, SAFE_LEFT + 5, SAFE_TOP + 8);
 
     lv_obj_t* btn_close = lv_button_create(deauth_radar_overlay);
-    lv_obj_set_size(btn_close, 90, 36);
-    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 90, SAFE_TOP + 2);
+    lv_obj_set_size(btn_close, 80, 36);
+    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 80, SAFE_TOP + 2);
     lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
     lv_obj_set_style_border_width(btn_close, 1, 0);
@@ -737,7 +758,7 @@ static void deauth_radar_open_overlay(void) {
         lv_obj_set_pos(clbl, X_start + idx * 13 - 2, Y_bottom + 4);
     }
 
-    static lv_point_precise_t div_pts[2] = {{10, 250}, {400, 250}};
+    static lv_point_precise_t div_pts[2] = {{10, 246}, {400, 246}};
     lv_obj_t* div_line = lv_line_create(deauth_radar_overlay);
     lv_line_set_points(div_line, div_pts, 2);
     lv_obj_set_style_line_color(div_line, D, 0);
@@ -747,14 +768,17 @@ static void deauth_radar_open_overlay(void) {
     lv_label_set_text(term_hdr, "[ DETECTED ATTACK LOGS ]");
     lv_obj_set_style_text_font(term_hdr, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(term_hdr, G, 0);
-    lv_obj_set_pos(term_hdr, 15, 255);
+    lv_obj_set_pos(term_hdr, 15, 250);
 
     deauth_terminal_panel = lv_obj_create(deauth_radar_overlay);
-    lv_obj_set_size(deauth_terminal_panel, 390, 210);
-    lv_obj_set_pos(deauth_terminal_panel, 10, 280);
-    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_size(deauth_terminal_panel, 390, 172);
+    lv_obj_set_pos(deauth_terminal_panel, 10, 270);
+    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x050505), 0);
     lv_obj_set_style_bg_opa(deauth_terminal_panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(deauth_terminal_panel, 0, 0);
+    lv_obj_set_style_border_color(deauth_terminal_panel, lv_color_hex(0x005522), 0);
+    lv_obj_set_style_border_width(deauth_terminal_panel, 1, 0);
+    lv_obj_set_style_radius(deauth_terminal_panel, 6, 0);
+    lv_obj_set_style_pad_all(deauth_terminal_panel, 6, 0);
     lv_obj_set_scrollbar_mode(deauth_terminal_panel, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_scroll_dir(deauth_terminal_panel, LV_DIR_VER);
 
@@ -765,6 +789,21 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_set_width(deauth_terminal_lbl, 370);
     lv_label_set_long_mode(deauth_terminal_lbl, LV_LABEL_LONG_WRAP);
     lv_label_set_text(deauth_terminal_lbl, "INITIALIZING RADAR MONITORING...");
+
+    deauth_btn_shield = lv_button_create(deauth_radar_overlay);
+    lv_obj_set_size(deauth_btn_shield, 240, 38);
+    lv_obj_set_pos(deauth_btn_shield, (410 - 240) / 2, 448);
+    lv_obj_set_style_bg_color(deauth_btn_shield, lv_color_hex(0x000000), 0);
+    bool shield_on = recon_is_deauth_shield_active();
+    lv_obj_set_style_border_color(deauth_btn_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x555555), 0);
+    lv_obj_set_style_border_width(deauth_btn_shield, 1, 0);
+    lv_obj_set_style_radius(deauth_btn_shield, 8, 0);
+    lv_obj_add_event_cb(deauth_btn_shield, deauth_radar_shield_toggle_cb, LV_EVENT_CLICKED, nullptr);
+    deauth_lbl_shield = lv_label_create(deauth_btn_shield);
+    lv_label_set_text(deauth_lbl_shield, shield_on ? "[ SHIELD: ACTIVE ]" : "[ SHIELD: PASSIVE ]");
+    lv_obj_set_style_text_color(deauth_lbl_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x888888), 0);
+    lv_obj_set_style_text_font(deauth_lbl_shield, &lv_font_montserrat_14, 0);
+    lv_obj_center(deauth_lbl_shield);
 
     deauth_radar_timer = lv_timer_create(deauth_radar_timer_cb, 50, nullptr);
 }
@@ -828,6 +867,15 @@ static void deauth_radar_update_overlay(void) {
 
     char term_buf[2048] = "";
     int term_pos = 0;
+    bool s_active = recon_is_deauth_shield_active();
+    uint32_t s_frames = recon_get_deauth_shield_frames();
+
+    if (s_active) {
+        term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
+            "#00FF66 [SHIELD ACTIVE] Re-Auth Defending (%lu pkts)#\n",
+            (unsigned long)s_frames);
+    }
+
     if (ec == 0) {
         term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
             "SYSTEM ACTIVE - MONITORING CHANNELS 1-13\n"

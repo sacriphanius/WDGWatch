@@ -76,6 +76,13 @@ static int sniffer_channel = 0;
 static int sniffer_packets = 0;
 static int deauth_detected_count = 0;
 
+static volatile bool deauth_shield_active = false;
+static uint32_t deauth_shield_frames_sent = 0;
+static uint32_t deauth_shield_channel_lock_ms = 0;
+static uint8_t  deauth_shield_locked_channel = 0;
+
+static void send_reauth_response(const uint8_t* bssid, const uint8_t* client);
+
 struct DeauthEvent {
     uint8_t src[6];
     uint8_t dst[6];
@@ -1021,6 +1028,13 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             deauth_log_index = (deauth_log_index + 1) % MAX_DEAUTH_EVENTS;
             if (deauth_log_count < MAX_DEAUTH_EVENTS) deauth_log_count++;
             deauth_log_pending = true;
+
+            // ACTIVE COUNTER-MEASURE: If Shield is active, lock on attack channel and inject Re-Auth frames
+            if (deauth_shield_active && !evx.is_broadcast) {
+                deauth_shield_channel_lock_ms = now;
+                deauth_shield_locked_channel = ch;
+                send_reauth_response(ev.bssid, ev.dst);
+            }
         } else {
             
             
@@ -1140,22 +1154,99 @@ static void start_sniffer(int ch) {
     state = RECON_SNIFFING;
 }
 
+static void send_reauth_response(const uint8_t* bssid, const uint8_t* client) {
+    // 802.11 Authentication Frame (Algorithm: Open System, Seq: 2, Status: Successful)
+    uint8_t auth_resp[30] = {
+        0xB0, 0x00,                         // Frame Control: Auth
+        0x00, 0x00,                         // Duration
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Destination (Client)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Source (AP BSSID)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // BSSID
+        0x00, 0x00,                         // Sequence Control
+        0x00, 0x00,                         // Auth Algorithm: Open (0x0000)
+        0x02, 0x00,                         // Auth Seq Number: 2
+        0x00, 0x00                          // Status Code: Successful (0x0000)
+    };
+    memcpy(auth_resp + 4,  client, 6);
+    memcpy(auth_resp + 10, bssid,  6);
+    memcpy(auth_resp + 16, bssid,  6);
+
+    uint16_t seq = random(0, 4096);
+    auth_resp[22] = (seq >> 4) & 0xFF;
+    auth_resp[23] = ((seq & 0x0F) << 4);
+
+    esp_wifi_80211_tx(WIFI_IF_AP, auth_resp, sizeof(auth_resp), false);
+    deauth_shield_frames_sent++;
+
+    // 802.11 Association Response (Status: Successful, AID: 1, Supported Rates)
+    uint8_t assoc_resp[32] = {
+        0x10, 0x00,                         // Frame Control: Assoc Resp
+        0x00, 0x00,                         // Duration
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Destination (Client)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Source (AP BSSID)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // BSSID
+        0x00, 0x00,                         // Sequence Control
+        0x11, 0x04,                         // Capability Info
+        0x00, 0x00,                         // Status Code: Successful
+        0x01, 0xC0                          // AID: 1
+    };
+    memcpy(assoc_resp + 4,  client, 6);
+    memcpy(assoc_resp + 10, bssid,  6);
+    memcpy(assoc_resp + 16, bssid,  6);
+    assoc_resp[22] = (seq >> 4) & 0xFF;
+    assoc_resp[23] = ((seq & 0x0F) << 4);
+
+    esp_wifi_80211_tx(WIFI_IF_AP, assoc_resp, sizeof(assoc_resp), false);
+    deauth_shield_frames_sent++;
+}
+
 static void poll_sniffer(void) {
+    uint32_t now = millis();
+    // If shield locked onto an active attack channel, hold position for 3 seconds before resuming hop
+    if (deauth_shield_channel_lock_ms > 0) {
+        if (now - deauth_shield_channel_lock_ms < 3000) {
+            return;
+        } else {
+            deauth_shield_channel_lock_ms = 0;
+            deauth_shield_locked_channel = 0;
+        }
+    }
+
     if (!sniffer_hopping) return;
-    if (millis() - sniffer_hop_time > 200) {
+    if (now - sniffer_hop_time > 200) {
         sniffer_channel++;
         if (sniffer_channel > 13) sniffer_channel = 1;
         esp_wifi_set_channel(sniffer_channel, WIFI_SECOND_CHAN_NONE);
-        sniffer_hop_time = millis();
+        sniffer_hop_time = now;
     }
+}
+
+void recon_set_deauth_shield(bool enable) {
+    deauth_shield_active = enable;
+    if (!enable) {
+        deauth_shield_channel_lock_ms = 0;
+        deauth_shield_locked_channel = 0;
+    }
+    Serial.printf("[RECON] Deauth Shield: %s\n", enable ? "ENABLED (ACTIVE DEFENSE)" : "DISABLED");
+}
+
+bool recon_is_deauth_shield_active(void) {
+    return deauth_shield_active;
+}
+
+uint32_t recon_get_deauth_shield_frames(void) {
+    return deauth_shield_frames_sent;
 }
 
 static void start_deauth_detect(void) {
     was_web_server_active = web_server_is_active();
     Serial.println("[RECON] Deauth detector starting");
     recon_clear_deauth_events();
+    deauth_shield_frames_sent = 0;
+    deauth_shield_channel_lock_ms = 0;
+    deauth_shield_locked_channel = 0;
     WiFi.softAPdisconnect(true);
-    WiFi.mode(WIFI_STA);
+    WiFi.mode(WIFI_AP_STA);
     WiFi.disconnect();
     esp_wifi_set_promiscuous(true);
     esp_wifi_set_promiscuous_rx_cb(promisc_cb);
