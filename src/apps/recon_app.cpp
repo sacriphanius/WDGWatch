@@ -1543,6 +1543,7 @@ static void grp_timer_cb(lv_timer_t*) {
         }
     } else if (grp_scan_triggered) {
         grp_scan_triggered = false;
+        haptic_success();
         grp_overlay_refresh_list();
     }
 }
@@ -3911,12 +3912,15 @@ void recon_app_update(void) {
         arp_scan_was_running = true;
     } else if (arp_scan_was_running) {
         arp_scan_was_running = false;
-        int ac = recon_arp_count();
-        if (ac > 0) {
-            arp_btn_cb(nullptr);
-        } else {
-            if (lbl_status) lv_label_set_text(lbl_status, "ARP: NO HOSTS FOUND");
-            lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0);
+        // Eğer Group Block overlay açıksa başa atma, kendi ekranında kalsın!
+        if (!grp_overlay) {
+            int ac = recon_arp_count();
+            if (ac > 0) {
+                arp_btn_cb(nullptr);
+            } else {
+                if (lbl_status) lv_label_set_text(lbl_status, "ARP: NO HOSTS FOUND");
+                lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0);
+            }
         }
     }
 
