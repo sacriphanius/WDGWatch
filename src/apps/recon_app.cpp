@@ -39,12 +39,19 @@ static lv_obj_t*   mitm_btn_startstop   = nullptr;
 static lv_obj_t*   mitm_lbl_btn         = nullptr;
 static lv_obj_t*   mitm_btn_block       = nullptr;
 static lv_obj_t*   mitm_lbl_block       = nullptr;
+static lv_obj_t*   mitm_btn_block_grp   = nullptr;
+static lv_obj_t*   mitm_lbl_block_grp   = nullptr;
 static lv_timer_t* mitm_update_timer    = nullptr;
 static char mitm_victim_ip[16]  = "";
 static char mitm_victim_mac[18] = "";
 static char mitm_gw_ip[16]      = "";
 static char mitm_gw_mac[18]     = "";
 static char mitm_log_buf[512]   = "AWAITING TRAFFIC...\n";
+
+// ── BLOCK GRP overlay değişkenleri ────────────────────────────────────────
+static lv_obj_t*  grp_sel_overlay = nullptr;
+static bool       grp_sel_checked[BLOCK_GRP_MAX] = {false};
+static int        grp_sel_count   = 0;  // ARP listesindeki toplam cihaz sayısı (cache)
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_status = nullptr;
@@ -1219,8 +1226,10 @@ static void mitm_destroy_overlay(void) {
     mitm_lbl_log       = nullptr;
     mitm_btn_startstop = nullptr;
     mitm_lbl_btn       = nullptr;
-    mitm_btn_block     = nullptr;
-    mitm_lbl_block     = nullptr;
+    mitm_btn_block       = nullptr;
+    mitm_lbl_block       = nullptr;
+    mitm_btn_block_grp   = nullptr;
+    mitm_lbl_block_grp   = nullptr;
 }
 
 static void mitm_update_cb(lv_timer_t*) {
@@ -1277,6 +1286,18 @@ static void mitm_update_cb(lv_timer_t*) {
         lv_obj_set_style_border_color(mitm_btn_block,
             block_on ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0);
     }
+
+    // Group Block butonu durumu
+    bool grp_on = recon_is_arp_block_grp_active();
+    if (mitm_lbl_block_grp) {
+        lv_label_set_text(mitm_lbl_block_grp, grp_on ? "GRP: ON" : "BLOCK GRP");
+        lv_obj_set_style_text_color(mitm_lbl_block_grp,
+            grp_on ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    }
+    if (mitm_btn_block_grp) {
+        lv_obj_set_style_border_color(mitm_btn_block_grp,
+            grp_on ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    }
 }
 
 static void mitm_startstop_cb(lv_event_t* e) {
@@ -1307,7 +1328,8 @@ static void mitm_close_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     recon_stop_arp_mitm();
-    recon_stop_arp_block();  // Block aktifse onu da durdur ve restore et
+    recon_stop_arp_block();       // Tekil block aktifse durdur
+    recon_stop_arp_block_grp();   // Grup block aktifse durdur
     mitm_destroy_overlay();
 }
 
@@ -1323,6 +1345,230 @@ static void mitm_block_cb(lv_event_t* e) {
         recon_request_arp_block(mitm_victim_ip, mitm_victim_mac,
                                  mitm_gw_ip,    mitm_gw_mac);
     }
+}
+
+// ── BLOCK GRP seçim overlay ─────────────────────────────────────────────────
+
+static void grp_sel_close_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    if (grp_sel_overlay) {
+        lv_obj_delete(grp_sel_overlay);
+        grp_sel_overlay = nullptr;
+    }
+}
+
+static void grp_sel_toggle_all_cb(lv_event_t* e) {
+    bool val = (bool)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    for (int i = 0; i < grp_sel_count; i++) grp_sel_checked[i] = val;
+    // Yeniden çiz
+    if (grp_sel_overlay) {
+        lv_obj_delete(grp_sel_overlay);
+        grp_sel_overlay = nullptr;
+    }
+    // cb tekrar çağrılır — aşağıda tetikleme yapılmıyor;
+    // kullanıcı yeniden BLOCK GRP'ye basar. Alternatif: overlay'i refresh et.
+    // Kolaylık için overlay'i sil, kullanıcı tekrar basar.
+}
+
+static void grp_start_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+
+    int ac = recon_arp_count();
+    ArpBlockTarget targets[BLOCK_GRP_MAX];
+    int tcount = 0;
+
+    for (int i = 0; i < ac && i < BLOCK_GRP_MAX; i++) {
+        if (!grp_sel_checked[i]) continue;
+        const ArpDevice* d = recon_get_arp_device(i);
+        if (!d) continue;
+
+        // IP parse
+        sscanf(d->ip, "%hhu.%hhu.%hhu.%hhu",
+               &targets[tcount].victim_ip[0], &targets[tcount].victim_ip[1],
+               &targets[tcount].victim_ip[2], &targets[tcount].victim_ip[3]);
+        // MAC parse
+        unsigned int m[6];
+        if (sscanf(d->mac, "%x:%x:%x:%x:%x:%x",
+                   &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
+            for (int j = 0; j < 6; j++) targets[tcount].victim_mac[j] = (uint8_t)m[j];
+        tcount++;
+    }
+
+    if (grp_sel_overlay) {
+        lv_obj_delete(grp_sel_overlay);
+        grp_sel_overlay = nullptr;
+    }
+
+    if (tcount > 0) {
+        recon_request_arp_block_grp(targets, tcount, mitm_gw_ip, mitm_gw_mac);
+    }
+}
+
+static void grp_item_toggle_cb(lv_event_t* e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    if (idx >= 0 && idx < BLOCK_GRP_MAX) {
+        grp_sel_checked[idx] = !grp_sel_checked[idx];
+    }
+    // Satır stilini güncelle
+    lv_obj_t* row = (lv_obj_t*)lv_event_get_target(e);
+    if (grp_sel_checked[idx]) {
+        lv_obj_set_style_bg_color(row, lv_color_hex(0x003333), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    } else {
+        lv_obj_set_style_bg_color(row, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    }
+}
+
+static void grp_block_select_overlay(void) {
+    if (grp_sel_overlay) {
+        lv_obj_delete(grp_sel_overlay);
+        grp_sel_overlay = nullptr;
+    }
+
+    // Grup blok aktifse sadece durdur
+    if (recon_is_arp_block_grp_active()) {
+        recon_stop_arp_block_grp();
+        return;
+    }
+
+    int ac = recon_arp_count();
+    if (ac == 0) return;
+
+    grp_sel_count = ac < BLOCK_GRP_MAX ? ac : BLOCK_GRP_MAX;
+    // Seçimleri sıfırla
+    memset(grp_sel_checked, 0, sizeof(grp_sel_checked));
+
+    // Overlay oluştur
+    grp_sel_overlay = lv_obj_create(scr);
+    lv_obj_remove_style_all(grp_sel_overlay);
+    lv_obj_set_size(grp_sel_overlay, 410, 502);
+    lv_obj_set_pos(grp_sel_overlay, 0, 0);
+    lv_obj_set_style_bg_color(grp_sel_overlay, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(grp_sel_overlay, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(grp_sel_overlay, LV_OBJ_FLAG_SCROLLABLE);
+
+    // Başlık
+    lv_obj_t* lbl_title = lv_label_create(grp_sel_overlay);
+    lv_label_set_text(lbl_title, "[ SELECT TARGETS: GROUP BLOCK ]");
+    lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x00FFFF), 0);
+    lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 6);
+
+    // ALL / NONE butonları
+    lv_obj_t* btn_all = lv_button_create(grp_sel_overlay);
+    lv_obj_set_size(btn_all, 80, 32);
+    lv_obj_set_pos(btn_all, 15, SAFE_TOP + 32);
+    lv_obj_set_style_bg_color(btn_all, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_all, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(btn_all, 1, 0);
+    lv_obj_set_style_radius(btn_all, 6, 0);
+    lv_obj_add_event_cb(btn_all, grp_sel_toggle_all_cb, LV_EVENT_CLICKED, (void*)(intptr_t)1);
+    lv_obj_t* lbl_all = lv_label_create(btn_all);
+    lv_label_set_text(lbl_all, "ALL");
+    lv_obj_set_style_text_color(lbl_all, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_text_font(lbl_all, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_all);
+
+    lv_obj_t* btn_none = lv_button_create(grp_sel_overlay);
+    lv_obj_set_size(btn_none, 80, 32);
+    lv_obj_set_pos(btn_none, 105, SAFE_TOP + 32);
+    lv_obj_set_style_bg_color(btn_none, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_none, D, 0);
+    lv_obj_set_style_border_width(btn_none, 1, 0);
+    lv_obj_set_style_radius(btn_none, 6, 0);
+    lv_obj_add_event_cb(btn_none, grp_sel_toggle_all_cb, LV_EVENT_CLICKED, (void*)(intptr_t)0);
+    lv_obj_t* lbl_none = lv_label_create(btn_none);
+    lv_label_set_text(lbl_none, "NONE");
+    lv_obj_set_style_text_color(lbl_none, D, 0);
+    lv_obj_set_style_text_font(lbl_none, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_none);
+
+    // CANCEL butonu (sağ üst)
+    lv_obj_t* btn_cancel = lv_button_create(grp_sel_overlay);
+    lv_obj_set_size(btn_cancel, 80, 32);
+    lv_obj_set_pos(btn_cancel, 315, SAFE_TOP + 32);
+    lv_obj_set_style_bg_color(btn_cancel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_cancel, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 6, 0);
+    lv_obj_add_event_cb(btn_cancel, grp_sel_close_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* lbl_cancel = lv_label_create(btn_cancel);
+    lv_label_set_text(lbl_cancel, "CANCEL");
+    lv_obj_set_style_text_color(lbl_cancel, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lbl_cancel, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_cancel);
+
+    // IP listesi (kaydırılabilir alan)
+    lv_obj_t* list_panel = lv_obj_create(grp_sel_overlay);
+    lv_obj_set_size(list_panel, 390, 330);
+    lv_obj_set_pos(list_panel, 10, SAFE_TOP + 72);
+    lv_obj_set_style_bg_color(list_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(list_panel, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(list_panel, 1, 0);
+    lv_obj_set_style_radius(list_panel, 4, 0);
+    lv_obj_set_style_pad_all(list_panel, 4, 0);
+    lv_obj_set_scroll_dir(list_panel, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list_panel, LV_SCROLLBAR_MODE_AUTO);
+
+    for (int i = 0; i < grp_sel_count; i++) {
+        const ArpDevice* d = recon_get_arp_device(i);
+        if (!d) continue;
+
+        lv_obj_t* row = lv_obj_create(list_panel);
+        lv_obj_set_size(row, 370, 36);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_style_bg_color(row, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(row, 0, 0);
+        lv_obj_set_style_pad_all(row, 0, 0);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(row, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+
+        // Checkbox göstergesi
+        lv_obj_t* lbl_chk = lv_label_create(row);
+        lv_label_set_text(lbl_chk, grp_sel_checked[i] ? LV_SYMBOL_OK : "[ ]");
+        lv_obj_set_style_text_color(lbl_chk,
+            grp_sel_checked[i] ? lv_color_hex(0x00FFFF) : D, 0);
+        lv_obj_set_style_text_font(lbl_chk, &lv_font_montserrat_14, 0);
+        lv_obj_set_pos(lbl_chk, 4, 9);
+
+        // IP ve vendor etiketi
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%s  [%s]", d->ip, d->vendor);
+        lv_obj_t* lbl_ip = lv_label_create(row);
+        lv_label_set_text(lbl_ip, buf);
+        lv_obj_set_style_text_color(lbl_ip, G, 0);
+        lv_obj_set_style_text_font(lbl_ip, &lv_font_montserrat_14, 0);
+        lv_obj_set_pos(lbl_ip, 36, 9);
+    }
+
+    // START BLOCK butonu
+    lv_obj_t* btn_start = lv_button_create(grp_sel_overlay);
+    lv_obj_set_size(btn_start, 390, 40);
+    lv_obj_set_pos(btn_start, 10, SAFE_TOP + 408);
+    lv_obj_set_style_bg_color(btn_start, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_start, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(btn_start, 2, 0);
+    lv_obj_set_style_radius(btn_start, 8, 0);
+    lv_obj_add_event_cb(btn_start, grp_start_cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* lbl_start = lv_label_create(btn_start);
+    lv_label_set_text(lbl_start, "[ START GROUP BLOCK ]");
+    lv_obj_set_style_text_font(lbl_start, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(lbl_start, lv_color_hex(0x00FFFF), 0);
+    lv_obj_center(lbl_start);
+}
+
+static void mitm_block_grp_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    grp_block_select_overlay();
 }
 
 static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
@@ -1409,7 +1655,8 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_pos(mitm_lbl_stats, 6, 4);
 
     
-    // START/STOP MITM butonu — daraltıldı, Block için yer açıldı
+    // ──────── Buton satırı 1: START MITM  |  BLOCK CONN. ─────────────────────
+    // START/STOP MITM butonu
     mitm_btn_startstop = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_startstop, 185, 44);
     lv_obj_set_pos(mitm_btn_startstop, 15, 190);
@@ -1441,8 +1688,25 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_block, lv_color_hex(0xFF9900), 0);
     lv_obj_center(mitm_lbl_block);
 
+    // ──────── Buton satırı 2: BLOCK GRP (ortalanmış, Pipboy Cyan) ─────────────
+    mitm_btn_block_grp = lv_button_create(mitm_overlay);
+    lv_obj_set_size(mitm_btn_block_grp, 380, 40);
+    lv_obj_set_pos(mitm_btn_block_grp, 15, 238);
+    lv_obj_set_style_bg_color(mitm_btn_block_grp, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(mitm_btn_block_grp, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(mitm_btn_block_grp, 2, 0);
+    lv_obj_set_style_radius(mitm_btn_block_grp, 6, 0);
+    lv_obj_add_event_cb(mitm_btn_block_grp, mitm_block_grp_cb, LV_EVENT_CLICKED, nullptr);
+
+    mitm_lbl_block_grp = lv_label_create(mitm_btn_block_grp);
+    lv_label_set_text(mitm_lbl_block_grp, recon_is_arp_block_grp_active() ? "GRP: ON" : "BLOCK GRP");
+    lv_obj_set_style_text_font(mitm_lbl_block_grp, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(mitm_lbl_block_grp,
+        recon_is_arp_block_grp_active() ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    lv_obj_center(mitm_lbl_block_grp);
+
     
-    static lv_point_precise_t sep2_pts[2] = {{10, 242}, {400, 242}};
+    static lv_point_precise_t sep2_pts[2] = {{10, 284}, {400, 284}};
     lv_obj_t* sep2 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep2, sep2_pts, 2);
     lv_obj_set_style_line_color(sep2, D, 0);
@@ -1452,12 +1716,12 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_label_set_text(lbl_log_hdr, "[ INTERCEPTED TRAFFIC ]");
     lv_obj_set_style_text_font(lbl_log_hdr, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(lbl_log_hdr, D, 0);
-    lv_obj_set_pos(lbl_log_hdr, 10, 248);
+    lv_obj_set_pos(lbl_log_hdr, 10, 290);
 
     
     lv_obj_t* log_panel = lv_obj_create(mitm_overlay);
-    lv_obj_set_size(log_panel, 390, 215);
-    lv_obj_set_pos(log_panel, 10, 270);
+    lv_obj_set_size(log_panel, 390, 170);
+    lv_obj_set_pos(log_panel, 10, 310);
     lv_obj_set_style_bg_color(log_panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(log_panel, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(log_panel, 0, 0);

@@ -2638,3 +2638,36 @@ void recon_stop_arp_block(void) {
 bool recon_is_arp_block_active(void) {
     return arp_block_is_active();
 }
+
+// ── Group Block ────────────────────────────────────────────────────────────
+void recon_request_arp_block_grp(const ArpBlockTarget* targets, int count,
+                                  const char* gateway_ip, const char* gateway_mac) {
+    uint8_t gw_ip[4]  = {0};
+    uint8_t gw_mac[6] = {0};
+
+    sscanf(gateway_ip, "%hhu.%hhu.%hhu.%hhu",
+           &gw_ip[0], &gw_ip[1], &gw_ip[2], &gw_ip[3]);
+
+    unsigned int m[6];
+    if (sscanf(gateway_mac, "%x:%x:%x:%x:%x:%x",
+               &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
+        for (int i = 0; i < 6; i++) gw_mac[i] = (uint8_t)m[i];
+
+    arp_block_grp_start(targets, count, gw_ip, gw_mac);
+}
+
+void recon_stop_arp_block_grp(void) {
+    arp_block_grp_stop();
+}
+
+bool recon_is_arp_block_grp_active(void) {
+    return arp_block_grp_is_active();
+}
+
+int recon_arp_block_grp_count(void) {
+    return arp_block_grp_count();
+}
+
+uint32_t recon_arp_block_grp_tx_count(void) {
+    return arp_block_grp_tx_count();
+}
