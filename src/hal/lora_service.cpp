@@ -672,7 +672,7 @@ static bool configure_radio(void) {
     int err = RADIOLIB_ERR_NONE;
 
     if (current_mode == MODE_POCSAG) {
-        float freq = 439.9875f;
+        float freq = custom_freq > 0.0f ? custom_freq : 466.025f;
         float br = 1.2f;
         float freqDev = 4.5f;
 
@@ -831,7 +831,8 @@ void lora_service_loop(void) {
             store_message("LongFast", own, 0, 0);
         } else if (current_mode == MODE_POCSAG) {
             PagerClient pager(&radio);
-            pager.begin(439.9875f, 1200);
+            float freq = custom_freq > 0.0f ? custom_freq : 466.025f;
+            pager.begin(freq, 1200);
 
             char msg_to_send[256];
             snprintf(msg_to_send, sizeof(msg_to_send), "WDGW: %s", pending_msg);
