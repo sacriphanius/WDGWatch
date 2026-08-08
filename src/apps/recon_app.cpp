@@ -1353,7 +1353,6 @@ static lv_obj_t*  grp_lbl_toggle     = nullptr;
 static lv_obj_t*  grp_lbl_scan_info  = nullptr;
 static bool       grp_checked[MAX_ARP_RESULTS] = {false};
 static lv_obj_t*  grp_row_objs[MAX_ARP_RESULTS] = {nullptr};
-static lv_obj_t*  grp_chk_labels[MAX_ARP_RESULTS] = {nullptr};
 static lv_timer_t* grp_update_timer   = nullptr;
 static bool       grp_scan_triggered = false;
 
@@ -1373,6 +1372,8 @@ static void grp_close_cb(lv_event_t* e) {
         lv_obj_delete(grp_overlay);
         grp_overlay = nullptr;
     }
+    // WiFi'yı temizce kapat
+    recon_stop_arp_mitm();
     if (scr) lv_obj_invalidate(scr);
 }
 
@@ -1549,9 +1550,9 @@ static void grp_timer_cb(lv_timer_t*) {
 }
 
 static void open_dedicated_group_block_overlay(void) {
-    // 1. Önceki MITM veya tekil block oturumlarını tamamen temizle
-    recon_stop_arp_mitm();
-    recon_stop_arp_block();
+    // 1. Arka plandaki MITM paket dinleme task'ini durdur (WiFi KAPATILMAZ!)
+    arp_mitm_stop();
+    arp_block_stop();
     mitm_destroy_overlay();
 
     if (grp_overlay) {
@@ -1559,8 +1560,8 @@ static void open_dedicated_group_block_overlay(void) {
         grp_overlay = nullptr;
     }
 
-    // 2. Dedicated Group Block Overlay oluştur
-    grp_overlay = lv_obj_create(scr);
+    // 2. Dedicated Group Block Overlay'i lv_layer_top() üzerine oluştur (arkaya tıklama geçmez!)
+    grp_overlay = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(grp_overlay);
     lv_obj_set_size(grp_overlay, 410, 502);
     lv_obj_set_pos(grp_overlay, 0, 0);
@@ -1671,13 +1672,9 @@ static void open_dedicated_group_block_overlay(void) {
     // Timer (Scan takibi için)
     grp_update_timer = lv_timer_create(grp_timer_cb, 500, nullptr);
 
-    // Eğer hazırda liste yoksa doğrudan scan başlat, varsa listele
-    if (recon_arp_count() == 0 && !recon_is_arp_scanning()) {
-        recon_request_arp_scan();
-        grp_scan_triggered = true;
-    } else {
-        grp_overlay_refresh_list();
-    }
+    // Otomatik temiz sıfırdan ARP taraması başlat
+    recon_request_arp_scan();
+    grp_scan_triggered = true;
 }
 
 static void mitm_block_grp_cb(lv_event_t* e) {
