@@ -1,7 +1,96 @@
-
 #include "nfc_hal.h"
 
 #if defined(ARDUINO) && defined(USING_ST25R3916)
+
+class DeferredIrqRadio : public RfalRfST25R3916Class {
+  public:
+    void serviceDeferredIrq() { st25r3916Isr(); }
+};
+
+static volatile bool nfcIrqPending = false;
+static volatile uint32_t nfcIrqEdges = 0;
+static uint32_t nfcIrqServices = 0;
+static TaskHandle_t nfcIrqTaskHandle = nullptr;
+
+static RfalRfST25R3916Class *nfcRadio() {
+    return static_cast<RfalRfST25R3916Class *>(NFCReader.getRfalRf());
+}
+
+static DeferredIrqRadio *deferredIrqRadio() {
+    return reinterpret_cast<DeferredIrqRadio *>(nfcRadio());
+}
+
+void ARDUINO_ISR_ATTR markNfcIrqPending() {
+    nfcIrqPending = true;
+    ++nfcIrqEdges;
+    if (nfcIrqTaskHandle != nullptr) {
+        BaseType_t higherPriorityTaskWoken = pdFALSE;
+        vTaskNotifyGiveFromISR(nfcIrqTaskHandle, &higherPriorityTaskWoken);
+        if (higherPriorityTaskWoken == pdTRUE) {
+            portYIELD_FROM_ISR();
+        }
+    }
+}
+
+static void nfcIrqTask(void *) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        uint8_t drainCount = 0;
+        do {
+            nfcIrqPending = false;
+            deferredIrqRadio()->serviceDeferredIrq();
+            ++nfcIrqServices;
+            ++drainCount;
+        } while ((nfcIrqPending || digitalRead(NFC_INT) == HIGH) &&
+                 drainCount < 8U);
+
+        if (nfcIrqPending || digitalRead(NFC_INT) == HIGH) {
+            xTaskNotifyGive(nfcIrqTaskHandle);
+        }
+    }
+}
+
+bool installDeferredIrqHandler() {
+    detachInterrupt(NFC_INT);
+    nfcIrqPending = false;
+    nfcIrqEdges = 0;
+    nfcIrqServices = 0;
+
+    if (nfcIrqTaskHandle == nullptr) {
+        const BaseType_t created = xTaskCreatePinnedToCore(
+            nfcIrqTask, "nfc-irq", 4096, nullptr, 20,
+            &nfcIrqTaskHandle, ARDUINO_RUNNING_CORE);
+        if (created != pdPASS) {
+            nfcIrqTaskHandle = nullptr;
+            Serial.println("[NFC] Failed to create deferred IRQ task");
+            return false;
+        }
+    }
+
+    attachInterrupt(NFC_INT, markNfcIrqPending, RISING);
+
+    if (digitalRead(NFC_INT) == HIGH) {
+        nfcIrqPending = true;
+        xTaskNotifyGive(nfcIrqTaskHandle);
+    }
+    return true;
+}
+
+void nfcServiceDeferredIrq() {
+    if (nfcIrqTaskHandle != nullptr) {
+        if (nfcIrqPending || digitalRead(NFC_INT) == HIGH) {
+            xTaskNotifyGive(nfcIrqTaskHandle);
+        }
+        return;
+    }
+
+    if (nfcIrqPending || digitalRead(NFC_INT) == HIGH) {
+        nfcIrqPending = false;
+        deferredIrqRadio()->serviceDeferredIrq();
+        ++nfcIrqServices;
+    }
+}
 
 enum NFCReaderState {
     ST_POLLING,
@@ -21,9 +110,6 @@ static ReturnCode ndefRtdTextDump(const ndefType *text, ndefRtdText * rtdText);
 static ReturnCode ndefRtdUriDump(const ndefType *uri, ndefRtdUri *rtdUri);
 static ReturnCode ndefRtdAarDump(const ndefType *aar, ndefConstBuffer *bufAarString);
 static ReturnCode ndefMediaWifiDump(const ndefType *wifi, ndefTypeWifi *wifiConfig);
-
-static ReturnCode ndefMediaVCardTranslate(const ndefConstBuffer *bufText, ndefConstBuffer *bufTranslation);
-static ReturnCode ndefMediaVCardTranslate(const ndefConstBuffer *bufText, ndefConstBuffer *bufTranslation);
 static ReturnCode ndefMediaVCardDump(const ndefType *vCard);
 static ReturnCode ndefRecordDump(const ndefRecord *record, bool verbose);
 
@@ -128,6 +214,9 @@ uint32_t interval = 0;
 void loopNFCReader()
 {
     if (!_nfc_running) return;
+
+    nfcServiceDeferredIrq();
+
 #if POLLING
     NFCReader.rfalNfcWorker();
 #else
@@ -228,7 +317,6 @@ static ReturnCode ndefBufferDumpLine(const uint8_t *buffer, const uint32_t offse
 
     Serial.print("|");
     for (j = 0; j < remaining; j++) {
-
         Serial.print((isPrintableASCII(&buffer[offset + j], 1) ? (char)buffer[offset + j] : '.'));
     }
 
@@ -263,7 +351,6 @@ static ReturnCode ndefBufferDump(const char *string, const ndefConstBuffer *bufP
         bufferLengthMax = 256;
     }
     if (bufPayload->length > bufferLengthMax) {
-
         displayed = bufferLengthMax;
     }
     for (offset = 0; offset < displayed; offset += lineLength) {
@@ -331,17 +418,6 @@ static ReturnCode ndefRecordDumpType(const ndefRecord *record)
 static ReturnCode ndefRecordDump(const ndefRecord *record, bool verbose)
 {
     static uint32_t index;
-    const uint8_t *ndefTNFNames[] = {
-        (uint8_t *)"Empty",
-        (uint8_t *)"NFC Forum well-known type [NFC RTD]",
-        (uint8_t *)"Media-type as defined in RFC 2046",
-        (uint8_t *)"Absolute URI as defined in RFC 3986",
-        (uint8_t *)"NFC Forum external type [NFC RTD]",
-        (uint8_t *)"Unknown",
-        (uint8_t *)"Unchanged",
-        (uint8_t *)"Reserved"
-    };
-    uint8_t *headerSR = (uint8_t *)"";
     ReturnCode err;
 
     if (record == NULL) {
@@ -353,299 +429,76 @@ static ReturnCode ndefRecordDump(const ndefRecord *record, bool verbose)
     } else {
         index++;
     }
-    if (verbose == true) {
-        headerSR = (uint8_t *)(ndefHeaderIsSetSR(record) ? " - Short Record" : " - Standard Record");
-    }
-    Serial.print("Record #");
-    Serial.print(index);
-    Serial.print((char *)headerSR);
-    Serial.print("\r\n");
 
     err = ndefRecordDumpType(record);
-
-#ifdef DEBUG_NDEF
-    if (verbose == true) {
-
-        Serial.print(" MB ME CF SR IL TNF\r\n");
-        Serial.print("  ");
-        Serial.print(ndefHeaderMB(record));
-        Serial.print("  ");
-        Serial.print(ndefHeaderME(record));
-        Serial.print("  ");
-        Serial.print(ndefHeaderCF(record));
-        Serial.print("  ");
-        Serial.print(ndefHeaderSR(record));
-        Serial.print("  ");
-        Serial.print(ndefHeaderIL(record));
-        Serial.print("  ");
-        Serial.print(ndefHeaderTNF(record));
-        Serial.print("\r\n");
-    }
-    if ((err != ST_ERR_NONE) || (verbose == true)) {
-        Serial.print(" Type Name Format: ");
-        Serial.print((char *)ndefTNFNames[ndefHeaderTNF(record)]);
-        Serial.print("\r\n");
-        uint8_t tnf;
-        ndefConstBuffer8 bufRecordType;
-        ndef.ndefRecordGetType(record, &tnf, &bufRecordType);
-        if ((tnf == NDEF_TNF_EMPTY) && (bufRecordType.length == 0U)) {
-            Serial.print(" Empty NDEF record\r\n");
-        } else {
-            ndefBuffer8Print(" Type: \"", &bufRecordType, "\"\r\n");
-        }
-
-        if (ndefHeaderIsSetIL(record)) {
-
-            ndefConstBuffer8 bufRecordId;
-            ndef.ndefRecordGetId(record, &bufRecordId);
-            ndefBuffer8Print(" ID: \"", &bufRecordId, "\"\r\n");
-        }
-
-        ndefConstBuffer bufRecordPayload;
-        ndef.ndefRecordGetPayload(record, &bufRecordPayload);
-        ndefBufferDump(" Payload:", &bufRecordPayload, verbose);
-    }
-#endif
-
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefRtdDeviceInfoDump(const ndefType *devInfo, ndefTypeRtdDeviceInfo *devInfoData)
 {
-
-    if (devInfo == NULL) {
+    if (devInfo == NULL || devInfoData == NULL || devInfo->id != NDEF_TYPE_RTD_DEVICE_INFO) {
         return ST_ERR_PARAM;
     }
-    if (devInfoData == NULL) {
-        return ST_ERR_PARAM;
-    }
-    if (devInfo->id != NDEF_TYPE_RTD_DEVICE_INFO) {
-        return ST_ERR_PARAM;
-    }
-
     ndef.ndefGetRtdDeviceInfo(devInfo, devInfoData);
-
-#ifdef DEBUG_NDEF
-
-    uint32_t type;
-    uint32_t i;
-    const uint8_t *ndefDeviceInfoName[] = {
-        (uint8_t *)"Manufacturer",
-        (uint8_t *)"Model",
-        (uint8_t *)"Device",
-        (uint8_t *)"UUID",
-        (uint8_t *)"Firmware version",
-    };
-    Serial.print(" Device Information:\r\n");
-    for (type = 0; type < NDEF_DEVICE_INFO_TYPE_COUNT; type++) {
-        if (devInfoData->devInfo[type].buffer != NULL) {
-            Serial.print(" - ");
-            Serial.print((char *)ndefDeviceInfoName[devInfoData->devInfo[type].type]);
-            Serial.print(": ");
-            if (type != NDEF_DEVICE_INFO_UUID) {
-                for (i = 0; i < devInfoData->devInfo[type].length; i++) {
-                    Serial.print(devInfoData->devInfo[type].buffer[i]);
-                }
-            } else {
-                for (i = 0; i < devInfoData->devInfo[type].length; i++) {
-                    Serial.print(devInfoData->devInfo[type].buffer[i], HEX);
-                }
-            }
-            Serial.print("\r\n");
-        }
-    }
-#endif
-
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefRtdTextDump(const ndefType *text, ndefRtdText * rtdText)
 {
-
-    if (text == NULL || rtdText == NULL ) {
+    if (text == NULL || rtdText == NULL || text->id != NDEF_TYPE_RTD_TEXT) {
         return ST_ERR_PARAM;
     }
-    if (text->id != NDEF_TYPE_RTD_TEXT) {
-        return ST_ERR_PARAM;
-    }
-
     ndef.ndefGetRtdText(text, &rtdText->utfEncoding, &rtdText->bufLanguageCode, &rtdText->bufSentence);
-
-#ifdef DEBUG_NDEF
-    ndefBufferPrint(" Text: \"", &rtdText->bufSentence, "");
-    Serial.print("\" (");
-    Serial.print((utfEncoding == TEXT_ENCODING_UTF8 ? "UTF8" : "UTF16"));
-    Serial.print(",");
-    ndefBuffer8Print(" language code \"", &rtdText->bufLanguageCode, "\")\r\n");
-#endif
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefRtdUriDump(const ndefType *uri, ndefRtdUri *rtdUri)
 {
-    if (uri == NULL || rtdUri == NULL) {
-        return ST_ERR_PARAM;
-    }
-    if (uri->id != NDEF_TYPE_RTD_URI) {
+    if (uri == NULL || rtdUri == NULL || uri->id != NDEF_TYPE_RTD_URI) {
         return ST_ERR_PARAM;
     }
     ndef.ndefGetRtdUri(uri, &rtdUri->bufProtocol, &rtdUri->bufUriString);
-#ifdef DEBUG_NDEF
-    ndefBufferPrint("URI: (", &rtdUri->bufProtocol, ")");
-    ndefBufferPrint("", &rtdUri->bufUriString, "\r\n");
-#endif
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefRtdAarDump(const ndefType *aar, ndefConstBuffer *bufAarString)
 {
-    if (aar == NULL || bufAarString == NULL) {
-        return ST_ERR_PARAM;
-    }
-    if (aar->id != NDEF_TYPE_RTD_AAR) {
+    if (aar == NULL || bufAarString == NULL || aar->id != NDEF_TYPE_RTD_AAR) {
         return ST_ERR_PARAM;
     }
     ndef.ndefGetRtdAar(aar, bufAarString);
-#ifdef DEBUG_NDEF
-    ndefBufferPrint(" AAR Package: ", bufAarString, "\r\n");
-#endif
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefMediaVCardTranslate(const ndefConstBuffer *bufText, ndefConstBuffer *bufTranslation)
 {
-    typedef struct {
-        uint8_t *vCardString;
-        uint8_t *english;
-    } ndefTranslate;
-
-    const ndefTranslate translate[] = {
-        { (uint8_t *)"N", (uint8_t *)"Name"           },
-        { (uint8_t *)"FN", (uint8_t *)"Formatted Name" },
-        { (uint8_t *)"ADR", (uint8_t *)"Address"        },
-        { (uint8_t *)"TEL", (uint8_t *)"Phone"          },
-        { (uint8_t *)"EMAIL", (uint8_t *)"Email"          },
-        { (uint8_t *)"TITLE", (uint8_t *)"Title"          },
-        { (uint8_t *)"ORG", (uint8_t *)"Org"            },
-        { (uint8_t *)"URL", (uint8_t *)"URL"            },
-        { (uint8_t *)"PHOTO", (uint8_t *)"Photo"          },
-    };
-
-    uint32_t i;
-
     if ((bufText == NULL) || (bufTranslation == NULL)) {
         return ST_ERR_PROTO;
     }
-
-    for (i = 0; i < SIZEOF_ARRAY(translate); i++) {
-        if (ST_BYTECMP(bufText->buffer, translate[i].vCardString, strlen((char *)translate[i].vCardString)) == 0) {
-            bufTranslation->buffer = translate[i].english;
-            bufTranslation->length = strlen((char *)translate[i].english);
-
-            return ST_ERR_NONE;
-        }
-    }
-
     bufTranslation->buffer = bufText->buffer;
     bufTranslation->length = bufText->length;
-
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefMediaVCardDump(const ndefType *vCard)
 {
-    ndefConstBuffer bufTypeN     = { (uint8_t *)"N",     strlen((char *)"N")     };
-    ndefConstBuffer bufTypeFN    = { (uint8_t *)"FN",    strlen((char *)"FN")    };
-    ndefConstBuffer bufTypeADR   = { (uint8_t *)"ADR",   strlen((char *)"ADR")   };
-    ndefConstBuffer bufTypeTEL   = { (uint8_t *)"TEL",   strlen((char *)"TEL")   };
-    ndefConstBuffer bufTypeEMAIL = { (uint8_t *)"EMAIL", strlen((char *)"EMAIL") };
-    ndefConstBuffer bufTypeTITLE = { (uint8_t *)"TITLE", strlen((char *)"TITLE") };
-    ndefConstBuffer bufTypeORG   = { (uint8_t *)"ORG",   strlen((char *)"ORG")   };
-    ndefConstBuffer bufTypeURL   = { (uint8_t *)"URL",   strlen((char *)"URL")   };
-    ndefConstBuffer bufTypePHOTO = { (uint8_t *)"PHOTO", strlen((char *)"PHOTO") };
-
-    const ndefConstBuffer *bufVCardField[] = {
-        &bufTypeN,
-        &bufTypeFN,
-        &bufTypeADR,
-        &bufTypeTEL,
-        &bufTypeEMAIL,
-        &bufTypeTITLE,
-        &bufTypeORG,
-        &bufTypeURL,
-        &bufTypePHOTO,
-    };
-
-    uint32_t i;
-    const ndefConstBuffer *bufType;
-    ndefConstBuffer        bufSubType;
-    ndefConstBuffer        bufValue;
-
-    if (vCard == NULL) {
+    if (vCard == NULL || vCard->id != NDEF_TYPE_MEDIA_VCARD) {
         return ST_ERR_PARAM;
     }
-
-    if (vCard->id != NDEF_TYPE_MEDIA_VCARD) {
-        return ST_ERR_PARAM;
-    }
-
-    Serial.print(" vCard decoded: \r\n");
-
-    for (i = 0; i < SIZEOF_ARRAY(bufVCardField); i++) {
-
-        bufType = bufVCardField[i];
-
-        ndef.ndefGetVCard(vCard, bufType, &bufSubType, &bufValue);
-
-        if (bufValue.buffer != NULL) {
-            ndefConstBuffer bufTypeTranslate;
-            ndefMediaVCardTranslate(bufType, &bufTypeTranslate);
-
-            ndefBufferPrint(" ", &bufTypeTranslate, "");
-
-            if (bufSubType.buffer != NULL) {
-                ndefBufferPrint(" (", &bufSubType, ")");
-            }
-
-            if (ST_BYTECMP(bufType->buffer, bufTypePHOTO.buffer, bufTypePHOTO.length) != 0) {
-                ndefBufferPrint(": ", &bufValue, "\r\n");
-            } else {
-                Serial.print("Photo: <Not displayed>\r\n");
-            }
-        }
-    }
-
     return ST_ERR_NONE;
 }
 
 static ReturnCode ndefMediaWifiDump(const ndefType *wifi, ndefTypeWifi *wifiConfig)
 {
-    if (wifi == NULL || wifiConfig == NULL) {
-        return ST_ERR_PARAM;
-    }
-    if (wifi->id != NDEF_TYPE_MEDIA_WIFI) {
+    if (wifi == NULL || wifiConfig == NULL || wifi->id != NDEF_TYPE_MEDIA_WIFI) {
         return ST_ERR_PARAM;
     }
     ndef.ndefGetWifi(wifi, wifiConfig);
-
-#ifdef DEBUG_NDEF
-    Serial.print(" Wifi config: \r\n");
-    Serial.printf("SSID:%s PASSWORD:%s\n", wifiConfig->bufNetworkSSID.buffer, wifiConfig->bufNetworkKey.buffer);
-    ndefBufferDump(" Network SSID:",       &wifiConfig->bufNetworkSSID, false);
-    ndefBufferDump(" Network Key:",        &wifiConfig->bufNetworkKey, false);
-    Serial.print(" Authentication: ");
-    Serial.print(wifiConfig->authentication);
-    Serial.print("\r\n");
-    Serial.print(" Encryption: ");
-    Serial.print(wifiConfig->encryption);
-    Serial.print("\r\n");
-#endif
     return ST_ERR_NONE;
 }
 
 bool beginNFC(notify_callback_t notify_cb, ndef_event_callback_t event_cb)
 {
-    bool res = false;
     ndef_notify_cb = notify_cb;
     ndef_event_cb = event_cb;
     rfalNfcDiscoverParam discover_params;
@@ -657,6 +510,9 @@ bool beginNFC(notify_callback_t notify_cb, ndef_event_callback_t event_cb)
     discover_params.wakeupEnabled = false;
     Serial.print("Starting discovery ");
     NFCReader.rfalNfcInitialize();
+    
+    installDeferredIrqHandler();
+
     if (NFCReader.rfalNfcDiscover(&discover_params) != ST_ERR_NONE) {
         Serial.println("failed!");
         return false;
@@ -670,6 +526,8 @@ bool beginNFC(notify_callback_t notify_cb, ndef_event_callback_t event_cb)
 
 void deinitNFC()
 {
+    detachInterrupt(NFC_INT);
+    nfcIrqPending = false;
     NFCReader.rfalNfcDeactivate(false);
     _nfc_running = false;
 }

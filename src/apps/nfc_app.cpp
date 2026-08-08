@@ -358,6 +358,7 @@ void nfc_app_update(void) {
 }
 
 void nfc_app_destroy(void) {
+    nfc_svc_request_stop();
     scr = nullptr;
     tabview = nullptr;
     lbl_scan_status = lbl_uid = lbl_tag_type = lbl_ndef = nullptr;

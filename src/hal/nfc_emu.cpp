@@ -2,231 +2,340 @@
 
 #if defined(ARDUINO) && defined(USING_ST25R3916)
 
-#define T2T_CMD_READ       0x30
-#define T2T_CMD_WRITE      0xA2
-#define T2T_CMD_SECTOR_SEL 0xC2
-#define T2T_CMD_HALT       0x50
+namespace {
+Type2Tag type2Tag;
+Type4NdefTag type4Tag;
 
-#define T2T_NUM_PAGES   64
-#define T2T_PAGE_SIZE   4
-#define T2T_MEM_SIZE    (T2T_NUM_PAGES * T2T_PAGE_SIZE)
+uint8_t receiveBuffer[64] = {};
+uint8_t responseBuffer[Type4NdefTag::kMaxNdefFileSize + 2U] = {};
+uint16_t receiveLengthBits = 0;
+bool emuActive = false;
+bool transceiveActive = false;
+EmuType currentEmuMode = EmuType::TYPE2_REPLAY;
 
-static uint8_t t2t_mem[T2T_MEM_SIZE];
-static uint8_t rx_buf[64];
-static uint16_t rx_len = 0;
-static bool emu_active = false;
-static bool reader_detected = false;
-static bool using_discover_fallback = false;
+uint8_t emulatedUid[7] = {};
+uint8_t emulatedUidLength = 0;
+uint8_t emulatedAtqa[2] = {0x44, 0x00};
+uint8_t emulatedSak = 0x00;
 
-static const uint8_t T2T_ACK = 0x0A;
-static const uint8_t T2T_NAK = 0x00;
+uint8_t *type4RxData = nullptr;
+uint16_t *type4RxLength = nullptr;
+uint16_t type4ResponseLength = 0;
+bool type4ExchangeActive = false;
+bool type4ResponsePending = false;
+bool type4SessionActive = false;
+bool type4Restarting = false;
 
-static void build_t2t_memory(const uint8_t *uid, uint8_t uid_len, const char *ndef_text) {
-    memset(t2t_mem, 0, T2T_MEM_SIZE);
-
-    if (uid_len >= 7) {
-        t2t_mem[0] = uid[0]; t2t_mem[1] = uid[1]; t2t_mem[2] = uid[2];
-        t2t_mem[3] = uid[0] ^ uid[1] ^ uid[2] ^ 0x88;
-        t2t_mem[4] = uid[3]; t2t_mem[5] = uid[4]; t2t_mem[6] = uid[5]; t2t_mem[7] = uid[6];
-    } else {
-        memcpy(t2t_mem, uid, uid_len);
-        t2t_mem[uid_len] = 0x00;
-    }
-
-    t2t_mem[8]  = uid_len >= 7 ? (uid[3] ^ uid[4] ^ uid[5] ^ uid[6]) : 0x00;
-    t2t_mem[9]  = 0x48;
-    t2t_mem[10] = 0x00;
-    t2t_mem[11] = 0x00;
-
-    t2t_mem[12] = 0xE1;
-    t2t_mem[13] = 0x10;
-    t2t_mem[14] = (T2T_NUM_PAGES - 4) / 2;
-    t2t_mem[15] = 0x00;
-
-    uint8_t *p = &t2t_mem[16];
-    int max_ndef = T2T_MEM_SIZE - 16 - 4;
-
-    if (ndef_text && ndef_text[0]) {
-        int text_len = strlen(ndef_text);
-        if (text_len > max_ndef - 12) text_len = max_ndef - 12;
-
-        uint8_t ndef_rec[256];
-        int pos = 0;
-
-        ndef_rec[pos++] = 0xD1;
-        ndef_rec[pos++] = 0x01;
-        ndef_rec[pos++] = text_len + 3;
-        ndef_rec[pos++] = 'T';
-
-        ndef_rec[pos++] = 0x02;
-        ndef_rec[pos++] = 'e';
-        ndef_rec[pos++] = 'n';
-        memcpy(&ndef_rec[pos], ndef_text, text_len);
-        pos += text_len;
-
-        int ndef_total = pos;
-
-        *p++ = 0x03;
-        if (ndef_total < 0xFF) {
-            *p++ = ndef_total;
-        } else {
-            *p++ = 0xFF;
-            *p++ = (ndef_total >> 8) & 0xFF;
-            *p++ = ndef_total & 0xFF;
-        }
-        memcpy(p, ndef_rec, ndef_total);
-        p += ndef_total;
-
-        *p++ = 0xFE;
-    } else {
-
-        *p++ = 0x03;
-        *p++ = 0x00;
-        *p++ = 0xFE;
-    }
+static RfalRfST25R3916Class *nfcRadio() {
+    return static_cast<RfalRfST25R3916Class *>(NFCReader.getRfalRf());
 }
 
-bool nfc_emu_start(const uint8_t *uid, uint8_t uid_len, const char *ndef_text) {
+static bool startType2ListenMode() {
+    rfalLmConfPA configA = {};
+    memcpy(configA.nfcid, emulatedUid, emulatedUidLength);
+    configA.nfcidLen = (emulatedUidLength == 4) ? RFAL_LM_NFCID_LEN_04 : RFAL_LM_NFCID_LEN_07;
+    configA.SENS_RES[0] = emulatedAtqa[0];
+    configA.SENS_RES[1] = emulatedAtqa[1];
+    configA.SEL_RES = emulatedSak;
 
-    build_t2t_memory(uid, uid_len, ndef_text);
+    receiveLengthBits = 0;
+    transceiveActive = false;
+    auto *rf = nfcRadio();
 
-    rfalLmConfPA confA;
-    memset(&confA, 0, sizeof(confA));
-    memcpy(confA.nfcid, uid, uid_len);
-    confA.nfcidLen = (uid_len <= 4) ? RFAL_LM_NFCID_LEN_04 : RFAL_LM_NFCID_LEN_07;
-    confA.SENS_RES[0] = 0x44;
-    confA.SENS_RES[1] = 0x00;
-    confA.SEL_RES = 0x00;
-
-    rx_len = 0;
-    reader_detected = false;
-
-    ReturnCode err = NFCReader.getRfalRf()->rfalListenStart(
+    ReturnCode err = rf->RfalRfST25R3916Class::rfalListenStart(
         RFAL_LM_MASK_NFCA,
-        &confA, nullptr, nullptr,
-        rx_buf, sizeof(rx_buf), &rx_len
-    );
+        &configA,
+        nullptr,
+        nullptr,
+        receiveBuffer,
+        static_cast<uint16_t>(sizeof(receiveBuffer) * 8),
+        &receiveLengthBits);
 
-    if (err == ST_ERR_NONE) {
-        emu_active = true;
-        Serial.printf("[NFC-EMU] OK! UID=%02X:%02X:%02X:%02X\n",
-            uid[0], uid[1], uid[2], uid[3]);
-        return true;
+    if (err != ST_ERR_NONE) {
+        Serial.printf("[NFC-EMU] rfalListenStart failed: %u\n", err);
+        emuActive = false;
+        return false;
     }
 
-    Serial.printf("[NFC-EMU] ListenStart err=%d SetMode was %d\n", err,
-        NFCReader.getRfalRf()->rfalSetMode(RFAL_MODE_LISTEN_NFCA, RFAL_BR_106, RFAL_BR_106));
-    return false;
+    emuActive = true;
+    currentEmuMode = EmuType::TYPE2_REPLAY;
+    Serial.printf("[NFC-EMU] Type-2 Listen active profile=%s\n", type2Tag.profileName());
+    return true;
+}
+
+static void finishReaderSession(ReturnCode result) {
+    auto *rf = nfcRadio();
+    if (result != ST_ERR_NONE) {
+        Serial.printf("[NFC-EMU] Session ended: %u\n", result);
+    }
+    rf->RfalRfST25R3916Class::rfalListenStop();
+    emuActive = false;
+    transceiveActive = false;
+    startType2ListenMode();
+}
+
+static void startType2Response(size_t commandLength) {
+    auto *rf = nfcRadio();
+
+    const size_t responseLength = type2Tag.process(
+        receiveBuffer, commandLength, responseBuffer, sizeof(responseBuffer));
+
+    if (responseLength == 0) {
+        finishReaderSession(ST_ERR_NONE);
+        return;
+    }
+
+    receiveLengthBits = 0;
+    rfalTransceiveContext context = {};
+    context.txBuf = responseBuffer;
+    context.txBufLen = static_cast<uint16_t>(responseLength * 8U);
+    context.rxBuf = receiveBuffer;
+    context.rxBufLen = static_cast<uint16_t>(sizeof(receiveBuffer) * 8U);
+    context.rxRcvdLen = &receiveLengthBits;
+    context.flags = RFAL_TXRX_FLAGS_DEFAULT;
+    context.fwt = rfalConvMsTo1fc(500);
+
+    ReturnCode err = rf->RfalRfST25R3916Class::rfalStartTransceive(&context);
+    if (err != ST_ERR_NONE) {
+        finishReaderSession(err);
+        return;
+    }
+
+    transceiveActive = true;
+}
+
+static bool startType4Discovery() {
+    if (NFCReader.rfalNfcGetState() != RFAL_NFC_STATE_IDLE) {
+        Serial.printf("[NFC-T4] RFAL is not idle: %u\n", static_cast<unsigned>(NFCReader.rfalNfcGetState()));
+        return false;
+    }
+
+    rfalNfcDiscoverParam params;
+    memset(&params, 0, sizeof(params));
+    params.devLimit = 1;
+    params.techs2Find = RFAL_NFC_LISTEN_TECH_A;
+    params.totalDuration = 1000U;
+    params.notifyCb = nullptr;
+    params.lmConfigPA.nfcidLen = (emulatedUidLength == 4U) ? RFAL_LM_NFCID_LEN_04 : RFAL_LM_NFCID_LEN_07;
+    memcpy(params.lmConfigPA.nfcid, emulatedUid, emulatedUidLength);
+    params.lmConfigPA.SENS_RES[0] = (emulatedUidLength == 4U) ? 0x04U : 0x44U;
+    params.lmConfigPA.SENS_RES[1] = 0x00U;
+    params.lmConfigPA.SEL_RES = 0x20U; // ISO-DEP Type 4A
+
+    type4RxData = nullptr;
+    type4RxLength = nullptr;
+    type4ResponseLength = 0;
+    type4ExchangeActive = false;
+    type4ResponsePending = false;
+    type4SessionActive = false;
+    type4Restarting = false;
+    type4Tag.resetSession();
+
+    ReturnCode err = NFCReader.rfalNfcDiscover(&params);
+    if (err != ST_ERR_NONE) {
+        Serial.printf("[NFC-T4] Listen discovery failed: %u\n", err);
+        emuActive = false;
+        return false;
+    }
+
+    emuActive = true;
+    currentEmuMode = EmuType::TYPE4_NDEF;
+    Serial.println("[NFC-T4] Listen active ISO-DEP Type 4 NDEF");
+    return true;
+}
+
+static void serviceType4Emulator() {
+    for (uint8_t i = 0; i < 6U; ++i) {
+        nfcServiceDeferredIrq();
+        NFCReader.rfalNfcWorker();
+        nfcServiceDeferredIrq();
+    }
+
+    const rfalNfcState rfState = NFCReader.rfalNfcGetState();
+    if (type4Restarting) {
+        if (rfState == RFAL_NFC_STATE_IDLE) {
+            startType4Discovery();
+        } else if (rfState != RFAL_NFC_STATE_DEACTIVATION) {
+            type4Restarting = false;
+        }
+        return;
+    }
+
+    if (!type4SessionActive && rfState == RFAL_NFC_STATE_ACTIVATED) {
+        rfalNfcDevice *device = nullptr;
+        ReturnCode err = NFCReader.rfalNfcGetActiveDevice(&device);
+        if (err == ST_ERR_NONE && device != nullptr) {
+            type4Tag.resetSession();
+            type4RxData = nullptr;
+            type4RxLength = nullptr;
+            err = NFCReader.rfalNfcDataExchangeStart(nullptr, 0, &type4RxData, &type4RxLength, RFAL_FWT_NONE);
+            if (err == ST_ERR_NONE) {
+                type4SessionActive = true;
+                type4ExchangeActive = true;
+                Serial.println("[NFC-T4] ISO-DEP session activated");
+            }
+        }
+        return;
+    }
+
+    if (type4ResponsePending) {
+        if (rfState != RFAL_NFC_STATE_DATAEXCHANGE_DONE) return;
+        type4RxData = nullptr;
+        type4RxLength = nullptr;
+        ReturnCode err = NFCReader.rfalNfcDataExchangeStart(
+            responseBuffer, type4ResponseLength, &type4RxData, &type4RxLength, RFAL_FWT_NONE);
+        if (err != ST_ERR_NONE) {
+            startType4Discovery();
+            return;
+        }
+        type4ResponsePending = false;
+        type4ExchangeActive = true;
+        return;
+    }
+
+    if (!type4ExchangeActive) return;
+
+    ReturnCode err = NFCReader.rfalNfcDataExchangeGetStatus();
+    if (err == ST_ERR_BUSY) return;
+    if (err != ST_ERR_NONE || type4RxData == nullptr || type4RxLength == nullptr) {
+        startType4Discovery();
+        return;
+    }
+
+    const size_t commandLength = *type4RxLength;
+    type4ResponseLength = static_cast<uint16_t>(
+        type4Tag.process(type4RxData, commandLength, responseBuffer, sizeof(responseBuffer)));
+    if (type4ResponseLength < 2U) {
+        startType4Discovery();
+        return;
+    }
+
+    type4ExchangeActive = false;
+    type4ResponsePending = true;
+}
+} // namespace
+
+bool nfc_emu_start(const uint8_t *uid, uint8_t uid_len, const char *ndef_text) {
+    if (uid == nullptr || (uid_len != 4 && uid_len != 7)) return false;
+
+    installDeferredIrqHandler();
+
+    memcpy(emulatedUid, uid, uid_len);
+    emulatedUidLength = uid_len;
+    emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
+    emulatedAtqa[1] = 0x00U;
+    emulatedSak = 0x00U;
+
+    type2Tag.begin(uid, ndef_text ? ndef_text : "WDGWatch NFC");
+
+    Serial.printf("[NFC-EMU] Starting Type-2 NDEF emulation for UID %02X:%02X:%02X:%02X\n",
+                  uid[0], uid[1], uid[2], uid[3]);
+
+    return startType2ListenMode();
+}
+
+bool nfc_emu_start_raw(const uint8_t *uid, uint8_t uid_len, const uint8_t *memory, size_t memory_len) {
+    if (uid == nullptr || (uid_len != 4 && uid_len != 7) || !type2Tag.beginRaw(memory, memory_len)) {
+        return false;
+    }
+
+    installDeferredIrqHandler();
+
+    memcpy(emulatedUid, uid, uid_len);
+    emulatedUidLength = uid_len;
+    emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
+    emulatedAtqa[1] = 0x00U;
+    emulatedSak = 0x00U;
+
+    Serial.printf("[NFC-EMU] Starting Raw Tag Replay for UID %02X:%02X:%02X:%02X\n",
+                  uid[0], uid[1], uid[2], uid[3]);
+
+    return startType2ListenMode();
+}
+
+bool nfc_emu_start_type4(const uint8_t *uid, uint8_t uid_len, const uint8_t *ndef_msg, size_t ndef_len) {
+    if (uid == nullptr || (uid_len != 4 && uid_len != 7) || !type4Tag.beginFromNdef(ndef_msg, ndef_len)) {
+        return false;
+    }
+
+    installDeferredIrqHandler();
+
+    memcpy(emulatedUid, uid, uid_len);
+    emulatedUidLength = uid_len;
+
+    Serial.printf("[NFC-EMU] Starting Type-4 ISO-DEP Emulation for UID %02X:%02X:%02X:%02X\n",
+                  uid[0], uid[1], uid[2], uid[3]);
+
+    return startType4Discovery();
 }
 
 bool nfc_emu_loop(void) {
-    if (!emu_active) return false;
+    if (!emuActive) return false;
 
-#ifdef USE_RFAL_FORK
-    NFCReader.getRfalRf()->rfalRunListenModeWorker();
-#else
-    emu_active = false;
-    return false;
-#endif
-
-    bool dataFlag = false;
-    rfalBitRate lastBR;
-    rfalLmState state = NFCReader.getRfalRf()->rfalListenGetState(&dataFlag, &lastBR);
-
-    if (dataFlag && rx_len > 0) {
-
-        reader_detected = true;
-        uint8_t cmd = rx_buf[0];
-        Serial.printf("[NFC-EMU] CMD: 0x%02X len=%d\n", cmd, rx_len);
-
-        uint8_t tx_buf[18];
-        uint16_t tx_len = 0;
-
-        switch (cmd) {
-            case T2T_CMD_READ: {
-
-                uint8_t page = rx_buf[1];
-                Serial.printf("[NFC-EMU] READ page %d\n", page);
-
-                for (int i = 0; i < 16; i++) {
-                    int addr = (page * T2T_PAGE_SIZE + i) % T2T_MEM_SIZE;
-                    tx_buf[i] = t2t_mem[addr];
-                }
-                tx_len = 16;
-                break;
-            }
-
-            case T2T_CMD_WRITE: {
-
-                uint8_t page = rx_buf[1];
-                if (page >= 4 && page < T2T_NUM_PAGES) {
-                    memcpy(&t2t_mem[page * T2T_PAGE_SIZE], &rx_buf[2], 4);
-                    tx_buf[0] = T2T_ACK;
-                    tx_len = 1;
-                    Serial.printf("[NFC-EMU] WRITE page %d OK\n", page);
-                } else {
-                    tx_buf[0] = T2T_NAK;
-                    tx_len = 1;
-                }
-                break;
-            }
-
-            case T2T_CMD_HALT:
-
-                Serial.println("[NFC-EMU] HALT received");
-                NFCReader.getRfalRf()->rfalListenSetState(RFAL_LM_STATE_IDLE);
-                rx_len = 0;
-                return true;
-
-            default:
-
-                tx_buf[0] = T2T_NAK;
-                tx_len = 1;
-                break;
-        }
-
-        if (tx_len > 0) {
-            uint16_t actLen = 0;
-            ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
-                tx_buf, tx_len,
-                rx_buf, sizeof(rx_buf), &actLen,
-                RFAL_TXRX_FLAGS_DEFAULT,
-                1000
-            );
-
-            if (err == ST_ERR_NONE) {
-                rx_len = actLen;
-                Serial.printf("[NFC-EMU] Response sent OK, got %d bytes back\n", actLen);
-            } else {
-                Serial.printf("[NFC-EMU] TX err: %d\n", err);
-                rx_len = 0;
-
-                NFCReader.getRfalRf()->rfalListenSetState(RFAL_LM_STATE_IDLE);
-            }
-        }
-
+    if (currentEmuMode == EmuType::TYPE4_NDEF) {
+        serviceType4Emulator();
         return true;
     }
 
-    if (state == RFAL_LM_STATE_NOT_INIT) {
-        Serial.println("[NFC-EMU] State NOT_INIT - restarting");
+    auto *rf = nfcRadio();
+    nfcServiceDeferredIrq();
 
-        NFCReader.getRfalRf()->rfalListenSetState(RFAL_LM_STATE_POWER_OFF);
+    rf->RfalRfST25R3916Class::rfalWorker();
+
+    if (transceiveActive) {
+        ReturnCode lastError = rf->RfalRfST25R3916Class::rfalGetTransceiveStatus();
+        if (lastError == ST_ERR_BUSY) return true;
+
+        transceiveActive = false;
+        if (lastError != ST_ERR_NONE || receiveLengthBits == 0) {
+            finishReaderSession(lastError);
+            return true;
+        }
+
+        const size_t commandLength = (receiveLengthBits + 7U) / 8U;
+        startType2Response(commandLength);
+        return true;
     }
 
-    return false;
+    bool dataReceived = false;
+    rfalBitRate bitRate = RFAL_BR_KEEP;
+    const rfalLmState listenState =
+        rf->RfalRfST25R3916Class::rfalListenGetState(&dataReceived, &bitRate);
+
+    if (listenState == RFAL_LM_STATE_NOT_INIT) {
+        emuActive = false;
+        Serial.println("[NFC-EMU] Listen worker returned NOT_INIT - restarting");
+        startType2ListenMode();
+        return false;
+    }
+
+    if (dataReceived && receiveLengthBits > 0) {
+        const size_t commandLength = (receiveLengthBits + 7U) / 8U;
+        startType2Response(commandLength);
+    }
+
+    return true;
 }
 
 void nfc_emu_stop(void) {
-    if (emu_active) {
-        NFCReader.getRfalRf()->rfalListenStop();
-        emu_active = false;
-        Serial.println("[NFC-EMU] Stopped");
+    if (emuActive) {
+        detachInterrupt(NFC_INT);
+        if (currentEmuMode == EmuType::TYPE2_REPLAY) {
+            nfcRadio()->RfalRfST25R3916Class::rfalListenStop();
+        } else {
+            NFCReader.rfalNfcDeactivate(false);
+        }
+        emuActive = false;
+        transceiveActive = false;
+        type4ExchangeActive = false;
+        type4ResponsePending = false;
+        type4SessionActive = false;
+        Serial.println("[NFC-EMU] Emulation stopped.");
     }
 }
 
 bool nfc_emu_is_active(void) {
-    return emu_active;
+    return emuActive;
 }
 
 #endif

@@ -371,6 +371,7 @@ static void stop_current(void) {
 #if defined(USING_ST25R3916)
     if (svc_mode == SVC_SCANNING || svc_mode == SVC_DICT_ATTACK || svc_mode == SVC_EMV_READ) deinitNFC();
     if (svc_mode == SVC_EMULATING) nfc_emu_stop();
+    instance.powerControl(POWER_NFC, false);
 #endif
     svc_mode = SVC_IDLE;
     dict_current_sector = 0;
@@ -617,9 +618,21 @@ static void do_emulate(void) {
     delay(50);
     NFCReader.getRfalRf()->rfalInitialize(); delay(10);
     SavedTag &t = saved_tags[selected_tag];
-    if (nfc_emu_start(t.uid, t.uid_len, t.ndef)) {
+
+    bool started = false;
+    if (t.has_sectors) {
+        started = nfc_emu_start_raw(t.uid, t.uid_len, (const uint8_t*)t.sector_data, sizeof(t.sector_data));
+    } else if (strstr(t.type, "Type 4") || strstr(t.type, "ISO-DEP")) {
+        started = nfc_emu_start_type4(t.uid, t.uid_len, (const uint8_t*)t.ndef, strlen(t.ndef));
+    } else {
+        started = nfc_emu_start(t.uid, t.uid_len, t.ndef);
+    }
+
+    if (started) {
         svc_mode = SVC_EMULATING;
         haptic_buzz();
+    } else {
+        instance.powerControl(POWER_NFC, false);
     }
 #endif
 }
