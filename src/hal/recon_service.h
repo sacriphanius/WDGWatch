@@ -40,6 +40,7 @@ void recon_request_deauth_all(void);
 void recon_request_sniffer(int channel = 0);
 void recon_request_deauth_detect(void);
 void recon_request_stop(void);
+void recon_safe_stop_all(void);
 
 void recon_request_beacon_spam(const char ssids[][BEACON_SSID_LEN], int count);
 

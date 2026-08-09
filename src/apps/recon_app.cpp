@@ -1488,52 +1488,53 @@ static void grp_overlay_refresh_list(void) {
             is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
     }
 
+    if (ac == 0) {
+        lv_obj_t* btn_empty = lv_list_add_button(grp_list_panel, nullptr, "  Scanning network for hosts...");
+        lv_obj_set_style_bg_color(btn_empty, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_border_width(btn_empty, 0, 0);
+        lv_obj_t* lbl_e = lv_obj_get_child(btn_empty, 0);
+        if (lbl_e) {
+            lv_obj_set_style_text_color(lbl_e, D, 0);
+            lv_obj_set_style_text_font(lbl_e, &lv_font_montserrat_14, 0);
+        }
+        return;
+    }
+
     for (int i = 0; i < ac && i < MAX_ARP_RESULTS; i++) {
         const ArpDevice* d = recon_get_arp_device(i);
         if (!d) continue;
 
         bool chk = grp_checked[i];
 
-        // Sade, kompakt satır (26px yükseklik)
-        lv_obj_t* row = lv_obj_create(grp_list_panel);
-        lv_obj_set_size(row, 376, 26);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        char text[80];
+        snprintf(text, sizeof(text), "%s  %-15s  %s",
+                 chk ? "[X]" : "[   ]", d->ip, d->vendor);
+
+        lv_obj_t* btn = lv_list_add_button(grp_list_panel, nullptr, text);
+        lv_obj_set_height(btn, 30);
+        lv_obj_set_style_pad_ver(btn, 3, 0);
+        lv_obj_set_style_pad_hor(btn, 8, 0);
+        lv_obj_set_style_radius(btn, 3, 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+
+        lv_obj_t* lbl = lv_obj_get_child(btn, 0);
 
         if (is_active && chk) {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x330000), 0);
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x380000), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0xFF3300), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, lv_color_hex(0xFF5555), 0);
         } else if (chk) {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x002828), 0);
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x002828), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0x00FFFF), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, lv_color_hex(0x00FFFF), 0);
         } else {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x000000), 0);
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x0d0d0d), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0x222222), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, G, 0);
         }
 
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_radius(row, 3, 0);
-        lv_obj_set_style_pad_all(row, 0, 0);
-        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(row, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-
-        // Checkbox metni: [X] veya [ ]
-        lv_obj_t* lbl_chk = lv_label_create(row);
-        lv_label_set_text(lbl_chk, chk ? "[X]" : "[ ]");
-        lv_obj_set_style_text_color(lbl_chk,
-            (is_active && chk) ? lv_color_hex(0xFF3300) :
-            (chk ? lv_color_hex(0x00FFFF) : D), 0);
-        lv_obj_set_style_text_font(lbl_chk, &lv_font_montserrat_14, 0);
-        lv_obj_set_pos(lbl_chk, 4, 4);
-
-        // IP ve Vendor tek satırda
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%-15s  %s", d->ip, d->vendor);
-        lv_obj_t* lbl_ip = lv_label_create(row);
-        lv_label_set_text(lbl_ip, buf);
-        lv_obj_set_style_text_color(lbl_ip,
-            (is_active && chk) ? lv_color_hex(0xFF5555) :
-            (chk ? lv_color_hex(0x00FFFF) : G), 0);
-        lv_obj_set_style_text_font(lbl_ip, &lv_font_montserrat_14, 0);
-        lv_obj_set_pos(lbl_ip, 36, 4);
+        if (lbl) lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+        lv_obj_add_event_cb(btn, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
     }
 }
 
@@ -1643,19 +1644,16 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_text_color(ls, G, 0);
     lv_obj_center(ls);
 
-    // IP Listesi Paneli (Flex Column ile alt alta kaydırılabilir)
-    grp_list_panel = lv_obj_create(grp_overlay);
+    // IP Listesi Paneli (LVGL List yapısı — kompakt ve kaydırılabilir)
+    grp_list_panel = lv_list_create(grp_overlay);
     lv_obj_set_size(grp_list_panel, 390, 300);
     lv_obj_set_pos(grp_list_panel, 10, SAFE_TOP + 96);
     lv_obj_set_style_bg_color(grp_list_panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_color(grp_list_panel, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_style_border_width(grp_list_panel, 1, 0);
     lv_obj_set_style_radius(grp_list_panel, 6, 0);
-    lv_obj_set_style_pad_all(grp_list_panel, 2, 0);
+    lv_obj_set_style_pad_all(grp_list_panel, 3, 0);
     lv_obj_set_style_pad_row(grp_list_panel, 2, 0);
-    lv_obj_set_flex_flow(grp_list_panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(grp_list_panel, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(grp_list_panel, LV_SCROLLBAR_MODE_AUTO);
 
     // START / STOP GROUP BLOCK Butonu
     bool is_active = recon_is_arp_block_grp_active();
@@ -1675,6 +1673,9 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_text_color(grp_lbl_toggle,
         is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
     lv_obj_center(grp_lbl_toggle);
+
+    // İlk görünümü hemen oluştur
+    grp_overlay_refresh_list();
 
     // Timer (Scan takibi için)
     grp_update_timer = lv_timer_create(grp_timer_cb, 500, nullptr);
@@ -4026,7 +4027,20 @@ void recon_app_destroy(void) {
     ip_trc_cleanup();
     adsb_destroy_overlay();
     deauth_radar_destroy_overlay();
+    mitm_destroy_overlay();
+
+    if (grp_update_timer) {
+        lv_timer_delete(grp_update_timer);
+        grp_update_timer = nullptr;
+    }
+    if (grp_overlay) {
+        lv_obj_delete(grp_overlay);
+        grp_overlay = nullptr;
+    }
+
+    recon_safe_stop_all();
     recon_request_stop();
+
     if (adsb_airport_modal) { lv_obj_delete(adsb_airport_modal); adsb_airport_modal = nullptr; }
     if (adsb_coords_modal) { lv_obj_delete(adsb_coords_modal); adsb_coords_modal = nullptr; }
     ta_custom_lat = ta_custom_lon = kb_coords = nullptr;

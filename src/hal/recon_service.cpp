@@ -1260,9 +1260,16 @@ static void start_deauth_detect(void) {
 }
 
 static void send_beacon(const char* ssid, uint8_t ch) {
+    if (!ssid || ssid[0] == '\0') return;
+
+    wifi_mode_t cur_mode;
+    if (esp_wifi_get_mode(&cur_mode) != ESP_OK || (cur_mode != WIFI_MODE_STA && cur_mode != WIFI_MODE_APSTA)) {
+        return;
+    }
+
     uint32_t hash = 5381;
     for (int i = 0; ssid[i] != '\0'; i++) {
-        hash = ((hash << 5) + hash) + ssid[i];
+        hash = ((hash << 5) + hash) + (uint8_t)ssid[i];
     }
     uint8_t mac[6];
     mac[0] = 0x02;
@@ -1288,6 +1295,7 @@ static void send_beacon(const char* ssid, uint8_t ch) {
 
     packet[idx++] = 0x00;
     uint8_t len = strlen(ssid);
+    if (len > 32) len = 32;
     packet[idx++] = len;
     memcpy(packet + idx, ssid, len); idx += len;
 
@@ -1298,7 +1306,7 @@ static void send_beacon(const char* ssid, uint8_t ch) {
     packet[idx++] = 0x03; packet[idx++] = 0x01;
     packet[idx++] = ch;
 
-    esp_wifi_80211_tx(WIFI_IF_AP, packet, idx, false);
+    esp_wifi_80211_tx(WIFI_IF_STA, packet, idx, false);
 }
 
 void recon_request_beacon_spam(const char ssids[][BEACON_SSID_LEN], int count) {
@@ -1314,8 +1322,11 @@ static void start_beacon_spam(void) {
     was_web_server_active = web_server_is_active();
     Serial.printf("[RECON] Starting Beacon Spam: %d SSIDs\n", beacon_ssid_count);
     WiFi.softAPdisconnect(true);
-    WiFi.mode(WIFI_AP);
-    esp_wifi_set_promiscuous(false);
+    WiFi.mode(WIFI_STA);
+    WiFi.disconnect();
+    delay(50);
+    esp_wifi_set_promiscuous(true);
+    esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
     beacon_last_send_ms = 0;
     state = RECON_BEACON_SPAMMING;
 }
@@ -1932,69 +1943,134 @@ int recon_sniffer_packet_count(void) {
     return sniffer_packets;
 }
 
+void recon_safe_stop_all(void) {
+    // 1. ARP / MITM / Group Block durdur
+    arp_mitm_stop();
+    arp_block_stop();
+    arp_block_grp_stop();
+
+    // 2. Promiscuous RX callback'lerini kesin olarak devre dışı bırak
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+
+    // 3. BLE Scan durdur
+    stop_ble_scan();
+
+    // 4. Bitgotchi durdur
+    if (bitgotchi_active) {
+        bitgotchi_active = false;
+        WiFi.softAPdisconnect(true);
+        WiFi.disconnect(false);
+    }
+
+    // 5. Evil Twin sunucu ve DNS nesnelerini güvenle yok et
+    if (state == RECON_EVIL_TWIN || dnsServer || etServer) {
+        if (dnsServer) {
+            dnsServer->stop();
+            delete dnsServer;
+            dnsServer = nullptr;
+        }
+        if (etServer) {
+            etServer->end();
+            delete etServer;
+            etServer = nullptr;
+        }
+        WiFi.softAPdisconnect(true);
+    }
+
+    // 6. Mevcut operasyona özel temizlikler
+    if (state == RECON_WIFI_SCANNING) {
+        WiFi.scanDelete();
+        wifi_scan_requested = false;
+    } else if (state == RECON_DEAUTH_SENDING || state == RECON_DEAUTH_ACTIVE || state == RECON_DEAUTH_ALL ||
+               state == RECON_SNIFFING || state == RECON_DEAUTH_DETECTING) {
+        stop_deauth_and_restore();
+    } else if (state == RECON_BEACON_SPAMMING) {
+        WiFi.softAPdisconnect(true);
+        stop_deauth_and_restore();
+    } else if (state == RECON_ARP_SCANNING) {
+        arp_waiting_wifi = false;
+    } else if (state == RECON_IP_SNIFFING) {
+        stop_ip_sniff();
+    } else if (state == RECON_ADSB_TRACKING) {
+        adsb_waiting_wifi = false;
+        adsb_has_aircraft = false;
+    }
+
+    arp_waiting_wifi = false;
+    adsb_waiting_wifi = false;
+    adsb_has_aircraft = false;
+
+    // Tüm talep bayraklarını temizle
+    flag_wifi_scan = false;
+    flag_ble_scan = false;
+    flag_deauth = false;
+    flag_deauth_all = false;
+    flag_sniffer = false;
+    flag_deauth_detect = false;
+    flag_beacon_spam = false;
+    flag_evil_twin = false;
+    flag_arp_scan = false;
+    flag_ip_sniff = false;
+    flag_adsb_track = false;
+    flag_bitgotchi_start = false;
+    flag_bitgotchi_stop = false;
+
+    state = RECON_IDLE;
+}
+
 void recon_service_loop(void) {
     if (flag_stop) {
         flag_stop = false;
-        recon_stop_arp_mitm();
-        flag_wifi_scan = false;
-        flag_ble_scan = false;
-        flag_deauth = false;
-        flag_deauth_all = false;
-        flag_sniffer = false;
-        flag_deauth_detect = false;
-        flag_beacon_spam = false;
-        flag_evil_twin = false;
-        flag_arp_scan = false;
-        flag_ip_sniff = false;
-        flag_adsb_track = false;
-
-        if (state == RECON_WIFI_SCANNING) {
-            WiFi.scanDelete();
-            wifi_scan_requested = false;
-        } else if (state == RECON_BLE_SCANNING) {
-            stop_ble_scan();
-        } else if (state == RECON_DEAUTH_SENDING || state == RECON_DEAUTH_ACTIVE || state == RECON_DEAUTH_ALL) {
-            stop_deauth_and_restore();
-            return;
-        } else if (state == RECON_SNIFFING || state == RECON_DEAUTH_DETECTING) {
-            esp_wifi_set_promiscuous(false);
-            stop_deauth_and_restore();
-            return;
-        } else if (state == RECON_EVIL_TWIN) {
-            stop_evil_twin();
-            return;
-        } else if (state == RECON_BEACON_SPAMMING) {
-            WiFi.softAPdisconnect(true);
-            stop_deauth_and_restore();
-            return;
-        } else if (state == RECON_ARP_SCANNING) {
+        recon_safe_stop_all();
+        if (was_web_server_active) {
+            web_server_init();
+            was_web_server_active = false;
+        } else {
             WiFi.disconnect(false);
             WiFi.mode(WIFI_OFF);
-            arp_waiting_wifi = false;
-            state = RECON_IDLE;
-            return;
-        } else if (state == RECON_IP_SNIFFING) {
-            stop_ip_sniff();
-            return;
-        } else if (state == RECON_ADSB_TRACKING) {
-            WiFi.disconnect(false);
-            if (was_web_server_active) {
-                web_server_init();
-            } else {
-                WiFi.mode(WIFI_OFF);
-            }
-            adsb_waiting_wifi = false;
-            adsb_has_aircraft = false;
-            state = RECON_IDLE;
-            return;
         }
-        state = RECON_IDLE;
-        Serial.println("[RECON] Stopped");
+        Serial.println("[RECON] Stopped cleanly");
         return;
     }
 
-    
     arp_mitm_loop();
+
+    // Eğer yeni bir işlev talep edildiyse ve mevcut durum IDLE değilse, önce güvenle temizle
+    bool has_new_request = flag_wifi_scan || flag_ble_scan || flag_deauth || flag_deauth_all ||
+                           flag_sniffer || flag_deauth_detect || flag_beacon_spam ||
+                           flag_evil_twin || flag_arp_scan || flag_ip_sniff || flag_adsb_track;
+
+    if (has_new_request && state != RECON_IDLE) {
+        Serial.printf("[RECON] Auto-switching: stopping active state %d for new request\n", (int)state);
+        // Yeni bayrakları koruyarak state'i temizle
+        bool req_wifi       = flag_wifi_scan;
+        bool req_ble        = flag_ble_scan;
+        bool req_deauth     = flag_deauth;
+        bool req_deauth_all = flag_deauth_all;
+        bool req_sniff      = flag_sniffer;
+        bool req_detect     = flag_deauth_detect;
+        bool req_beacon     = flag_beacon_spam;
+        bool req_et         = flag_evil_twin;
+        bool req_arp        = flag_arp_scan;
+        bool req_ip         = flag_ip_sniff;
+        bool req_adsb       = flag_adsb_track;
+
+        recon_safe_stop_all();
+        delay(40);
+
+        flag_wifi_scan     = req_wifi;
+        flag_ble_scan      = req_ble;
+        flag_deauth        = req_deauth;
+        flag_deauth_all    = req_deauth_all;
+        flag_sniffer       = req_sniff;
+        flag_deauth_detect = req_detect;
+        flag_beacon_spam   = req_beacon;
+        flag_evil_twin     = req_et;
+        flag_arp_scan      = req_arp;
+        flag_ip_sniff      = req_ip;
+        flag_adsb_track    = req_adsb;
+    }
 
     if (state == RECON_IDLE) {
         if (flag_wifi_scan) {
