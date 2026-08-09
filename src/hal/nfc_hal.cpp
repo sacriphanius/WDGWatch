@@ -510,7 +510,7 @@ bool beginNFC(notify_callback_t notify_cb, ndef_event_callback_t event_cb)
     discover_params.wakeupEnabled = false;
     Serial.print("Starting discovery ");
     NFCReader.rfalNfcInitialize();
-    
+
     installDeferredIrqHandler();
 
     if (NFCReader.rfalNfcDiscover(&discover_params) != ST_ERR_NONE) {
@@ -533,3 +533,4 @@ void deinitNFC()
 }
 
 #endif
+

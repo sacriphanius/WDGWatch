@@ -418,3 +418,4 @@ void app_manager_theme_changed(void) {
         lv_screen_load(scr_watchface);
     }
 }
+

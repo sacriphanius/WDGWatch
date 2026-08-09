@@ -22,3 +22,4 @@ void sound_set_volume(uint8_t vol) {
     prefs.putUChar("volume", vol);
     prefs.end();
 }
+

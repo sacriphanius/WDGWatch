@@ -30,3 +30,4 @@ bool installDeferredIrqHandler();
 extern RfalNfcClass NFCReader;
 #endif
 #endif
+

@@ -3,9 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Minimal read-only NFC Forum Type 4 Tag NDEF application. It converts the
-// NDEF message captured from a Type 2 tag into the standard Type 4 CC/NDEF
-// file model used by phone NFC reader stacks.
 class Type4NdefTag {
 public:
     static constexpr size_t kMaxNdefFileSize = 256;
@@ -34,3 +31,4 @@ private:
     bool applicationSelected_ = false;
     SelectedFile selectedFile_ = SelectedFile::None;
 };
+

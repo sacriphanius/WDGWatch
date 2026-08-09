@@ -97,7 +97,6 @@ static DeauthEventExt deauth_log_ext[MAX_DEAUTH_EVENTS];
 static int deauth_log_count = 0;
 static int deauth_log_index = 0;
 
-
 struct OuiEntry { uint8_t oui[3]; const char* vendor; };
 static const OuiEntry OUI_TABLE[] = {
     {{0x24, 0x6F, 0x28}, "ESPRESSIF"},
@@ -125,7 +124,6 @@ static float estimate_distance(int8_t rssi) {
     return powf(10.0f, (-42.0f - (float)rssi) / 25.0f);
 }
 
-
 struct BurstTracker { uint8_t src[6]; uint8_t count; uint32_t window_ms; };
 #define MAX_BURST_TRACKERS 8
 static BurstTracker burst_trackers[MAX_BURST_TRACKERS];
@@ -150,7 +148,6 @@ static uint8_t IRAM_ATTR get_burst_count(const uint8_t* src, uint32_t now) {
     burst_trackers[slot].window_ms = now;
     return 1;
 }
-
 
 #define MAX_SUSPECT_WINDOW 12
 struct SuspectFrame {
@@ -200,7 +197,6 @@ static bool find_suspect(int8_t deauth_rssi, uint32_t now,
     return true;
 }
 
-
 static volatile uint32_t channel_packets[14] = {0};
 
 uint32_t recon_get_channel_packets(int ch) {
@@ -210,7 +206,6 @@ uint32_t recon_get_channel_packets(int ch) {
 void recon_reset_channel_packets(void) {
     memset((void*)channel_packets, 0, sizeof(channel_packets));
 }
-
 
 static char attacker_log_path[72] = "";
 
@@ -988,7 +983,6 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
         uint8_t subtype = (frame[0] >> 4) & 0x0F;
         sniffer_packets++;
 
-        
         uint8_t ch = (uint8_t)pkt->rx_ctrl.channel;
         if (ch >= 1 && ch <= 13) channel_packets[ch]++;
 
@@ -1004,7 +998,6 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             ev.subtype = subtype;
             ev.time = now;
 
-            
             DeauthEventExt evx;
             memcpy(evx.src, ev.src, 6);
             memcpy(evx.dst, ev.dst, 6);
@@ -1016,11 +1009,11 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             evx.burst_count  = get_burst_count(ev.src, now);
             evx.is_broadcast = (ev.dst[0]==0xFF && ev.dst[1]==0xFF && ev.dst[2]==0xFF);
             evx.est_distance_m = estimate_distance(rssi);
-            
+
             const char* v = lookup_oui(ev.src);
             strncpy(evx.vendor, v, sizeof(evx.vendor)-1);
             evx.vendor[sizeof(evx.vendor)-1] = '\0';
-            
+
             find_suspect(rssi, now, evx.suspect_mac, evx.suspect_type);
 
             deauth_log[deauth_log_index] = ev;
@@ -1029,15 +1022,13 @@ static void IRAM_ATTR promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
             if (deauth_log_count < MAX_DEAUTH_EVENTS) deauth_log_count++;
             deauth_log_pending = true;
 
-            // ACTIVE COUNTER-MEASURE: If Shield is active, lock on attack channel and inject Re-Auth frames
             if (deauth_shield_active && !evx.is_broadcast) {
                 deauth_shield_channel_lock_ms = now;
                 deauth_shield_locked_channel = ch;
                 send_reauth_response(ev.bssid, ev.dst);
             }
         } else {
-            
-            
+
             const uint8_t* src_mac = frame + 10;
             int8_t rssi = (int8_t)pkt->rx_ctrl.rssi;
             suspect_window_push(src_mac, rssi, subtype, millis());
@@ -1155,17 +1146,17 @@ static void start_sniffer(int ch) {
 }
 
 static void send_reauth_response(const uint8_t* bssid, const uint8_t* client) {
-    // 802.11 Authentication Frame (Algorithm: Open System, Seq: 2, Status: Successful)
+
     uint8_t auth_resp[30] = {
-        0xB0, 0x00,                         // Frame Control: Auth
-        0x00, 0x00,                         // Duration
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Destination (Client)
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Source (AP BSSID)
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // BSSID
-        0x00, 0x00,                         // Sequence Control
-        0x00, 0x00,                         // Auth Algorithm: Open (0x0000)
-        0x02, 0x00,                         // Auth Seq Number: 2
-        0x00, 0x00                          // Status Code: Successful (0x0000)
+        0xB0, 0x00,
+        0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x02, 0x00,
+        0x00, 0x00
     };
     memcpy(auth_resp + 4,  client, 6);
     memcpy(auth_resp + 10, bssid,  6);
@@ -1178,17 +1169,16 @@ static void send_reauth_response(const uint8_t* bssid, const uint8_t* client) {
     esp_wifi_80211_tx(WIFI_IF_AP, auth_resp, sizeof(auth_resp), false);
     deauth_shield_frames_sent++;
 
-    // 802.11 Association Response (Status: Successful, AID: 1, Supported Rates)
     uint8_t assoc_resp[32] = {
-        0x10, 0x00,                         // Frame Control: Assoc Resp
-        0x00, 0x00,                         // Duration
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Destination (Client)
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Source (AP BSSID)
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // BSSID
-        0x00, 0x00,                         // Sequence Control
-        0x11, 0x04,                         // Capability Info
-        0x00, 0x00,                         // Status Code: Successful
-        0x01, 0xC0                          // AID: 1
+        0x10, 0x00,
+        0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00,
+        0x11, 0x04,
+        0x00, 0x00,
+        0x01, 0xC0
     };
     memcpy(assoc_resp + 4,  client, 6);
     memcpy(assoc_resp + 10, bssid,  6);
@@ -1202,7 +1192,7 @@ static void send_reauth_response(const uint8_t* bssid, const uint8_t* client) {
 
 static void poll_sniffer(void) {
     uint32_t now = millis();
-    // If shield locked onto an active attack channel, hold position for 3 seconds before resuming hop
+
     if (deauth_shield_channel_lock_ms > 0) {
         if (now - deauth_shield_channel_lock_ms < 3000) {
             return;
@@ -1348,7 +1338,7 @@ static const char* oui_vendor(const uint8_t* mac) {
     snprintf(oui, sizeof(oui), "%02X:%02X:%02X", mac[0], mac[1], mac[2]);
     struct OuiEntry { const char* prefix; const char* name; };
     static const OuiEntry db[] = {
-        // Cameras / Surveillance
+
         {"44:A6:42","Hikvision"},{"70:B3:17","Hikvision"},{"9C:14:63","Hikvision"},
         {"BC:AD:28","Hikvision"},{"E4:58:B8","Hikvision"},{"CC:2D:83","Hikvision"},
         {"00:0B:3F","Dahua"},    {"3C:EF:8C","Dahua"},    {"54:4A:16","Dahua"},
@@ -1358,22 +1348,22 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"EC:71:DB","Reolink"},  {"F4:DE:AF","Reolink"},
         {"2C:AA:8E","Wyze"},     {"A4:DA:22","Wyze"},
         {"B0:F1:EC","Xiongmai"}, {"00:12:12","Xiongmai"},
-        // Espressif (IoT)
+
         {"24:6F:28","Espressif"},{"D8:3A:DD","Espressif"},{"48:3F:DA","Espressif"},
         {"7C:9E:BD","Espressif"},{"8C:AA:B5","Espressif"},{"A0:20:A6","Espressif"},
         {"A4:CF:12","Espressif"},{"C0:49:EF","Espressif"},{"C4:4F:33","Espressif"},
         {"E0:5A:1B","Espressif"},{"E8:9F:6D","Espressif"},{"E8:DB:84","Espressif"},
-        // Raspberry Pi
+
         {"DC:A6:32","Raspberry Pi"},{"B8:27:EB","Raspberry Pi"},{"E4:5F:01","Raspberry Pi"},
         {"2C:CF:67","Raspberry Pi"},
-        // Network Equipment
+
         {"50:C7:BF","TP-Link"},  {"98:DE:D0","TP-Link"},  {"D8:07:B6","TP-Link"},
         {"00:14:D1","Trendnet"}, {"00:1F:3F","Netgear"},  {"00:24:B2","Netgear"},
         {"C0:3F:0E","Netgear"},  {"00:18:0A","Cisco"},    {"00:1A:30","Cisco"},
         {"00:23:04","Cisco"},    {"00:1B:11","D-Link"},   {"00:24:01","D-Link"},
         {"00:18:F8","Linksys"},  {"00:23:69","Linksys"},  {"00:1A:2B","Asus"},
         {"38:D5:47","Asus"},     {"D8:50:E6","Asus"},
-        // Major Consumer Tech
+
         {"18:3A:2D","Amazon"},   {"F0:27:65","Amazon"},   {"FC:65:DE","Amazon"},
         {"B4:75:0E","Apple"},    {"98:01:A7","Apple"},    {"00:03:93","Apple"},
         {"00:0A:27","Apple"},    {"00:14:51","Apple"},    {"00:1E:52","Apple"},
@@ -1401,7 +1391,7 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"4C:8B:EF","Huawei"},   {"5C:43:F6","Huawei"},   {"70:54:F5","Huawei"},
         {"80:38:BC","Huawei"},   {"90:17:AC","Huawei"},   {"AC:85:3D","Huawei"},
         {"CC:20:E8","Huawei"},   {"E4:35:18","Huawei"},   {"F4:5C:89","Huawei"},
-        // Computers & Chips (Intel, Realtek, Microsoft, etc.)
+
         {"00:13:E8","Intel"},    {"00:15:00","Intel"},    {"00:1F:3C","Intel"},
         {"18:5E:0F","Intel"},    {"28:16:AD","Intel"},    {"34:13:E8","Intel"},
         {"48:89:E7","Intel"},    {"70:54:B4","Intel"},    {"80:86:F2","Intel"},
@@ -1413,11 +1403,11 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"00:1F:29","Dell"},     {"00:25:64","Dell"},     {"B8:CA:3A","Dell"},
         {"00:12:FE","Lenovo"},   {"00:1A:6B","Lenovo"},   {"74:E1:B6","Lenovo"},
         {"A4:17:31","Lenovo"},
-        // Motorola
+
         {"00:0A:28","Motorola"}, {"00:14:9A","Motorola"},{"00:20:9E","Motorola"},
         {"00:22:AA","Motorola"}, {"00:24:05","Motorola"},{"EC:8A:27","Motorola"},
         {"A4:70:D6","Motorola"},
-        // Oppo / OnePlus
+
         {"00:22:F6","Oppo"},     {"0C:A6:94","Oppo"},     {"1C:62:B6","Oppo"},
         {"24:44:27","Oppo"},     {"34:0C:22","Oppo"},     {"3C:A5:81","Oppo"},
         {"5C:E8:EB","Oppo"},     {"70:A8:E3","Oppo"},     {"90:4B:D1","Oppo"},
@@ -1425,7 +1415,7 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"88:E7:A6","OnePlus"},  {"80:EA:96","OnePlus"},  {"90:B6:86","OnePlus"},
         {"24:4B:03","OnePlus"},  {"10:D0:7A","OnePlus"},  {"94:65:2D","OnePlus"},
         {"54:FA:3E","OnePlus"},
-        // Other Mobile/Hardware (LG, Sony, etc.)
+
         {"00:1C:62","LG"},       {"00:1E:B2","LG"},       {"00:26:E2","LG"},
         {"3C:BD:C5","LG"},       {"40:B0:FA","LG"},       {"58:A2:F5","LG"},
         {"6C:D6:8A","LG"},       {"98:D6:BB","LG"},       {"A8:16:D0","LG"},
@@ -1433,7 +1423,7 @@ static const char* oui_vendor(const uint8_t* mac) {
         {"00:13:CF","Sony"},     {"00:1E:DC","Sony"},     {"00:24:EF","Sony"},
         {"30:17:C8","Sony"},     {"70:9E:29","Sony"},     {"A8:E3:EE","Sony"},
         {"C4:3A:35","Sony"},     {"FC:0F:E6","Sony"},
-        // Wireless Chips (Qualcomm, Broadcom, MediaTek)
+
         {"00:03:7F","Qualcomm"}, {"00:25:CF","Qualcomm"}, {"0C:8D:DB","Qualcomm"},
         {"40:0E:85","Qualcomm"}, {"44:A8:42","Qualcomm"}, {"5C:2E:59","Qualcomm"},
         {"84:CF:BF","Qualcomm"}, {"9C:B1:0B","Qualcomm"}, {"A4:08:EA","Qualcomm"},
@@ -1944,26 +1934,22 @@ int recon_sniffer_packet_count(void) {
 }
 
 void recon_safe_stop_all(void) {
-    // 1. ARP / MITM / Group Block durdur
+
     arp_mitm_stop();
     arp_block_stop();
     arp_block_grp_stop();
 
-    // 2. Promiscuous RX callback'lerini kesin olarak devre dışı bırak
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
 
-    // 3. BLE Scan durdur
     stop_ble_scan();
 
-    // 4. Bitgotchi durdur
     if (bitgotchi_active) {
         bitgotchi_active = false;
         WiFi.softAPdisconnect(true);
         WiFi.disconnect(false);
     }
 
-    // 5. Evil Twin sunucu ve DNS nesnelerini güvenle yok et
     if (state == RECON_EVIL_TWIN || dnsServer || etServer) {
         if (dnsServer) {
             dnsServer->stop();
@@ -1978,7 +1964,6 @@ void recon_safe_stop_all(void) {
         WiFi.softAPdisconnect(true);
     }
 
-    // 6. Mevcut operasyona özel temizlikler
     if (state == RECON_WIFI_SCANNING) {
         WiFi.scanDelete();
         wifi_scan_requested = false;
@@ -2002,7 +1987,6 @@ void recon_safe_stop_all(void) {
     adsb_waiting_wifi = false;
     adsb_has_aircraft = false;
 
-    // Tüm talep bayraklarını temizle
     flag_wifi_scan = false;
     flag_ble_scan = false;
     flag_deauth = false;
@@ -2037,14 +2021,13 @@ void recon_service_loop(void) {
 
     arp_mitm_loop();
 
-    // Eğer yeni bir işlev talep edildiyse ve mevcut durum IDLE değilse, önce güvenle temizle
     bool has_new_request = flag_wifi_scan || flag_ble_scan || flag_deauth || flag_deauth_all ||
                            flag_sniffer || flag_deauth_detect || flag_beacon_spam ||
                            flag_evil_twin || flag_arp_scan || flag_ip_sniff || flag_adsb_track;
 
     if (has_new_request && state != RECON_IDLE) {
         Serial.printf("[RECON] Auto-switching: stopping active state %d for new request\n", (int)state);
-        // Yeni bayrakları koruyarak state'i temizle
+
         bool req_wifi       = flag_wifi_scan;
         bool req_ble        = flag_ble_scan;
         bool req_deauth     = flag_deauth;
@@ -2314,7 +2297,7 @@ void recon_service_loop(void) {
             Serial.printf("[DEAUTH] Suspect Device: %s (via %s)\n",
                 evx->suspect_mac, evx->suspect_type);
         }
-        
+
         attacker_log_write_event(evx);
     }
 }
@@ -2623,7 +2606,6 @@ const char* recon_get_adsb_status(void) {
     return adsb_status_str;
 }
 
-
 static void parse_mac_str(const char* mac_str, uint8_t* out) {
     unsigned int v[6] = {0, 0, 0, 0, 0, 0};
     sscanf(mac_str, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
@@ -2644,7 +2626,6 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
     parse_ip_str(gateway_ip,  cfg.gateway_ip);
     parse_mac_str(gateway_mac, cfg.gateway_mac);
 
-    
     int idx = 1;
     instance.lockSPI(portMAX_DELAY);
     while (idx < 1000) {
@@ -2654,7 +2635,6 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
     }
     instance.unlockSPI();
 
-    
     was_web_server_active = web_server_is_active();
     if (was_web_server_active) {
         Serial.println("[MITM] Stopping web server before MITM start");
@@ -2667,7 +2647,7 @@ void recon_request_arp_mitm(const char* victim_ip,  const char* victim_mac,
 
 void recon_stop_arp_mitm(void) {
     arp_mitm_stop();
-    
+
     if (was_web_server_active) {
         Serial.println("[MITM] Restoring web server after MITM stop");
         vTaskDelay(pdMS_TO_TICKS(200));
@@ -2692,7 +2672,6 @@ void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
     ArpMitmConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
 
-    // IP parse
     sscanf(victim_ip,  "%hhu.%hhu.%hhu.%hhu",
            &cfg.victim_ip[0],  &cfg.victim_ip[1],
            &cfg.victim_ip[2],  &cfg.victim_ip[3]);
@@ -2700,7 +2679,6 @@ void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
            &cfg.gateway_ip[0], &cfg.gateway_ip[1],
            &cfg.gateway_ip[2], &cfg.gateway_ip[3]);
 
-    // MAC parse
     unsigned int m[6];
     if (sscanf(victim_mac, "%x:%x:%x:%x:%x:%x",
                &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6)
@@ -2720,7 +2698,6 @@ bool recon_is_arp_block_active(void) {
     return arp_block_is_active();
 }
 
-// ── Group Block ────────────────────────────────────────────────────────────
 void recon_request_arp_block_grp(const ArpBlockTarget* targets, int count,
                                   const char* gateway_ip, const char* gateway_mac) {
     uint8_t gw_ip[4]  = {0};
@@ -2752,3 +2729,4 @@ int recon_arp_block_grp_count(void) {
 uint32_t recon_arp_block_grp_tx_count(void) {
     return arp_block_grp_tx_count();
 }
+

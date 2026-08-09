@@ -895,3 +895,4 @@ void pet_get_stats(uint32_t *level, uint32_t *xp, uint32_t *energy, uint32_t *he
     if (clean) *clean = pet_clean;
     if (poops) *poops = pet_poops;
 }
+

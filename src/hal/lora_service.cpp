@@ -1114,3 +1114,4 @@ void lora_svc_set_freq(float freq_mhz) {
 float lora_svc_get_freq(void) {
     return custom_freq;
 }
+

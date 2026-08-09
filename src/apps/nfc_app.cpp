@@ -368,3 +368,4 @@ void nfc_app_destroy(void) {
     lbl_emu_status = lbl_emu_selected = nullptr;
     lbl_emv_status = lbl_emv_pan = lbl_emv_exp = lbl_emv_brand = nullptr;
 }
+

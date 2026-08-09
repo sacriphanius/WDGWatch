@@ -692,3 +692,4 @@ void wifi_app_destroy(void) {
     lbl_ble_status = nullptr;
     lbl_clients = nullptr;
 }
+

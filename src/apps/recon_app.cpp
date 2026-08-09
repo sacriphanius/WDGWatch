@@ -29,7 +29,6 @@ static lv_obj_t  *ip_trc_status_lbl   = nullptr;
 static String     ip_trc_csv          = "";
 static bool       ip_trc_wifi_we_connected = false;
 
-
 static lv_obj_t*   mitm_overlay         = nullptr;
 static lv_obj_t*   mitm_lbl_victim      = nullptr;
 static lv_obj_t*   mitm_lbl_gw          = nullptr;
@@ -47,8 +46,6 @@ static char mitm_victim_mac[18] = "";
 static char mitm_gw_ip[16]      = "";
 static char mitm_gw_mac[18]     = "";
 static char mitm_log_buf[512]   = "AWAITING TRAFFIC...\n";
-
-
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_status = nullptr;
@@ -825,7 +822,7 @@ static void deauth_radar_update_overlay(void) {
         if (deauth_channel_bars[i]) {
             lv_obj_set_size(deauth_channel_bars[i], 8, bar_h);
             lv_obj_set_pos(deauth_channel_bars[i], X_start + i * 13, Y_bottom - bar_h);
-            
+
             if (pkts > 50) {
                 lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0xFF3300), 0);
             } else if (pkts > 15) {
@@ -845,7 +842,7 @@ static void deauth_radar_update_overlay(void) {
                 if (recon_get_deauth_event_ext(i, &ev)) {
                     float angle_deg = (ev.channel - 1) * (360.0f / 13.0f) - 90.0f;
                     float angle_rad = angle_deg * (float)M_PI / 180.0f;
-                    
+
                     float dist = ev.est_distance_m;
                     float px_dist = (dist / 30.0f) * R;
                     if (px_dist > R) px_dist = R;
@@ -909,7 +906,7 @@ static void deauth_radar_update_overlay(void) {
             }
         }
     }
-    
+
     if (deauth_terminal_lbl) {
         lv_label_set_text(deauth_terminal_lbl, term_buf);
         lv_obj_scroll_to_y(deauth_terminal_panel, LV_COORD_MAX, LV_ANIM_ON);
@@ -1198,12 +1195,11 @@ static void adsb_btn_cb(lv_event_t *e) {
     lv_obj_center(lbl_coords);
 }
 
-
 static void mitm_log_append(const char* line) {
-    
+
     char tmp[512];
     snprintf(tmp, sizeof(tmp), "%s\n%s", line, mitm_log_buf);
-    
+
     tmp[sizeof(mitm_log_buf) - 1] = '\0';
     strncpy(mitm_log_buf, tmp, sizeof(mitm_log_buf) - 1);
 }
@@ -1235,7 +1231,6 @@ static void mitm_update_cb(lv_timer_t*) {
     ArpMitmStats stats;
     recon_arp_mitm_get_stats(&stats);
 
-    
     uint32_t h = stats.elapsed_sec / 3600;
     uint32_t m = (stats.elapsed_sec % 3600) / 60;
     uint32_t s = stats.elapsed_sec % 60;
@@ -1253,7 +1248,6 @@ static void mitm_update_cb(lv_timer_t*) {
 
     if (mitm_lbl_stats) lv_label_set_text(mitm_lbl_stats, stats_buf);
 
-    
     static char last_summary[64] = "";
     if (stats.last_summary[0] && strcmp(stats.last_summary, last_summary) != 0) {
         strncpy(last_summary, stats.last_summary, sizeof(last_summary) - 1);
@@ -1261,7 +1255,6 @@ static void mitm_update_cb(lv_timer_t*) {
         if (mitm_lbl_log) lv_label_set_text(mitm_lbl_log, mitm_log_buf);
     }
 
-    
     if (mitm_lbl_btn) {
         lv_label_set_text(mitm_lbl_btn,
             recon_is_arp_mitm_active() ? "STOP MITM" : "START MITM");
@@ -1272,7 +1265,7 @@ static void mitm_update_cb(lv_timer_t*) {
         lv_obj_set_style_border_color(mitm_btn_startstop,
             recon_is_arp_mitm_active() ? lv_color_hex(0xFF3300) : G, 0);
     }
-    // Block butonu durumu
+
     bool block_on = recon_is_arp_block_active();
     if (mitm_lbl_block) {
         lv_label_set_text(mitm_lbl_block, block_on ? "BLOCK: ON" : "BLOCK CONN.");
@@ -1284,7 +1277,6 @@ static void mitm_update_cb(lv_timer_t*) {
             block_on ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0);
     }
 
-    // Group Block butonu durumu
     bool grp_on = recon_is_arp_block_grp_active();
     if (mitm_lbl_block_grp) {
         lv_label_set_text(mitm_lbl_block_grp, grp_on ? "GRP: ON" : "BLOCK GRP");
@@ -1301,9 +1293,7 @@ static void mitm_startstop_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_mitm_active()) {
-        // Overlay açıkken sadece MITM task'i durdur,
-        // WiFi'yı kapatma — Block modu WiFi'a ihtiyaç duyar.
-        // WiFi teardown sadece CLOSE butonunda yapılır.
+
         arp_mitm_stop();
         if (mitm_lbl_stats) {
             char buf[80];
@@ -1325,8 +1315,8 @@ static void mitm_close_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     recon_stop_arp_mitm();
-    recon_stop_arp_block();       // Tekil block aktifse durdur
-    recon_stop_arp_block_grp();   // Grup block aktifse durdur
+    recon_stop_arp_block();
+    recon_stop_arp_block_grp();
     mitm_destroy_overlay();
 }
 
@@ -1334,17 +1324,14 @@ static void mitm_block_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_block_active()) {
-        // Block aktifse durdur — restore otomatik yapılır
+
         recon_stop_arp_block();
     } else {
-        // arp_block_start içinde arp_mitm_stop() çağrılır (WiFi kapatılmaz).
-        // recon_stop_arp_mitm() çağırMAyız — o WiFi.mode(OFF) yapıyor → crash.
+
         recon_request_arp_block(mitm_victim_ip, mitm_victim_mac,
                                  mitm_gw_ip,    mitm_gw_mac);
     }
 }
-
-// ── DEDICATED GROUP BLOCK OVERLAY ───────────────────────────────────────────
 
 static lv_obj_t*  grp_overlay        = nullptr;
 static lv_obj_t*  grp_list_panel     = nullptr;
@@ -1372,7 +1359,7 @@ static void grp_close_cb(lv_event_t* e) {
         lv_obj_delete(grp_overlay);
         grp_overlay = nullptr;
     }
-    // WiFi'yı temizce kapat
+
     recon_stop_arp_mitm();
     if (scr) lv_obj_invalidate(scr);
 }
@@ -1416,7 +1403,7 @@ static void grp_toggle_block_cb(lv_event_t* e) {
     haptic_click();
 
     if (recon_is_arp_block_grp_active()) {
-        // Durdur ve ARP cache restore yap
+
         recon_stop_arp_block_grp();
         if (grp_lbl_toggle) {
             lv_label_set_text(grp_lbl_toggle, "[ START GROUP BLOCK ]");
@@ -1426,7 +1413,7 @@ static void grp_toggle_block_cb(lv_event_t* e) {
             lv_obj_set_style_border_color(grp_btn_toggle, lv_color_hex(0x00FFFF), 0);
         }
     } else {
-        // Seçili IP'leri topla ve başlat
+
         int ac = recon_arp_count();
         ArpBlockTarget targets[BLOCK_GRP_MAX];
         int tcount = 0;
@@ -1556,7 +1543,7 @@ static void grp_timer_cb(lv_timer_t*) {
 }
 
 static void open_dedicated_group_block_overlay(void) {
-    // 1. Arka plandaki MITM paket dinleme task'ini durdur (WiFi KAPATILMAZ!)
+
     arp_mitm_stop();
     arp_block_stop();
     mitm_destroy_overlay();
@@ -1566,7 +1553,6 @@ static void open_dedicated_group_block_overlay(void) {
         grp_overlay = nullptr;
     }
 
-    // 2. Dedicated Group Block Overlay'i lv_layer_top() üzerine oluştur (arkaya tıklama geçmez!)
     grp_overlay = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(grp_overlay);
     lv_obj_set_size(grp_overlay, 410, 502);
@@ -1575,14 +1561,12 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_bg_opa(grp_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(grp_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Başlık
     lv_obj_t* lbl_title = lv_label_create(grp_overlay);
     lv_label_set_text(lbl_title, "[ GROUP BLOCK MANAGER ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x00FFFF), 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, -40, SAFE_TOP + 6);
 
-    // CLOSE butonu (sağ üst)
     lv_obj_t* btn_close = lv_button_create(grp_overlay);
     lv_obj_set_size(btn_close, 74, 32);
     lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 74, SAFE_TOP + 3);
@@ -1597,14 +1581,12 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_close);
 
-    // Durum / Bilgi etiketi
     grp_lbl_scan_info = lv_label_create(grp_overlay);
     lv_label_set_text(grp_lbl_scan_info, "LOADING HOSTS...");
     lv_obj_set_style_text_font(grp_lbl_scan_info, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(grp_lbl_scan_info, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_pos(grp_lbl_scan_info, 12, SAFE_TOP + 38);
 
-    // Kontrol Butonları: ALL | NONE | SCAN
     lv_obj_t* btn_all = lv_button_create(grp_overlay);
     lv_obj_set_size(btn_all, 75, 30);
     lv_obj_set_pos(btn_all, 12, SAFE_TOP + 60);
@@ -1644,7 +1626,6 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_text_color(ls, G, 0);
     lv_obj_center(ls);
 
-    // IP Listesi Paneli (LVGL List yapısı — kompakt ve kaydırılabilir)
     grp_list_panel = lv_list_create(grp_overlay);
     lv_obj_set_size(grp_list_panel, 390, 300);
     lv_obj_set_pos(grp_list_panel, 10, SAFE_TOP + 96);
@@ -1655,7 +1636,6 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_pad_all(grp_list_panel, 3, 0);
     lv_obj_set_style_pad_row(grp_list_panel, 2, 0);
 
-    // START / STOP GROUP BLOCK Butonu
     bool is_active = recon_is_arp_block_grp_active();
     grp_btn_toggle = lv_button_create(grp_overlay);
     lv_obj_set_size(grp_btn_toggle, 390, 44);
@@ -1674,13 +1654,10 @@ static void open_dedicated_group_block_overlay(void) {
         is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
     lv_obj_center(grp_lbl_toggle);
 
-    // İlk görünümü hemen oluştur
     grp_overlay_refresh_list();
 
-    // Timer (Scan takibi için)
     grp_update_timer = lv_timer_create(grp_timer_cb, 500, nullptr);
 
-    // Otomatik temiz sıfırdan ARP taraması başlat
     recon_request_arp_scan();
     grp_scan_triggered = true;
 }
@@ -1701,7 +1678,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     strncpy(mitm_gw_mac,     gw_mac, sizeof(mitm_gw_mac)     - 1);
     strncpy(mitm_log_buf, "AWAITING TRAFFIC...\n", sizeof(mitm_log_buf) - 1);
 
-    
     mitm_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(mitm_overlay);
     lv_obj_set_size(mitm_overlay, 410, 502);
@@ -1710,14 +1686,12 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_bg_opa(mitm_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(mitm_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    
     lv_obj_t* lbl_title = lv_label_create(mitm_overlay);
     lv_label_set_text(lbl_title, "[ ARP MITM INTERCEPT ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_title, lv_color_hex(0xFF3300), 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
 
-    
     lv_obj_t* btn_close = lv_button_create(mitm_overlay);
     lv_obj_set_size(btn_close, 80, 36);
     lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 80, SAFE_TOP + 2);
@@ -1732,7 +1706,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_close);
 
-    
     static lv_point_precise_t sep1_pts[2] = {{10, 58}, {400, 58}};
     lv_obj_t* sep1 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep1, sep1_pts, 2);
@@ -1740,7 +1713,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_line_width(sep1, 1, 0);
     lv_obj_set_style_line_opa(sep1, 120, 0);
 
-    
     char vic_buf[80], gw_buf[80];
     snprintf(vic_buf, sizeof(vic_buf), LV_SYMBOL_WARNING " VICTIM: %s  [%s]", vic_ip, vic_mac);
     snprintf(gw_buf,  sizeof(gw_buf),  LV_SYMBOL_RIGHT   " GATEWAY: %s  [%s]", gw_ip,  gw_mac);
@@ -1757,7 +1729,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_gw, G, 0);
     lv_obj_set_pos(mitm_lbl_gw, 10, 85);
 
-    
     lv_obj_t* stats_panel = lv_obj_create(mitm_overlay);
     lv_obj_set_size(stats_panel, 390, 72);
     lv_obj_set_pos(stats_panel, 10, 110);
@@ -1774,9 +1745,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_stats, G, 0);
     lv_obj_set_pos(mitm_lbl_stats, 6, 4);
 
-    
-    // ──────── Buton satırı 1: START MITM  |  BLOCK CONN. ─────────────────────
-    // START/STOP MITM butonu
     mitm_btn_startstop = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_startstop, 185, 44);
     lv_obj_set_pos(mitm_btn_startstop, 15, 190);
@@ -1792,7 +1760,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_btn, G, 0);
     lv_obj_center(mitm_lbl_btn);
 
-    // BLOCK CONN. butonu
     mitm_btn_block = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_block, 185, 44);
     lv_obj_set_pos(mitm_btn_block, 210, 190);
@@ -1808,7 +1775,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_block, lv_color_hex(0xFF9900), 0);
     lv_obj_center(mitm_lbl_block);
 
-    // ──────── Buton satırı 2: BLOCK GRP (ortalanmış, Pipboy Cyan) ─────────────
     mitm_btn_block_grp = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_block_grp, 380, 40);
     lv_obj_set_pos(mitm_btn_block_grp, 15, 238);
@@ -1825,7 +1791,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
         recon_is_arp_block_grp_active() ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
     lv_obj_center(mitm_lbl_block_grp);
 
-    
     static lv_point_precise_t sep2_pts[2] = {{10, 284}, {400, 284}};
     lv_obj_t* sep2 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep2, sep2_pts, 2);
@@ -1838,7 +1803,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(lbl_log_hdr, D, 0);
     lv_obj_set_pos(lbl_log_hdr, 10, 290);
 
-    
     lv_obj_t* log_panel = lv_obj_create(mitm_overlay);
     lv_obj_set_size(log_panel, 390, 170);
     lv_obj_set_pos(log_panel, 10, 310);
@@ -1856,7 +1820,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(mitm_lbl_log, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
 
-    
     mitm_update_timer = lv_timer_create(mitm_update_cb, 800, nullptr);
 
     recon_request_arp_mitm(vic_ip, vic_mac, gw_ip, gw_mac);
@@ -1864,22 +1827,19 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
 
 static void ip_select_cb(lv_event_t *e) {
     haptic_click();
-    
+
     const ArpDevice* d = (const ArpDevice*)lv_event_get_user_data(e);
     if (!d) return;
 
-    
     lv_obj_t* item  = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
     if (scr) lv_obj_invalidate(scr);
 
-    
     IPAddress gw = WiFi.gatewayIP();
     char gw_ip_str[16];
     snprintf(gw_ip_str, sizeof(gw_ip_str), "%d.%d.%d.%d", gw[0], gw[1], gw[2], gw[3]);
 
-    
     char gw_mac_str[18] = "FF:FF:FF:FF:FF:FF";
     int ac = recon_arp_count();
     for (int i = 0; i < ac; i++) {
@@ -3917,7 +3877,7 @@ void recon_app_update(void) {
         arp_scan_was_running = true;
     } else if (arp_scan_was_running) {
         arp_scan_was_running = false;
-        // Eğer Group Block overlay açıksa başa atma, kendi ekranında kalsın!
+
         if (!grp_overlay) {
             int ac = recon_arp_count();
             if (ac > 0) {
@@ -4053,3 +4013,4 @@ void recon_app_destroy(void) {
     scr = nullptr;
     lbl_status = lbl_results = nullptr;
 }
+

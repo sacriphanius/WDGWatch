@@ -20,3 +20,4 @@ void nfc_emu_stop(void);
 bool nfc_emu_is_active(void);
 
 #endif
+

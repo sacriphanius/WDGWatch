@@ -391,3 +391,4 @@ void tools_app_destroy(void) {
     rep_btn_lbl      = nullptr;
     scr = nullptr;
 }
+

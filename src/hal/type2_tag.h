@@ -18,7 +18,6 @@ public:
     void begin(const uint8_t uid[7], const char *uriBody);
     bool beginRaw(const uint8_t *memory, size_t memoryLength);
 
-    // Returns response byte count. Zero means no response should be transmitted.
     size_t process(const uint8_t *command, size_t commandLength,
                    uint8_t *response, size_t responseCapacity);
 
@@ -37,3 +36,4 @@ private:
     bool syntheticLabProfile_ = false;
     uint32_t labReadCounter_ = 0;
 };
+

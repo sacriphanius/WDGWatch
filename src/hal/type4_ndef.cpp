@@ -13,15 +13,15 @@ constexpr uint8_t kNdefAidPrefix[] = {
 };
 
 constexpr uint8_t kCapabilityContainer[] = {
-    0x00, 0x0F, // CCLEN: 15 bytes
-    0x20,       // NFC Forum Type 4 Tag mapping version 2.0
-    0x00, 0xFF, // MLe: maximum response data length
-    0x00, 0xFF, // MLc: maximum command data length
-    0x04, 0x06, // NDEF File Control TLV, six-byte value
-    0xE1, 0x04, // NDEF file identifier
-    0x01, 0x00, // Maximum NDEF file size: 256 bytes
-    0x00,       // Read access without security
-    0xFF,       // No write access
+    0x00, 0x0F,
+    0x20,
+    0x00, 0xFF,
+    0x00, 0xFF,
+    0x04, 0x06,
+    0xE1, 0x04,
+    0x01, 0x00,
+    0x00,
+    0xFF,
 };
 
 constexpr uint16_t kStatusOk = 0x9000;
@@ -129,7 +129,7 @@ size_t Type4NdefTag::process(const uint8_t *command, size_t commandLength,
     }
 
     const uint8_t instruction = command[1];
-    if (instruction == 0xA4U) { // SELECT
+    if (instruction == 0xA4U) {
         if (commandLength < 5U) {
             return appendStatus(response, responseCapacity, 0,
                                 kStatusWrongLength);
@@ -165,7 +165,7 @@ size_t Type4NdefTag::process(const uint8_t *command, size_t commandLength,
                             kStatusFileNotFound);
     }
 
-    if (instruction == 0xB0U) { // READ BINARY
+    if (instruction == 0xB0U) {
         if (commandLength < 5U) {
             return appendStatus(response, responseCapacity, 0,
                                 kStatusWrongLength);
@@ -206,7 +206,7 @@ size_t Type4NdefTag::process(const uint8_t *command, size_t commandLength,
                             kStatusOk);
     }
 
-    if (instruction == 0xD6U) { // UPDATE BINARY
+    if (instruction == 0xD6U) {
         return appendStatus(response, responseCapacity, 0, kStatusSecurity);
     }
 
@@ -218,3 +218,4 @@ uint16_t Type4NdefTag::ndefMessageLength() const {
                ? static_cast<uint16_t>(ndefFileLength_ - 2U)
                : 0U;
 }
+

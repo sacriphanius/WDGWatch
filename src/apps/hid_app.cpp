@@ -624,3 +624,4 @@ void hid_app_destroy(void) {
     scroll_area   = nullptr;
     scr = nullptr;
 }
+

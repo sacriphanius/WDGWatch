@@ -6,3 +6,4 @@ static const WiFiNetwork wifi_networks[] = {
     {"YourSSID",       "YourPassword",       false},
     {"HiddenSSID",     "HiddenPassword",     true},
 };
+

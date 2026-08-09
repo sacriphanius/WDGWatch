@@ -115,7 +115,6 @@ void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
 void recon_stop_arp_block(void);
 bool recon_is_arp_block_active(void);
 
-// Group Block: birden fazla IP'nin bağlantısını aynı anda kes
 void recon_request_arp_block_grp(const ArpBlockTarget* targets, int count,
                                   const char* gateway_ip, const char* gateway_mac);
 void recon_stop_arp_block_grp(void);
@@ -166,3 +165,4 @@ bool recon_adsb_has_aircraft(void);
 const AdsbAircraft* recon_get_adsb_aircraft(int idx = 0);
 int recon_get_adsb_aircraft_count(void);
 const char* recon_get_adsb_status(void);
+

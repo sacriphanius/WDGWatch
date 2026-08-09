@@ -45,7 +45,7 @@ void setup() {
     Serial.setTxTimeoutMs(0);
 #endif
     Serial.println("\n=================================");
-    Serial.println("  WDGWatch (PipBoy-3000) v2.5.6");
+    Serial.println("  WDGWatch (PipBoy-3000) v2.6.3");
     Serial.println("  T-Watch Ultra | ESP32-S3");
     Serial.println("=================================\n");
 
@@ -256,3 +256,4 @@ static void update_watchface_data(void) {
     }
     watchface_set_temperature(cached_temp);
 }
+

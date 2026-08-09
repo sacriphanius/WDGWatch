@@ -33,7 +33,7 @@ constexpr uint8_t kLabPack[2] = {0xA5, 0x5A};
 
 void Type2Tag::begin(const uint8_t uid[7], const char *uriBody) {
     memset(memory_, 0, sizeof(memory_));
-    memoryLength_ = 45U * kPageSize; // NTAG213 physical page range: 0..44.
+    memoryLength_ = 45U * kPageSize;
     profile_ = Profile::Ntag213;
     unsupportedCommandCount_ = 0;
     lastCommand_ = 0;
@@ -66,7 +66,7 @@ void Type2Tag::begin(const uint8_t uid[7], const char *uriBody) {
     *out++ = 0x01;
     *out++ = static_cast<uint8_t>(uriLength + 1);
     *out++ = 'U';
-    *out++ = 0x04; // https://
+    *out++ = 0x04;
     memcpy(out, uriBody, uriLength);
     out += uriLength;
     *out = 0xFE;
@@ -198,3 +198,4 @@ size_t Type2Tag::process(const uint8_t *command, size_t commandLength,
     ++unsupportedCommandCount_;
     return 0;
 }
+

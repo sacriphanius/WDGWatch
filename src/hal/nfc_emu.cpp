@@ -120,7 +120,7 @@ static bool startType4Discovery() {
     memcpy(params.lmConfigPA.nfcid, emulatedUid, emulatedUidLength);
     params.lmConfigPA.SENS_RES[0] = (emulatedUidLength == 4U) ? 0x04U : 0x44U;
     params.lmConfigPA.SENS_RES[1] = 0x00U;
-    params.lmConfigPA.SEL_RES = 0x20U; // ISO-DEP Type 4A
+    params.lmConfigPA.SEL_RES = 0x20U;
 
     type4RxData = nullptr;
     type4RxLength = nullptr;
@@ -213,7 +213,7 @@ static void serviceType4Emulator() {
     type4ExchangeActive = false;
     type4ResponsePending = true;
 }
-} // namespace
+}
 
 bool nfc_emu_start(const uint8_t *uid, uint8_t uid_len, const char *ndef_text) {
     if (uid == nullptr || (uid_len != 4 && uid_len != 7)) return false;
@@ -339,3 +339,4 @@ bool nfc_emu_is_active(void) {
 }
 
 #endif
+

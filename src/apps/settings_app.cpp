@@ -302,3 +302,4 @@ void settings_app_destroy(void) {
     info_label = nullptr;
     scr = nullptr;
 }
+

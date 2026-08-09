@@ -387,3 +387,4 @@ void sensor_app_destroy(void) {
     compass_cx = 0;
     cal_btn_ref = nullptr;
 }
+

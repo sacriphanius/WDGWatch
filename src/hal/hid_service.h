@@ -47,3 +47,4 @@ void hid_mouse_click(uint8_t buttons);
 void hid_mouse_scroll(int8_t wheel);
 
 void hid_service_loop(void);
+

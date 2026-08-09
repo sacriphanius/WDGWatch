@@ -714,3 +714,4 @@ bool nfc_svc_emv_found(void) { return emv_found_flag; }
 
 int nfc_svc_sd_file_count(void) { return sd_file_count; }
 const char* nfc_svc_sd_file_name(int idx) { return (idx>=0&&idx<sd_file_count)?sd_files[idx]:""; }
+

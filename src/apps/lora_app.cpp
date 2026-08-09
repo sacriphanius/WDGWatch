@@ -819,3 +819,4 @@ void lora_app_destroy(void) {
     for (int i = 0; i < 2; i++) mode_select_btn[i] = nullptr;
     ric_ta = ric_kb = nullptr;
 }
+

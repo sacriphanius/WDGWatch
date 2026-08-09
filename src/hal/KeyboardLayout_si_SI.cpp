@@ -137,3 +137,4 @@ extern const uint8_t KeyboardLayout_si_SI[128] PROGMEM = {
     0x1e | ALT_GR,
     0x00
 };
+

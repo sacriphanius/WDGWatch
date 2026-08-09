@@ -50,3 +50,4 @@ int lora_svc_message_count(void);
 int lora_svc_node_count(void);
 void lora_svc_save_history(void);
 void lora_svc_load_history(void);
+

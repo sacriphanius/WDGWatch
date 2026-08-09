@@ -288,3 +288,4 @@ void rf_app_destroy(void) {
 
     scr = nullptr;
 }
+
