@@ -1995,6 +1995,7 @@ void recon_safe_stop_all(void) {
     } else if (state == RECON_ADSB_TRACKING) {
         adsb_waiting_wifi = false;
         adsb_has_aircraft = false;
+        WiFi.setSleep(true);
     }
 
     arp_waiting_wifi = false;
@@ -2330,6 +2331,8 @@ static void start_adsb_track(void) {
         web_server_stop();
     }
 
+    WiFi.setSleep(false);
+
     if (WiFi.status() == WL_CONNECTED) {
         adsb_waiting_wifi = false;
         strncpy(adsb_status_str, "Connected. Fetching data...", sizeof(adsb_status_str)-1);
@@ -2396,7 +2399,7 @@ static void fetch_adsb_route(const char* flight) {
     HTTPClient http;
     http.begin("http://api.adsb.lol/api/0/routeset");
     http.addHeader("Content-Type", "application/json");
-    http.setTimeout(1200);
+    http.setTimeout(4000);
     int httpCode = http.POST(requestBody);
     if (httpCode == HTTP_CODE_OK) {
         JsonDocument responseDoc;
@@ -2444,12 +2447,14 @@ static void poll_adsb_track(void) {
         wl_status_t st = WiFi.status();
         if (st == WL_CONNECTED) {
             adsb_waiting_wifi = false;
+            WiFi.setSleep(false);
             strncpy(adsb_status_str, "Connected. Fetching data...", sizeof(adsb_status_str)-1);
             adsb_last_poll_ms = now - 10000;
         } else if (now - adsb_wifi_start_ms > ARP_WIFI_TIMEOUT_MS) {
             Serial.println("[ADSB] WiFi connection timeout, aborting");
             strncpy(adsb_status_str, "WiFi Timeout", sizeof(adsb_status_str)-1);
             adsb_waiting_wifi = false;
+            WiFi.setSleep(true);
             WiFi.disconnect(false);
             if (was_web_server_active) {
                 web_server_init();
@@ -2475,7 +2480,7 @@ static void poll_adsb_track(void) {
     char url[128];
     snprintf(url, sizeof(url), "http://api.adsb.lol/v2/closest/%.6f/%.6f/50", adsb_target_lat, adsb_target_lon);
     http.begin(url);
-    http.setTimeout(1200);
+    http.setTimeout(4000);
     int httpCode = http.GET();
     if (httpCode == HTTP_CODE_OK) {
         JsonDocument doc;
