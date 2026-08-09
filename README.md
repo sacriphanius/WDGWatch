@@ -202,8 +202,10 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 *   **Active Interaction:** Automatically connects to selected targets, attempts characteristic discovery, and listens for unauthorized notification streams, flagging devices as `[VULNERABLE]` or `[SAFE]`.
 *   **Audit Logging:** Logs all interaction attempts and outcomes directly to the SD card under `/whisper/audit_log.json` for later analysis.
 
-### 15. 📡 Wi-Fi CSI Human Radar (Motion Detection)
-*   **Real-time Signal Analysis:** Sniffs Wi-Fi beacons to analyze amplitude variations and detect nearby human movement.
+### 15. 📡 Wi-Fi CSI Human Radar (Motion Detection & Active Probe Pinging)
+*   **Real-time Signal Analysis:** Sniffs Wi-Fi Channel State Information (CSI) across 64 subcarriers to analyze amplitude variations and detect human presence and movement.
+*   **Active 33Hz Probe Frame Injection:** Emits high-rate 802.11 Probe Requests to actively trigger ACK responses from surrounding APs, maintaining continuous, high-speed packet capture even in completely idle wireless environments on battery power.
+*   **Battery Power & Sensitivity Optimization:** Automatically forces maximum RF transmit power (19.5 dBm) and sets calibrated subcarrier sensitivity thresholds (0.4f) for enhanced range and battery reliability.
 *   **Centered Radar UI:** Displays a dynamically expanding/contracting multi-ring sonar wave radar aligned precisely to the round AMOLED layout.
 *   **Interactive Navigation:** Seamlessly accessible via a dedicated "HUMAN RADAR" button in the Sensor App menu.
 
@@ -216,16 +218,18 @@ An Apple Watch-inspired Chronograph watchface designed with premium retro-cybern
 *   **Contextual Status Slots:** Dynamic battery percentage with charging animation on the bottom-left, and dynamic active service indicator (WiFi, BLE, GPS, LoRa, Bitgotchi, Voice Recording) on the bottom-right.
 *   **Clean Alarm Button:** Text-only alarm toggle button at the top-right.
 
-### 17. 📡 Deauth Radar & Forensic Analyzer
-A full-screen forensic Wi-Fi Deauthentication analyzer integrated into the Recon suite:
+### 17. 📡 Deauth Radar & Active Deauth Shield
+A full-screen forensic Wi-Fi Deauthentication analyzer and defensive posture integrated into the Recon suite:
 *   **Sonar Radar Sweep:** Real-time visual sonar sweep showing relative signal strength and distance of detected attackers.
 *   **13-Channel Equalizer:** A visual spectrum bar equalizer representing traffic volume across all 2.4GHz channels.
 *   **Forensic Terminal Log:** A real-time terminal window outputting attacker MAC addresses, burst packets count, OUI vendor data, and estimated proximity.
+*   **Active Deauth Shield:** Touch-enabled **SHIELD** mode that actively detects incoming deauthentication/disassociation management attacks and immediately responds with high-priority Re-Authentication and Re-Association frames to maintain client connectivity and mitigate disruption.
 
-### 18. ⚔️ ARP Man-in-the-Middle (MitM) Poisoner
+### 18. ⚔️ ARP Man-in-the-Middle (MitM) & Group Block
 An advanced network security auditing tool built into the Recon suite:
 *   **Gateway & Victim Autodetect:** Tapping any active host in the ARP Scan results automatically launches the MitM overlay. It automatically detects the Gateway IP and retrieves the Gateway MAC from cache.
 *   **Bidirectional Poisoning:** Executes active ARP spoofing between the victim and gateway to route transit traffic through the device.
+*   **Group Block UI:** A dedicated `lv_list` interface enabling batch selection of multiple local subnet clients to simulate mass isolation/disconnection testing.
 *   **Real-time Traffic Logger:** Displays live packet transmission statistics and logs decoded transit protocols (HTTP, DNS, TLS, etc.) on the watch screen.
 
 ### 19. 🏃‍♂️ Striker Digital Watchface
@@ -248,6 +252,7 @@ A sports-inspired digital watchface layout:
 | 📶 **WiFi Recon (2.4GHz Scan)** | 🟢 Yes | 🟢 Yes | `recon_wifi` | Stable |
 | 🛜 **BLE Recon + AirTag Hunt** | 🟢 Yes | 🟢 Yes | `recon_ble` | Stable |
 | ⚡ **WiFi Deauth Targeted/Blackout** | 🟢 Yes | 🟢 Yes | `recon_deauth` | Working |
+| 🛡️ **Active Deauth Shield** | 🟢 Yes | 🔴 No | — | Active Defense |
 | 🕵️ **Packet Sniffer & Detect** | 🟢 Yes | 🟢 Yes | `sniffer_start` | Passive |
 | 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
 | 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | `evil_twin` | Basic AP |
@@ -272,10 +277,11 @@ A sports-inspired digital watchface layout:
 | 💡 **Flashlight & Timers** | 🟢 Yes | 🔴 No | — | Haptic Alarms |
 | 🪧 **LED Sign Controller** | 🟢 Yes | 🔴 No | — | WiFi Broadcasting |
 | 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
-| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | Motion Detection |
+| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | 33Hz Motion Detect |
 | 🧭 **Premium Chronograph Face** | 🟢 Yes | 🔴 No | — | Analog Layout |
 | 📡 **Deauth Radar Analyzer** | 🟢 Yes | 🔴 No | — | Forensic UI |
 | ⚔️ **ARP MitM Poisoner** | 🟢 Yes | 🔴 No | — | Active Spoofing |
+| 👥 **Group Block MITM Engine** | 🟢 Yes | 🔴 No | — | Batch Client Block |
 | 🏃‍♂️ **Striker Watchface** | 🟢 Yes | 🔴 No | — | Digital Sports |
 
 ---
@@ -452,7 +458,7 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 | 📟 DEDSEC // WEB FLASHER |
 | :---: |
 | **WDGWatch firmware'ini doğrudan tarayıcınızdan yükleyin veya güncelleyin** |
-| [![CONNECT & FLASH](https://img.shields.io/badge/BA%C4%9ELAN%20%26%20Y%C3%9CKLE-005f6b?style=for-the-badge&logo=esphome&logoColor=00e5ff&labelColor=00151c)](https://sacriphanius.github.io/WDGWatch/) |
+| [![CONNECT & FLASH](https://img.shields.io/badge/BA%C4%9ELAN%20%26%20Y%C3%9CKLE-005f6b?style=for-the-badge&logo=esphome&logoColor=00e5ff&labelColor=00151c)](https://sacriphanius.gitlab.io/scr-terminal/) |
 
 </div>
 
@@ -631,8 +637,10 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 *   **Aktif Etkileşim:** Seçilen hedeflere otomatik olarak bağlanır, karakteristik keşfi yapar ve yetkisiz bildirim (notification) sızıntılarını dinleyerek cihazları `[VULNERABLE]` (Savunmasız) veya `[SAFE]` (Güvenli) olarak işaretler.
 *   **Denetim Günlüğü:** Tüm etkileşim denemelerini ve sonuçlarını daha sonra analiz edilmek üzere SD karttaki `/whisper/audit_log.json` dosyasına kaydeder.
 
-### 15. 📡 Wi-Fi CSI İnsan Radarı (Hareket Algılama)
-*   **Gerçek Zamanlı Sinyal Analizi:** Çevredeki Wi-Fi işaretçilerini (beacon) koklayarak genlik değişimlerini analiz eder ve yakınlardaki insan hareketlerini tespit eder.
+### 15. 📡 Wi-Fi CSI İnsan Radarı (Hareket Algılama & Aktif Probe Ping)
+*   **Gerçek Zamanlı Sinyal Analizi:** 64 alt taşıyıcı (subcarrier) üzerindeki Wi-Fi Kanal Durum Bilgilerini (CSI) koklayarak genlik değişimlerini analiz eder ve çevredeki insan hareketlerini tespit eder.
+*   **Aktif 33Hz Probe Frame Enjeksiyonu:** Çevredeki AP'lerden zorunlu ACK yanıtı almak için saniyede ~33 kez 802.11 Probe Request paketi yayar. Bu sayede kablosuz ağda hiçbir harici veri akışı olmasa bile pil gücünde sürekli ve yüksek hızlı paket yakalama sağlanır.
+*   **Pil Gücü ve Hassasiyet Optimizasyonu:** Maksimum RF çıkış gücü (19.5 dBm) ve optimize edilmiş alt taşıyıcı gürültü eşiği (0.4f) sayesinde pilde çalışırken de maksimum tespit menzili ve kararlılık sunar.
 *   **Ortalanmış Radar Arayüzü:** AMOLED ekranın dairesel yerleşimine mükemmel uyum sağlayan, dinamik olarak genişleyen ve daralan çok halkalı bir sonar dalga radarı görüntüler.
 *   **Kolay Erişim:** Sensör Uygulaması (Sensor App) menüsüne eklenen özel "HUMAN RADAR" butonu ile arayüze doğrudan ve kararlı bir şekilde geçiş imkanı.
 
@@ -645,16 +653,18 @@ Premium retro-siberbiyotik estetikle tasarlanmış, Apple Watch'tan ilham alan a
 *   **Dinamik Durum ve Pil Slotları:** Sol altta şarj animasyonlu pil yüzdesi ve sağ altta aktif arka plan servislerini (WiFi, BLE, GPS, LoRa, Bitgotchi, Ses Kaydı) gösteren dinamik durum slotu.
 *   **Yazılı Alarm Butonu:** Sağ üst köşede gereksiz simgelerden arındırılmış şık ve sadece metin içeren alarm kontrol butonu.
 
-### 17. 📡 Deauth Radarı ve Adli Analizör
-Recon uygulamasında eski metin tabanlı günlüklerin yerini alan, tam ekran Wi-Fi deauthentication analiz arayüzü:
+### 17. 📡 Deauth Radarı ve Aktif Deauth Kalkanı (Shield)
+Recon uygulamasında tam ekran adli Wi-Fi deauthentication analiz ve aktif savunma arayüzü:
 *   **Sonarlı Radar Taraması:** Saldırganların tahmini mesafelerini ve sinyal güçlerini gösteren gerçek zamanlı sonar tarama animasyonu.
 *   **13 Kanallı Spektrum Ekolayzırı:** 2.4GHz kanallarındaki trafik yoğunluğunu gösteren 13 kanallı görsel grafik bar ekolayzır.
 *   **Adli Terminal Günlüğü:** Saldırganların MAC adreslerini, paket sayılarını, OUI satıcı bilgilerini ve tahmini yakınlık verilerini anlık olarak döken kaydırılabilir terminal penceresi.
+*   **Aktif Deauth Kalkanı (SHIELD):** Gelen deauth ve disassociation yönetim saldırılarını anında tespit ederek, istemci cihazların ağdan düşmesini engellemek için yüksek öncelikli Re-Authentication ve Re-Association yanıt çerçeveleri enjekte eder.
 
-### 18. ⚔️ ARP Man-in-the-Middle (MitM) Saldırısı
+### 18. ⚔️ ARP Man-in-the-Middle (MitM) & Toplu Bloklama (Group Block)
 Recon uygulamasına entegre edilmiş gelişmiş ağ denetim aracı:
 *   **Hedef ve Gateway Algılama:** ARP Tarama sonuçlarındaki herhangi bir cihaza dokunulduğunda MitM arayüzü açılır. Ağ geçidi IP'sini ve MAC adresini otomatik çözer.
 *   **Çift Yönlü Zehirleme:** Hedef cihaz ile ağ geçidi arasına girerek ağ trafiğini cihaz üzerinden geçirir.
+*   **Toplu Bloklama (Group Block) Arayüzü:** Ağdaki birden fazla cihazı aynı anda seçip toplu yalıtım ve erişim engelleme simülasyonu yapmayı sağlayan yüksek performanslı `lv_list` arayüzü.
 *   **Gerçek Zamanlı Trafik Konsolu:** Ekran üzerinde canlı paket gönderim istatistiklerini gösterir ve ağdan geçen HTTP, DNS, TLS vb. protokol özetlerini listeler.
 
 ### 19. 🏃‍♂️ Striker Dijital Saat Kadranı
@@ -677,6 +687,7 @@ Spor tarzda tasarlanmış dijital saat kadranı düzeni:
 | 📶 **WiFi Recon (2.4GHz Tarama)** | 🟢 Evet | 🟢 Evet | `recon_wifi` | Kararlı |
 | 🛜 **BLE Tarama + AirTag Bulucu** | 🟢 Evet | 🟢 Evet | `recon_ble` | Kararlı |
 | ⚡ **Hedefli WiFi Deauth / Blackout** | 🟢 Evet | 🟢 Evet | `recon_deauth` | Çalışıyor |
+| 🛡️ **Aktif Deauth Kalkanı (Shield)** | 🟢 Evet | 🔴 Hayır | — | Aktif Savunma |
 | 🕵️ **Paket Koklayıcı & Deauth Algılayıcı** | 🟢 Evet | 🟢 Evet | `sniffer_start` | Pasif |
 | 🛜 **SSID Beacon Spoofer** | 🟢 Evet | 🔴 Hayır | — | 15 SSID'ye Kadar |
 | 😈 **Evil Twin AP Oluşturucu** | 🟢 Evet | 🟢 Evet | `evil_twin` | Temel AP |
@@ -701,10 +712,11 @@ Spor tarzda tasarlanmış dijital saat kadranı düzeni:
 | 💡 **El Feneri ve Sayaçlar** | 🟢 Evet | 🔴 Hayır | — | Titreşimli Alarmlar |
 | 🪧 **LED Tabela Kontrolcüsü** | 🟢 Evet | 🔴 Hayır | — | WiFi Yayın Desteği |
 | 🕵️‍♂️ **BLE Whisper Pair Denetleyicisi** | 🟢 Evet | 🔴 Hayır | — | Zafiyet Testi |
-| 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | Hareket Algılama |
+| 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | 33Hz Hareket Algılama |
 | 🧭 **Premium Kronograf Kadranı** | 🟢 Evet | 🔴 Hayır | — | Analog Düzen |
 | 📡 **Deauth Radar Analizörü** | 🟢 Evet | 🔴 Hayır | — | Adli Arayüz |
 | ⚔️ **ARP MitM Zehirleyici** | 🟢 Evet | 🔴 Hayır | — | Aktif Zehirleme |
+| 👥 **Toplu Bloklama (Group Block)** | 🟢 Evet | 🔴 Hayır | — | Toplu İstemci Engelleme |
 | 🏃‍♂️ **Striker Saat Kadranı** | 🟢 Evet | 🔴 Hayır | — | Dijital Spor |
 
 ---
@@ -827,6 +839,18 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **IP İzleyici & Tarayıcı (`recon_ip_trc`):** `{"cmd":"recon_ip_trc", "params":{"target":"google.com"}}`
 *   **ARP Taraması Başlat (`recon_arp_start`):** `{"cmd":"recon_arp_start"}`
 *   **ARP Sonuçlarını Çek (`recon_arp_results`):** `{"cmd":"recon_arp_results"}`
+*   **Hedef IP Trafik Koklama (`recon_ip_sniff`):** `{"cmd":"recon_ip_sniff", "params":{"ip":"192.168.1.50"}}`
+*   **IP Trafik Sonuçları (`recon_ip_sniff_results`):** `{"cmd":"recon_ip_sniff_results"}`
+*   **Özel Beacon Spam Yayını (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
+
+### 8. 📁 Uzaktan SD Kart Dosya Yönetimi Komutları
+*   **SD Klasör İçeriğini Listele (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`
+*   **SD Klasör Oluştur (`sd_mkdir`):** `{"cmd":"sd_mkdir", "params":{"path":"/yeni_klasor"}}`
+*   **Dosya/Klasör Sil (`sd_delete`):** `{"cmd":"sd_delete", "params":{"path":"/dosya.txt"}}`
+*   **Dosyayı Yeniden Adlandır / Taşı (`sd_rename`):** `{"cmd":"sd_rename", "params":{"old_path":"/eski.txt", "new_path":"/yeni.txt"}}`
+*   **Dosya Kopyala (`sd_copy`):** `{"cmd":"sd_copy", "params":{"src":"/a.txt", "dest":"/b.txt"}}`
+*   **Dosya İçeriğini Oku (`sd_read`):** `{"cmd":"sd_read", "params":{"path":"/dosya.txt"}}`
+*   **Dosyaya Veri Yaz (`sd_write`):** `{"cmd":"sd_write", "params":{"path":"/dosya.txt", "content":"merhaba"}}`
 
 ---
 
