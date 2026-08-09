@@ -311,6 +311,32 @@ pio run --target upload --upload-port /dev/ttyACM0
 pio device monitor --baud 115200
 ```
 
+### 📦 M5Launcher build
+
+To produce an app image for [bmorcelli's Launcher](https://github.com/bmorcelli/Launcher)
+(M5Launcher), build the dedicated environment:
+
+```bash
+pio run -e twatch-ultra-m5launcher
+```
+
+This emits a **plain app image** (not a merged/factory image) and, via
+`tools/package_m5launcher.py`, copies it to
+`firmware/SCR_Terminal_M5Launcher_v<version>.bin`. Load that single file onto
+M5Launcher (SD card, WebUI upload, or a Favorites URL) — M5Launcher supplies
+its own bootloader and partition table and boots the app from an OTA slot.
+
+Notes:
+* The version string (`FW_VERSION` in `src/config.h`, the single source of
+  truth) is tagged `-m5launcher` in this build, e.g. `v2.6.3-m5launcher`.
+* This build skips LilyGoLib's internal FATFS init (`NO_INIT_FATFS`) so it boots
+  reliably regardless of M5Launcher's flash layout. User data still uses the
+  physical **microSD** card. If your workflow relies on an on-flash FAT data
+  partition, ensure M5Launcher provisions one labelled `ffat`.
+* Do **not** load the merged `firmware/*.factory.bin` into M5Launcher — that
+  image contains its own bootloader/partition table and is for standalone
+  USB flashing / the web flasher only.
+
 ---
 
 ## 🔌 Unified JSON Command API Reference (English)
