@@ -1,5 +1,16 @@
 #pragma once
 
+// ---- Firmware version (single source of truth) ----
+// Bump FW_VERSION for every release. The -m5launcher suffix is added
+// automatically when the M5Launcher build variant is compiled.
+#define FW_VERSION          "2.6.3"
+#ifdef M5LAUNCHER_BUILD
+  #define FW_VARIANT        "-m5launcher"
+#else
+  #define FW_VARIANT        ""
+#endif
+#define FW_VERSION_FULL     "v" FW_VERSION FW_VARIANT
+
 #define SCREEN_WIDTH        410
 #define SCREEN_HEIGHT       502
 #define PIPBOY_MAX_BRIGHTNESS      255

@@ -30,6 +30,7 @@ static void push_event(const char *json) {
 static char* cmd_status(void) {
     JsonDocument doc;
     doc["type"] = "status";
+    doc["fw"] = FW_VERSION_FULL;
 
     struct tm ti;
     char tbuf[12], dbuf[20];
@@ -64,7 +65,7 @@ static char* cmd_status(void) {
 
 static char* cmd_version(void) {
     char *buf = (char*)malloc(192);
-    snprintf(buf, 192, "{\"version\":\"WDGWatch v2.5.6\",\"codename\":\"SCR Terminal\",\"hw\":\"T-Watch Ultra ESP32-S3\",\"features\":[\"nfc\",\"lora\",\"gps\",\"recon\",\"compass\"]}");
+    snprintf(buf, 192, "{\"version\":\"WDGWatch " FW_VERSION_FULL "\",\"codename\":\"SCR Terminal\",\"hw\":\"T-Watch Ultra ESP32-S3\",\"features\":[\"nfc\",\"lora\",\"gps\",\"recon\",\"compass\"]}");
     return buf;
 }
 

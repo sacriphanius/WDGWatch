@@ -29,3 +29,8 @@ create_release.sh
 firmwares/
 
 
+
+# Build-generated (pioarduino framework stub / python bytecode)
+src/idf_component.yml
+tools/__pycache__/
+__pycache__/

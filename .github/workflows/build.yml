@@ -39,6 +39,9 @@ jobs:
       - name: Build firmware
         run: pio run -e twatch-ultra
 
+      - name: Build M5Launcher firmware
+        run: pio run -e twatch-ultra-m5launcher
+
       - name: Rename artefacts
         run: |
           mkdir -p dist
@@ -46,6 +49,9 @@ jobs:
           cp .pio/build/twatch-ultra/firmware.elf      dist/wdgwatch-firmware-${{ github.ref_name }}.elf
           cp .pio/build/twatch-ultra/bootloader.bin    dist/wdgwatch-bootloader-${{ github.ref_name }}.bin
           cp .pio/build/twatch-ultra/partitions.bin    dist/wdgwatch-partitions-${{ github.ref_name }}.bin || true
+          # M5Launcher plain app image (no bootloader/partition table)
+          cp .pio/build/twatch-ultra-m5launcher/firmware.bin dist/scr-terminal-m5launcher-${{ github.ref_name }}.bin
+          cp firmware/SCR_Terminal_M5Launcher_v*.bin   dist/ || true
 
       - name: Upload build artefacts
         uses: actions/upload-artifact@v4
