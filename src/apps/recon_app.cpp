@@ -1494,47 +1494,46 @@ static void grp_overlay_refresh_list(void) {
 
         bool chk = grp_checked[i];
 
+        // Sade, kompakt satır (26px yükseklik)
         lv_obj_t* row = lv_obj_create(grp_list_panel);
-        lv_obj_set_size(row, 376, 38);
+        lv_obj_set_size(row, 376, 26);
         lv_obj_remove_style_all(row);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
 
         if (is_active && chk) {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x440000), 0);
-            lv_obj_set_style_border_color(row, lv_color_hex(0xFF3300), 0);
-            lv_obj_set_style_border_width(row, 1, 0);
+            lv_obj_set_style_bg_color(row, lv_color_hex(0x330000), 0);
         } else if (chk) {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x003333), 0);
-            lv_obj_set_style_border_color(row, lv_color_hex(0x00FFFF), 0);
-            lv_obj_set_style_border_width(row, 1, 0);
+            lv_obj_set_style_bg_color(row, lv_color_hex(0x002828), 0);
         } else {
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x111111), 0);
-            lv_obj_set_style_border_color(row, D, 0);
-            lv_obj_set_style_border_width(row, 1, 0);
+            lv_obj_set_style_bg_color(row, lv_color_hex(0x000000), 0);
         }
 
-        lv_obj_set_style_radius(row, 6, 0);
+        lv_obj_set_style_border_width(row, 0, 0);
+        lv_obj_set_style_radius(row, 3, 0);
         lv_obj_set_style_pad_all(row, 0, 0);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(row, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
 
+        // Checkbox metni: [X] veya [ ]
         lv_obj_t* lbl_chk = lv_label_create(row);
-        lv_label_set_text(lbl_chk, chk ? LV_SYMBOL_OK : "[ ]");
+        lv_label_set_text(lbl_chk, chk ? "[X]" : "[ ]");
         lv_obj_set_style_text_color(lbl_chk,
             (is_active && chk) ? lv_color_hex(0xFF3300) :
             (chk ? lv_color_hex(0x00FFFF) : D), 0);
         lv_obj_set_style_text_font(lbl_chk, &lv_font_montserrat_14, 0);
-        lv_obj_set_pos(lbl_chk, 8, 10);
+        lv_obj_set_pos(lbl_chk, 4, 4);
 
+        // IP ve Vendor tek satırda
         char buf[64];
-        snprintf(buf, sizeof(buf), "%s  [%s]", d->ip, d->vendor);
+        snprintf(buf, sizeof(buf), "%-15s  %s", d->ip, d->vendor);
         lv_obj_t* lbl_ip = lv_label_create(row);
         lv_label_set_text(lbl_ip, buf);
         lv_obj_set_style_text_color(lbl_ip,
-            (is_active && chk) ? lv_color_hex(0xFF5555) : G, 0);
+            (is_active && chk) ? lv_color_hex(0xFF5555) :
+            (chk ? lv_color_hex(0x00FFFF) : G), 0);
         lv_obj_set_style_text_font(lbl_ip, &lv_font_montserrat_14, 0);
-        lv_obj_set_pos(lbl_ip, 38, 10);
+        lv_obj_set_pos(lbl_ip, 36, 4);
     }
 }
 
@@ -1652,8 +1651,8 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_border_color(grp_list_panel, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_style_border_width(grp_list_panel, 1, 0);
     lv_obj_set_style_radius(grp_list_panel, 6, 0);
-    lv_obj_set_style_pad_all(grp_list_panel, 4, 0);
-    lv_obj_set_style_pad_row(grp_list_panel, 4, 0);
+    lv_obj_set_style_pad_all(grp_list_panel, 2, 0);
+    lv_obj_set_style_pad_row(grp_list_panel, 2, 0);
     lv_obj_set_flex_flow(grp_list_panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(grp_list_panel, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grp_list_panel, LV_SCROLLBAR_MODE_AUTO);
