@@ -117,11 +117,69 @@ static bool was_wifi_on = false;
 static TaskHandle_t wifi_hop_task_handle = nullptr;
 static volatile bool wifi_hop_task_running = false;
 
+static void send_csi_probe_ping(uint8_t ch, const uint8_t* target_bssid) {
+    if (WiFi.getMode() == WIFI_OFF) return;
+    
+    uint8_t frame[48];
+    int idx = 0;
+
+    // Frame Control: Probe Request (0x0040)
+    frame[idx++] = 0x40;
+    frame[idx++] = 0x00;
+
+    // Duration: 0
+    frame[idx++] = 0x00;
+    frame[idx++] = 0x00;
+
+    // Destination MAC: Target AP or Broadcast
+    if (target_bssid && (target_bssid[0] != 0 || target_bssid[1] != 0)) {
+        memcpy(frame + idx, target_bssid, 6);
+    } else {
+        memset(frame + idx, 0xFF, 6);
+    }
+    idx += 6;
+
+    // Source MAC: Locally administered MAC (02:58:44:47:01:01)
+    uint8_t src_mac[6] = {0x02, 0x58, 0x44, 0x47, 0x01, 0x01};
+    memcpy(frame + idx, src_mac, 6);
+    idx += 6;
+
+    // BSSID: Target AP or Broadcast
+    if (target_bssid && (target_bssid[0] != 0 || target_bssid[1] != 0)) {
+        memcpy(frame + idx, target_bssid, 6);
+    } else {
+        memset(frame + idx, 0xFF, 6);
+    }
+    idx += 6;
+
+    // Sequence Control: 0
+    frame[idx++] = 0x00;
+    frame[idx++] = 0x00;
+
+    // SSID Tag (Wildcard: Tag 0, Len 0)
+    frame[idx++] = 0x00;
+    frame[idx++] = 0x00;
+
+    // Supported Rates Tag (Tag 1, Length 4 - basic rates)
+    frame[idx++] = 0x01;
+    frame[idx++] = 0x04;
+    frame[idx++] = 0x82; frame[idx++] = 0x84; frame[idx++] = 0x8b; frame[idx++] = 0x96;
+
+    // DS Parameter Set (Tag 3, Length 1 - Current Channel)
+    frame[idx++] = 0x03;
+    frame[idx++] = 0x01;
+    frame[idx++] = ch;
+
+    esp_wifi_80211_tx(WIFI_IF_STA, frame, idx, false);
+}
+
 static void wifi_hop_task(void *pvParameters) {
     (void)pvParameters;
     uint32_t last_hop_time = millis();
+    uint32_t last_ping_time = 0;
     wifi_hop_task_running = true;
     while (wifi_hop_task_running) {
+        uint32_t now = millis();
         if (ap_locked) {
             if (current_wifi_channel != locked_ap.channel) {
                 esp_wifi_set_channel(locked_ap.channel, WIFI_SECOND_CHAN_NONE);
@@ -131,13 +189,19 @@ static void wifi_hop_task(void *pvParameters) {
                         locked_ap.mac[0], locked_ap.mac[1], locked_ap.mac[2], locked_ap.channel);
                 }
             }
-            vTaskDelay(pdMS_TO_TICKS(25));
+
+            // Aktif CSI Probe Ping: Pildeyken de stabil ve yüksek paket akışı sağlar (~33 Hz)
+            if (now - last_ping_time >= 30) {
+                last_ping_time = now;
+                send_csi_probe_ping(locked_ap.channel, locked_ap.mac);
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
         } else {
-            if (millis() - last_hop_time > 250) {
+            if (now - last_hop_time > 250) {
                 scan_channel = (scan_channel % 13) + 1;
                 esp_wifi_set_channel(scan_channel, WIFI_SECOND_CHAN_NONE);
                 current_wifi_channel = scan_channel;
-                last_hop_time = millis();
+                last_hop_time = now;
             }
             vTaskDelay(pdMS_TO_TICKS(25));
         }
@@ -267,7 +331,7 @@ static float compute_motion_score(void) {
             sum += csi_history[h][s];
         }
         float mean = sum / csi_history_count;
-        if (mean < 1.0f) continue;  // Düşük eşik: daha fazla subcarrier aktif olsun
+        if (mean < 0.4f) continue;  // 0.4f hassas eşik: pildeki düşük genlikli alt taşıyıcıları da dahil et
 
         float var_sum = 0.0f;
         for (int h = 0; h < csi_history_count; h++) {
@@ -787,6 +851,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     WiFi.scanDelete();
 
     esp_wifi_set_ps(WIFI_PS_NONE);
+    esp_wifi_set_max_tx_power(78); // 19.5 dBm maksimum RF gücü (78 * 0.25dBm)
     esp_wifi_set_promiscuous(true);
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
