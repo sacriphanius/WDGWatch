@@ -60,16 +60,16 @@ uint32_t power_hal_last_wakeup_time(void) {
 }
 
 void power_hal_light_sleep(void) {
-    bool recon_active = recon_is_bitgotchi_active() || 
-                        recon_is_deauthing() || 
-                        recon_is_sniffing() || 
-                        recon_is_evil_twin() || 
-                        recon_is_beacon_spamming() || 
-                        recon_is_deauth_detecting() || 
+    bool recon_active = recon_is_bitgotchi_active() ||
+                        recon_is_deauthing() ||
+                        recon_is_sniffing() ||
+                        recon_is_evil_twin() ||
+                        recon_is_beacon_spamming() ||
+                        recon_is_deauth_detecting() ||
                         recon_is_adsb_tracking();
 
-    if (gps_app_is_enabled() || web_server_is_active() || ble_uart_is_active() || 
-        lora_svc_is_running() || instance.pmu.isVbusIn() || 
+    if (gps_app_is_enabled() || web_server_is_active() || ble_uart_is_active() ||
+        lora_svc_is_running() || instance.pmu.isVbusIn() ||
         recon_active || app_manager_current() == APP_CSI_RADAR) {
         screen_off = true;
         instance.setBrightness(0);
@@ -244,3 +244,4 @@ void power_hal_screen_toggle(void) {
         power_hal_light_sleep();
     }
 }
+

@@ -15,3 +15,4 @@ lv_style_t* pipboy_style_default(void);
 lv_style_t* pipboy_style_title(void);
 lv_style_t* pipboy_style_panel(void);
 lv_style_t* pipboy_style_btn(void);
+

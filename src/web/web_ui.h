@@ -134,7 +134,7 @@ button:active,.btn:active{background:#007280}
       </div>
     </div>
   </div>
-  
+
   <!-- Simulated Nano Editor -->
   <div id="nano-editor" style="display:none;flex-direction:column;flex:1;background:#000;border:none;padding:0;min-height:0;">
     <div id="nano-header" style="background:#007280;color:#00e5ff;padding:2px 5px;display:flex;justify-content:space-between;font-size:12px;font-weight:bold;flex-shrink:0;">
@@ -311,7 +311,7 @@ function handleWS(d){
       if(k&&d.hid_layout)k.textContent='⌨️ KB: '+d.hid_layout;
     }
   }
-  
+
   if (d.event) {
     if (d.event === 'rf_jammer_stopped') {
       termPrint("\n[System Notification] RF Jammer timeout reached. Broadcast stopped.", 'info');
@@ -388,7 +388,7 @@ function handleWS(d){
       termPrint(`\n[LoRa Message] ch: ${d.channel} | text: ${d.text} (hops: ${d.hops}, rssi: ${d.rssi}dBm)`, 'info');
     }
   }
-  
+
   if (d.type === 'lora_msg') {
     let t = d.ts ? new Date(d.ts*1000).toLocaleTimeString() : '';
     let meta = '';
@@ -396,11 +396,11 @@ function handleWS(d){
     if(d.rssi) meta += ' ' + d.rssi + 'dBm';
     termPrint(`\n[LoRa Message] [${t}${meta}] from:${d.from || 'public'} -> ${d.text}\n`, 'info');
   }
-  
+
   if (d.type === 'nfc_tag') {
     termPrint(`\n[NFC Tag Found] UID: ${d.uid} | NDEF: ${d.ndef || 'Empty'}\n`, 'success');
   }
-  
+
   if (d.type === 'wifi_scan') {
     let out = "\n[WiFi Scan Done] Networks found:\n";
     (d.networks || []).forEach(n => {
@@ -408,7 +408,7 @@ function handleWS(d){
     });
     termPrint(out + "\n", 'success');
   }
-  
+
   if(d.type==='log') log(d.msg);
 }
 
@@ -421,13 +421,13 @@ function log(m){
 function termPrint(text, type='normal') {
   const outputEl = document.getElementById('terminal-output');
   const containerEl = document.getElementById('terminal-container');
-  
+
   let color = '#00e5ff';
   if (type === 'success') color = '#00ff66';
   if (type === 'error') color = '#ff3333';
   if (type === 'info') color = '#ffaa00';
   if (type === 'muted') color = '#007280';
-  
+
   if (text.trim().startsWith('<') && text.trim().endsWith('>')) {
     outputEl.innerHTML += text;
   } else {
@@ -444,7 +444,7 @@ function updatePrompt() {
   let prompt = '';
   let promptColor = isCurrentlyConnected ? '#00e5ff' : '#ff3333';
   let menuPrefix = isCurrentlyConnected ? '' : '[OFFLINE] ';
-  
+
   if (currentMenu === 'root') {
     prompt = menuPrefix + 'root@scr-terminal #';
   } else if (currentMenu === 'sd') {
@@ -452,7 +452,7 @@ function updatePrompt() {
   } else {
     prompt = menuPrefix + `[${currentMenu}] root@scr-terminal #`;
   }
-  
+
   const promptEl = document.getElementById('terminal-prompt');
   if (promptEl) {
     promptEl.textContent = prompt + ' ';
@@ -465,7 +465,7 @@ function handleTerminalCommand(e) {
     let inputEl = document.getElementById('terminal-input');
     let cmdLine = inputEl.value;
     inputEl.value = '';
-    
+
     if (cmdLine.trim() !== '') {
       commandHistory.push(cmdLine);
       historyIndex = commandHistory.length;
@@ -518,7 +518,7 @@ function getNeofetchHTML(r) {
   } else {
     upStr = Math.floor(uptimeSec / 60) + 'm ' + (uptimeSec % 60) + 's';
   }
-  
+
   let info = `
     <b><span style="color:#00e5ff;font-size:13px;">root@scr-terminal</span></b><br>
     <span style="color:#007280;">----------------</span><br>
@@ -530,11 +530,11 @@ function getNeofetchHTML(r) {
     <span style="color:#ffaa00;">SD Card:</span> ${r.sd_size || '32 GB'} (${r.sd_ok !== false ? 'Mounted' : 'Missing'})<br>
     <span style="color:#ffaa00;">WiFi IP:</span> ${r.ip || '192.168.4.1'}
   `;
-  
-  let logo = `  ____  ____ ____  
- / ___|/ ___|  _ \\ 
+
+  let logo = `  ____  ____ ____
+ / ___|/ ___|  _ \\
  \\___ \\| |   | |_) |
-  ___) || |___| _ < 
+  ___) || |___| _ <
  |____/ \\____|_| \\_\\`;
 
   return `
@@ -547,10 +547,10 @@ function getNeofetchHTML(r) {
 async function executeCLI(cmdLine) {
   let promptText = document.getElementById('terminal-prompt').textContent;
   termPrint(`\n${promptText}${escapeHTML(cmdLine)}\n`, 'normal');
-  
+
   let line = cmdLine.trim();
   if (!line) return;
-  
+
   let lowerLine = line.toLowerCase();
   if (lowerLine === 'wifi scan' || lowerLine === 'scan wifi' || lowerLine === 'wifi') {
     line = 'recon wifi';
@@ -566,17 +566,17 @@ async function executeCLI(cmdLine) {
   } else if (lowerLine === 'wifi results' || lowerLine === 'ble results' || lowerLine === 'scan results' || lowerLine === 'results') {
     line = 'recon results';
   }
-  
+
   let parts = line.split(/\s+/);
   let cmd = parts[0].toLowerCase();
   let args = parts.slice(1);
-  
+
   let contextCmd = cmd;
   let contextArgs = args;
-  
+
   const globals = ['help', 'clear', 'exit', 'sysinfo', 'status', 'brightness', 'haptic', 'reboot', 'watchface', 'compass', 'sensor'];
   const menus = ['lora', 'nfc', 'sd', 'hid', 'recon', 'rf', 'gps', 'wardriving', 'pet'];
-  
+
   if (currentMenu !== 'root') {
     if (globals.includes(cmd) || menus.includes(cmd)) {
       contextCmd = cmd;
@@ -586,12 +586,12 @@ async function executeCLI(cmdLine) {
       contextArgs = [cmd].concat(args);
     }
   }
-  
+
   if (contextCmd === 'clear') {
     document.getElementById('terminal-output').innerHTML = '';
     return;
   }
-  
+
   if (contextCmd === 'exit') {
     if (currentMenu !== 'root') {
       let oldMenu = currentMenu;
@@ -606,12 +606,12 @@ async function executeCLI(cmdLine) {
     }
     return;
   }
-  
+
   if (globals.includes(contextCmd)) {
     await handleGlobalCLI(contextCmd, contextArgs);
     return;
   }
-  
+
   if (menus.includes(contextCmd)) {
     if (contextArgs.length === 0) {
       currentMenu = contextCmd;
@@ -622,13 +622,13 @@ async function executeCLI(cmdLine) {
     await handleMenuCLI(contextCmd, contextArgs);
     return;
   }
-  
+
   const fsCmds = ['ls', 'cd', 'mkdir', 'rm', 'mv', 'cp', 'cat', 'write', 'nano', 'upload', 'download'];
   if (fsCmds.includes(contextCmd)) {
     await handleFsCLI(contextCmd, contextArgs);
     return;
   }
-  
+
   await handleFallbackCLI(contextCmd, contextArgs);
 }
 
@@ -638,7 +638,7 @@ async function handleGlobalCLI(cmd, args) {
     if (!sub && currentMenu !== 'root') {
       sub = currentMenu;
     }
-    
+
     if (sub === 'lora') {
       let out = `<b>[LoRa Tools Command Guide]</b>\n`;
       out += `  lora start [mode] [freq]   Start LoRa module (mode: 0:Mesh, 1:Meshtastic, 2:POCSAG, 3:Bruce)\n`;
@@ -653,7 +653,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'nfc') {
       let out = `<b>[NFC Tools Command Guide]</b>\n`;
       out += `  nfc scan                   Start scanning for cards\n`;
@@ -667,7 +667,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'recon') {
       let out = `<b>[Recon & WiFi Command Guide]</b>\n`;
       out += `  wifi scan                  Scan for wireless access points\n`;
@@ -690,7 +690,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'rf') {
       let out = `<b>[RF Tools Command Guide]</b>\n`;
       out += `  rf jam &lt;hz&gt; [duration]     Broadcast RF jammer signal (e.g. rf jam 433920000 10)\n`;
@@ -700,7 +700,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'hid') {
       let out = `<b>[HID & BadUSB Command Guide]</b>\n`;
       out += `  hid start / stop           Toggle BLE HID keyboard advertisement\n`;
@@ -718,7 +718,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'gps' || sub === 'wardriving') {
       let out = `<b>[GPS & Wardriving Command Guide]</b>\n`;
       out += `  gps on / off               Toggle hardware GPS receiver module power\n`;
@@ -727,7 +727,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'pet') {
       let out = `<b>[Virtual Pet Command Guide]</b>\n`;
       out += `  pet status                 Show current level, health, cleanliness, energy\n`;
@@ -737,7 +737,7 @@ async function handleGlobalCLI(cmd, args) {
       termPrint(out, 'normal');
       return;
     }
-    
+
     if (sub === 'sd' || sub === 'fs') {
       let out = `<b>[Filesystem & SD Command Guide]</b>\n`;
       out += `  ls [path]                  List files in directory\n`;
@@ -767,32 +767,32 @@ async function handleGlobalCLI(cmd, args) {
     out += `  reboot              Restart the watch\n`;
     out += `  clear               Clear screen\n`;
     out += `  exit                Exit active context menu\n\n`;
-    
+
     out += `<span style="color:#00e5ff;font-weight:bold;">Sub-menus (type context name to enter or 'help &lt;menu&gt;'):</span>\n`;
     out += `  nfc | lora | sd | hid | recon | rf | gps | pet\n\n`;
-    
+
     out += `<span style="color:#00e5ff;font-weight:bold;">Filesystem:</span>\n`;
     out += `  ls [path] | cd &lt;path&gt; | mkdir &lt;path&gt; | rm &lt;path&gt;\n`;
     out += `  mv &lt;old&gt; &lt;new&gt; | cp &lt;src&gt; &lt;dest&gt; | cat &lt;file&gt;\n`;
     out += `  write &lt;file&gt; &lt;text&gt; | nano &lt;file&gt; | upload | download &lt;file&gt;\n\n`;
-    
+
     out += `<span style="color:#00e5ff;font-weight:bold;">Recon & Radio:</span>\n`;
     out += `  deauth &lt;bssid&gt; &lt;ch&gt; | blackout | sniffer &lt;ch&gt; | deauth detect\n`;
     out += `  eviltwin &lt;ssid&gt; [ch] | arp scan/results | ipsniff &lt;ip&gt; / results | ip_trc &lt;target&gt;\n`;
     out += `  beaconspam &lt;ssid1,ssid2&gt; | adsb start/status | rf jam &lt;hz&gt; [dur] | tesla\n\n`;
-    
+
     out += `<span style="color:#00e5ff;font-weight:bold;">HID & BadUSB:</span>\n`;
     out += `  hid start/stop/status | hid layout &lt;lang&gt; | hid list | hid run &lt;file&gt; usb/ble\n`;
     out += `  hid runinstant &lt;script&gt; | hid abort | airmouse start/stop/cal\n`;
     out += `  hid media &lt;vol_up/vol_down/screenshot&gt; | hid click 1/2 | hid scroll &lt;val&gt;\n\n`;
-    
+
     out += `<span style="color:#00e5ff;font-weight:bold;">Virtual Pet:</span>\n`;
     out += `  pet status | pet feed | pet clean | pet heal\n`;
-    
+
     termPrint(out, 'normal');
     return;
   }
-  
+
   if (cmd === 'status') {
     let r = await api('/api/cmd', 'POST', {cmd: 'status'});
     if (r) {
@@ -802,7 +802,7 @@ async function handleGlobalCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'sysinfo') {
     let r = await api('/api/cmd', 'POST', {cmd: 'version'});
     if (r) {
@@ -813,7 +813,7 @@ async function handleGlobalCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'sensor') {
     let r = await api('/api/cmd', 'POST', {cmd: 'sensor_data'});
     if (r) {
@@ -825,7 +825,7 @@ async function handleGlobalCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'brightness') {
     let v = parseInt(args[0]);
     if (isNaN(v) || v < 10 || v > 255) {
@@ -836,13 +836,13 @@ async function handleGlobalCLI(cmd, args) {
     termPrint("Brightness updated.", 'success');
     return;
   }
-  
+
   if (cmd === 'haptic') {
     await api('/api/haptic', 'POST');
     termPrint("Haptic test triggered.", 'success');
     return;
   }
-  
+
   if (cmd === 'watchface') {
     let action = args[0];
     if (action !== 'next' && action !== 'prev') {
@@ -853,7 +853,7 @@ async function handleGlobalCLI(cmd, args) {
     termPrint(`Watchface set to ${action}.`, 'success');
     return;
   }
-  
+
   if (cmd === 'compass') {
     let r = await api('/api/cmd', 'POST', {cmd: 'compass'});
     if (r) {
@@ -863,7 +863,7 @@ async function handleGlobalCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'reboot') {
     termPrint("Rebooting device...", 'error');
     await api('/api/reboot', 'POST');
@@ -874,7 +874,7 @@ async function handleGlobalCLI(cmd, args) {
 async function handleMenuCLI(menu, args) {
   let sub = args[0].toLowerCase();
   let subArgs = args.slice(1);
-  
+
   if (menu === 'nfc') {
     if (sub === 'scan') {
       await api('/api/cmd', 'POST', {cmd: 'nfc_scan'});
@@ -917,7 +917,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown NFC command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'lora') {
     if (sub === 'start') {
       let mode = parseInt(subArgs[0] || 0);
@@ -972,7 +972,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown LoRa command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'recon') {
     if (sub === 'wifi') {
       await api('/api/cmd', 'POST', {cmd: 'recon_wifi'});
@@ -1076,7 +1076,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown recon command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'rf') {
     if (sub === 'jam') {
       let freq = parseInt(subArgs[0]);
@@ -1096,7 +1096,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown RF command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'hid') {
     if (sub === 'start') {
       await api('/api/cmd', 'POST', {cmd: 'hid_start'});
@@ -1149,7 +1149,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown HID command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'gps') {
     if (sub === 'on') {
       await api('/api/cmd', 'POST', {cmd: 'gps_on'});
@@ -1168,7 +1168,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown GPS command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'wardriving') {
     if (sub === 'start') {
       await api('/api/cmd', 'POST', {cmd: 'gps_wardriving_start'});
@@ -1180,7 +1180,7 @@ async function handleMenuCLI(menu, args) {
       termPrint(`Unknown wardriving command: ${sub}`, 'error');
     }
   }
-  
+
   else if (menu === 'pet') {
     if (sub === 'status') {
       let r = await api('/api/cmd', 'POST', {cmd: 'pet_status'});
@@ -1221,7 +1221,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'cd') {
     let target = args[0] || '/';
     let resolved = resolvePath(target);
@@ -1235,7 +1235,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'mkdir') {
     let target = resolvePath(args[0]);
     let r = await api('/api/cmd', 'POST', {cmd: 'sd_mkdir', params: {path: target}});
@@ -1246,7 +1246,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'rm') {
     let target = resolvePath(args[0]);
     let r = await api('/api/cmd', 'POST', {cmd: 'sd_delete', params: {path: target}});
@@ -1257,7 +1257,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'mv') {
     let src = resolvePath(args[0]);
     let dest = resolvePath(args[1]);
@@ -1269,7 +1269,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'cp') {
     let src = resolvePath(args[0]);
     let dest = resolvePath(args[1]);
@@ -1281,7 +1281,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'cat') {
     let target = resolvePath(args[0]);
     let r = await api('/api/cmd', 'POST', {cmd: 'sd_read', params: {path: target}});
@@ -1292,7 +1292,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'write') {
     let target = resolvePath(args[0]);
     let text = args.slice(1).join(' ');
@@ -1304,7 +1304,7 @@ async function handleFsCLI(cmd, args) {
     }
     return;
   }
-  
+
   if (cmd === 'nano') {
     let target = resolvePath(args[0]);
     if (!args[0]) {
@@ -1314,13 +1314,13 @@ async function handleFsCLI(cmd, args) {
     await openNano(target);
     return;
   }
-  
+
   if (cmd === 'upload') {
     termPrint("Upload triggered. Select a file from browser dialog.", 'info');
     document.getElementById('sd-file-input').click();
     return;
   }
-  
+
   if (cmd === 'download') {
     let target = resolvePath(args[0]);
     if (!args[0]) {
@@ -1456,7 +1456,7 @@ async function handleFallbackCLI(cmd, args) {
     }
     return;
   }
-  
+
   let r = await api('/api/cmd', 'POST', {cmd: cmd, params: args});
   if (r && r.ok) {
     if (r.msg) termPrint(r.msg, 'success');
@@ -1473,11 +1473,11 @@ async function openNano(filePath) {
   document.getElementById('nano-filename').textContent = filePath;
   document.getElementById('nano-status').textContent = 'Loading...';
   document.getElementById('nano-textarea').value = '';
-  
+
   document.getElementById('terminal-container').style.display = 'none';
   document.getElementById('nano-editor').style.display = 'flex';
   document.getElementById('nano-textarea').focus();
-  
+
   try {
     let r = await api('/api/cmd', 'POST', {cmd: JSON.stringify({cmd:'sd_read',params:{path:filePath}})});
     if (r && r.content !== undefined) {
@@ -1667,7 +1667,7 @@ async function loadSdDir(path) {
         let icon = item.isDir ? '📁' : '📄';
         let sizeInfo = item.isDir ? '' : ` (${formatBytes(item.size)})`;
         let displayName = `${icon} ${item.name}${sizeInfo}`;
-        
+
         let nameEl = document.createElement('span');
         nameEl.className = 'name' + (item.isDir ? ' dir' : '');
         nameEl.textContent = displayName;
@@ -1679,17 +1679,17 @@ async function loadSdDir(path) {
           };
         }
         row.appendChild(nameEl);
-        
+
         let actions = document.createElement('div');
         actions.className = 'actions';
-        
+
         let btnRename = document.createElement('button');
         btnRename.className = 'sd-btn';
         btnRename.textContent = '✏️';
         btnRename.title = 'Rename';
         btnRename.onclick = () => renameItem(item.name);
         actions.appendChild(btnRename);
-        
+
         if (!item.isDir) {
           let btnDl = document.createElement('button');
           btnDl.className = 'sd-btn';
@@ -1698,14 +1698,14 @@ async function loadSdDir(path) {
           btnDl.onclick = () => downloadItem(item.name);
           actions.appendChild(btnDl);
         }
-        
+
         let btnDel = document.createElement('button');
         btnDel.className = 'sd-btn sd-btn-danger';
         btnDel.textContent = '🗑️';
         btnDel.title = 'Delete';
         btnDel.onclick = () => deleteItem(item.name, item.isDir);
         actions.appendChild(btnDel);
-        
+
         row.appendChild(actions);
         list.appendChild(row);
       });
@@ -1785,3 +1785,4 @@ setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping')},5000);
 </body>
 </html>
 )rawliteral";
+

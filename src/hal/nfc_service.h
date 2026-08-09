@@ -43,3 +43,4 @@ bool nfc_svc_emv_found(void);
 
 int nfc_svc_sd_file_count(void);
 const char* nfc_svc_sd_file_name(int idx);
+

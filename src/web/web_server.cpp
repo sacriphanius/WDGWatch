@@ -531,7 +531,7 @@ static void setup_routes(void) {
             if (dirPath.endsWith("/")) {
                 dirPath = dirPath.substring(0, dirPath.length() - 1);
             }
-            
+
             instance.lockSPI(portMAX_DELAY);
             if (dirPath.length() > 0 && !SD.exists(dirPath)) {
                 SD.mkdir(dirPath);
@@ -974,3 +974,4 @@ void web_push_log(const char *msg) {
     if (len > 3800) return;
     ws_broadcast(msg);
 }
+

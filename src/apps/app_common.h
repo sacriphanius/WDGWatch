@@ -32,3 +32,4 @@ static inline void style_button_by_position(lv_obj_t *btn, int y, int h) {
     (void)y; (void)h;
     lv_obj_set_style_radius(btn, 8, 0);
 }
+

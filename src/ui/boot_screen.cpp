@@ -142,3 +142,4 @@ void boot_screen_hide(void) {
     lbl_msg      = nullptr;
     lbl_scanline = nullptr;
 }
+

@@ -255,3 +255,4 @@ uint8_t Crypto1Nibble(void) {
     uint8_t ks = Crypto1Byte();
     return ks & 0x0F;
 }
+

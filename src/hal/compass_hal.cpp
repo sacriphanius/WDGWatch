@@ -78,3 +78,4 @@ float compass_get_heading(float raw_yaw) {
 bool compass_is_calibrated(void) {
     return calibrated;
 }
+

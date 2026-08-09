@@ -122,3 +122,4 @@ lv_style_t* pipboy_style_default(void) { return &style_default; }
 lv_style_t* pipboy_style_title(void)   { return &style_title; }
 lv_style_t* pipboy_style_panel(void)   { return &style_panel; }
 lv_style_t* pipboy_style_btn(void)     { return &style_btn; }
+

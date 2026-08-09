@@ -29,7 +29,6 @@ static lv_obj_t  *ip_trc_status_lbl   = nullptr;
 static String     ip_trc_csv          = "";
 static bool       ip_trc_wifi_we_connected = false;
 
-
 static lv_obj_t*   mitm_overlay         = nullptr;
 static lv_obj_t*   mitm_lbl_victim      = nullptr;
 static lv_obj_t*   mitm_lbl_gw          = nullptr;
@@ -39,6 +38,8 @@ static lv_obj_t*   mitm_btn_startstop   = nullptr;
 static lv_obj_t*   mitm_lbl_btn         = nullptr;
 static lv_obj_t*   mitm_btn_block       = nullptr;
 static lv_obj_t*   mitm_lbl_block       = nullptr;
+static lv_obj_t*   mitm_btn_block_grp   = nullptr;
+static lv_obj_t*   mitm_lbl_block_grp   = nullptr;
 static lv_timer_t* mitm_update_timer    = nullptr;
 static char mitm_victim_ip[16]  = "";
 static char mitm_victim_mac[18] = "";
@@ -139,6 +140,8 @@ static lv_obj_t* deauth_channel_bars[13] = {};
 static lv_obj_t* deauth_channel_bg_bars[13] = {};
 static lv_obj_t* deauth_terminal_panel = nullptr;
 static lv_obj_t* deauth_terminal_lbl = nullptr;
+static lv_obj_t* deauth_btn_shield = nullptr;
+static lv_obj_t* deauth_lbl_shield = nullptr;
 
 struct AdsbColumnState {
     char flight[16];
@@ -525,6 +528,23 @@ static void deauth_radar_close_cb(lv_event_t *e) {
     deauth_radar_destroy_overlay();
 }
 
+static void deauth_radar_shield_toggle_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    bool cur = recon_is_deauth_shield_active();
+    recon_set_deauth_shield(!cur);
+    if (deauth_lbl_shield && deauth_btn_shield) {
+        if (!cur) {
+            lv_label_set_text(deauth_lbl_shield, "[ SHIELD: ACTIVE ]");
+            lv_obj_set_style_text_color(deauth_lbl_shield, lv_color_hex(0x00FF66), 0);
+            lv_obj_set_style_border_color(deauth_btn_shield, lv_color_hex(0x00FF66), 0);
+        } else {
+            lv_label_set_text(deauth_lbl_shield, "[ SHIELD: PASSIVE ]");
+            lv_obj_set_style_text_color(deauth_lbl_shield, lv_color_hex(0x888888), 0);
+            lv_obj_set_style_border_color(deauth_btn_shield, lv_color_hex(0x555555), 0);
+        }
+    }
+}
+
 static void deauth_radar_destroy_overlay(void) {
     if (deauth_radar_timer) {
         lv_timer_delete(deauth_radar_timer);
@@ -537,6 +557,8 @@ static void deauth_radar_destroy_overlay(void) {
     deauth_radar_title = nullptr;
     deauth_terminal_panel = nullptr;
     deauth_terminal_lbl = nullptr;
+    deauth_btn_shield = nullptr;
+    deauth_lbl_shield = nullptr;
     for (int i = 0; i < DEAUTH_SWEEP_TRAILS; i++) {
         deauth_radar_sweep_lines[i] = nullptr;
     }
@@ -610,14 +632,14 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_clear_flag(deauth_radar_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
     deauth_radar_title = lv_label_create(deauth_radar_overlay);
-    lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR DETECT ]");
+    lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR ]");
     lv_obj_set_style_text_font(deauth_radar_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(deauth_radar_title, G, 0);
-    lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
+    lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_LEFT, SAFE_LEFT + 5, SAFE_TOP + 8);
 
     lv_obj_t* btn_close = lv_button_create(deauth_radar_overlay);
-    lv_obj_set_size(btn_close, 90, 36);
-    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 90, SAFE_TOP + 2);
+    lv_obj_set_size(btn_close, 80, 36);
+    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 80, SAFE_TOP + 2);
     lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
     lv_obj_set_style_border_width(btn_close, 1, 0);
@@ -737,7 +759,7 @@ static void deauth_radar_open_overlay(void) {
         lv_obj_set_pos(clbl, X_start + idx * 13 - 2, Y_bottom + 4);
     }
 
-    static lv_point_precise_t div_pts[2] = {{10, 250}, {400, 250}};
+    static lv_point_precise_t div_pts[2] = {{10, 246}, {400, 246}};
     lv_obj_t* div_line = lv_line_create(deauth_radar_overlay);
     lv_line_set_points(div_line, div_pts, 2);
     lv_obj_set_style_line_color(div_line, D, 0);
@@ -747,14 +769,17 @@ static void deauth_radar_open_overlay(void) {
     lv_label_set_text(term_hdr, "[ DETECTED ATTACK LOGS ]");
     lv_obj_set_style_text_font(term_hdr, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(term_hdr, G, 0);
-    lv_obj_set_pos(term_hdr, 15, 255);
+    lv_obj_set_pos(term_hdr, 15, 250);
 
     deauth_terminal_panel = lv_obj_create(deauth_radar_overlay);
-    lv_obj_set_size(deauth_terminal_panel, 390, 210);
-    lv_obj_set_pos(deauth_terminal_panel, 10, 280);
-    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_size(deauth_terminal_panel, 390, 172);
+    lv_obj_set_pos(deauth_terminal_panel, 10, 270);
+    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x050505), 0);
     lv_obj_set_style_bg_opa(deauth_terminal_panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(deauth_terminal_panel, 0, 0);
+    lv_obj_set_style_border_color(deauth_terminal_panel, lv_color_hex(0x005522), 0);
+    lv_obj_set_style_border_width(deauth_terminal_panel, 1, 0);
+    lv_obj_set_style_radius(deauth_terminal_panel, 6, 0);
+    lv_obj_set_style_pad_all(deauth_terminal_panel, 6, 0);
     lv_obj_set_scrollbar_mode(deauth_terminal_panel, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_scroll_dir(deauth_terminal_panel, LV_DIR_VER);
 
@@ -765,6 +790,21 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_set_width(deauth_terminal_lbl, 370);
     lv_label_set_long_mode(deauth_terminal_lbl, LV_LABEL_LONG_WRAP);
     lv_label_set_text(deauth_terminal_lbl, "INITIALIZING RADAR MONITORING...");
+
+    deauth_btn_shield = lv_button_create(deauth_radar_overlay);
+    lv_obj_set_size(deauth_btn_shield, 240, 38);
+    lv_obj_set_pos(deauth_btn_shield, (410 - 240) / 2, 448);
+    lv_obj_set_style_bg_color(deauth_btn_shield, lv_color_hex(0x000000), 0);
+    bool shield_on = recon_is_deauth_shield_active();
+    lv_obj_set_style_border_color(deauth_btn_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x555555), 0);
+    lv_obj_set_style_border_width(deauth_btn_shield, 1, 0);
+    lv_obj_set_style_radius(deauth_btn_shield, 8, 0);
+    lv_obj_add_event_cb(deauth_btn_shield, deauth_radar_shield_toggle_cb, LV_EVENT_CLICKED, nullptr);
+    deauth_lbl_shield = lv_label_create(deauth_btn_shield);
+    lv_label_set_text(deauth_lbl_shield, shield_on ? "[ SHIELD: ACTIVE ]" : "[ SHIELD: PASSIVE ]");
+    lv_obj_set_style_text_color(deauth_lbl_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x888888), 0);
+    lv_obj_set_style_text_font(deauth_lbl_shield, &lv_font_montserrat_14, 0);
+    lv_obj_center(deauth_lbl_shield);
 
     deauth_radar_timer = lv_timer_create(deauth_radar_timer_cb, 50, nullptr);
 }
@@ -782,7 +822,7 @@ static void deauth_radar_update_overlay(void) {
         if (deauth_channel_bars[i]) {
             lv_obj_set_size(deauth_channel_bars[i], 8, bar_h);
             lv_obj_set_pos(deauth_channel_bars[i], X_start + i * 13, Y_bottom - bar_h);
-            
+
             if (pkts > 50) {
                 lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0xFF3300), 0);
             } else if (pkts > 15) {
@@ -802,7 +842,7 @@ static void deauth_radar_update_overlay(void) {
                 if (recon_get_deauth_event_ext(i, &ev)) {
                     float angle_deg = (ev.channel - 1) * (360.0f / 13.0f) - 90.0f;
                     float angle_rad = angle_deg * (float)M_PI / 180.0f;
-                    
+
                     float dist = ev.est_distance_m;
                     float px_dist = (dist / 30.0f) * R;
                     if (px_dist > R) px_dist = R;
@@ -828,6 +868,15 @@ static void deauth_radar_update_overlay(void) {
 
     char term_buf[2048] = "";
     int term_pos = 0;
+    bool s_active = recon_is_deauth_shield_active();
+    uint32_t s_frames = recon_get_deauth_shield_frames();
+
+    if (s_active) {
+        term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
+            "#00FF66 [SHIELD ACTIVE] Re-Auth Defending (%lu pkts)#\n",
+            (unsigned long)s_frames);
+    }
+
     if (ec == 0) {
         term_pos += snprintf(term_buf + term_pos, sizeof(term_buf) - term_pos,
             "SYSTEM ACTIVE - MONITORING CHANNELS 1-13\n"
@@ -857,7 +906,7 @@ static void deauth_radar_update_overlay(void) {
             }
         }
     }
-    
+
     if (deauth_terminal_lbl) {
         lv_label_set_text(deauth_terminal_lbl, term_buf);
         lv_obj_scroll_to_y(deauth_terminal_panel, LV_COORD_MAX, LV_ANIM_ON);
@@ -1146,12 +1195,11 @@ static void adsb_btn_cb(lv_event_t *e) {
     lv_obj_center(lbl_coords);
 }
 
-
 static void mitm_log_append(const char* line) {
-    
+
     char tmp[512];
     snprintf(tmp, sizeof(tmp), "%s\n%s", line, mitm_log_buf);
-    
+
     tmp[sizeof(mitm_log_buf) - 1] = '\0';
     strncpy(mitm_log_buf, tmp, sizeof(mitm_log_buf) - 1);
 }
@@ -1171,8 +1219,10 @@ static void mitm_destroy_overlay(void) {
     mitm_lbl_log       = nullptr;
     mitm_btn_startstop = nullptr;
     mitm_lbl_btn       = nullptr;
-    mitm_btn_block     = nullptr;
-    mitm_lbl_block     = nullptr;
+    mitm_btn_block       = nullptr;
+    mitm_lbl_block       = nullptr;
+    mitm_btn_block_grp   = nullptr;
+    mitm_lbl_block_grp   = nullptr;
 }
 
 static void mitm_update_cb(lv_timer_t*) {
@@ -1181,7 +1231,6 @@ static void mitm_update_cb(lv_timer_t*) {
     ArpMitmStats stats;
     recon_arp_mitm_get_stats(&stats);
 
-    
     uint32_t h = stats.elapsed_sec / 3600;
     uint32_t m = (stats.elapsed_sec % 3600) / 60;
     uint32_t s = stats.elapsed_sec % 60;
@@ -1199,7 +1248,6 @@ static void mitm_update_cb(lv_timer_t*) {
 
     if (mitm_lbl_stats) lv_label_set_text(mitm_lbl_stats, stats_buf);
 
-    
     static char last_summary[64] = "";
     if (stats.last_summary[0] && strcmp(stats.last_summary, last_summary) != 0) {
         strncpy(last_summary, stats.last_summary, sizeof(last_summary) - 1);
@@ -1207,7 +1255,6 @@ static void mitm_update_cb(lv_timer_t*) {
         if (mitm_lbl_log) lv_label_set_text(mitm_lbl_log, mitm_log_buf);
     }
 
-    
     if (mitm_lbl_btn) {
         lv_label_set_text(mitm_lbl_btn,
             recon_is_arp_mitm_active() ? "STOP MITM" : "START MITM");
@@ -1218,7 +1265,7 @@ static void mitm_update_cb(lv_timer_t*) {
         lv_obj_set_style_border_color(mitm_btn_startstop,
             recon_is_arp_mitm_active() ? lv_color_hex(0xFF3300) : G, 0);
     }
-    // Block butonu durumu
+
     bool block_on = recon_is_arp_block_active();
     if (mitm_lbl_block) {
         lv_label_set_text(mitm_lbl_block, block_on ? "BLOCK: ON" : "BLOCK CONN.");
@@ -1229,15 +1276,24 @@ static void mitm_update_cb(lv_timer_t*) {
         lv_obj_set_style_border_color(mitm_btn_block,
             block_on ? lv_color_hex(0xFF3300) : lv_color_hex(0xFF9900), 0);
     }
+
+    bool grp_on = recon_is_arp_block_grp_active();
+    if (mitm_lbl_block_grp) {
+        lv_label_set_text(mitm_lbl_block_grp, grp_on ? "GRP: ON" : "BLOCK GRP");
+        lv_obj_set_style_text_color(mitm_lbl_block_grp,
+            grp_on ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    }
+    if (mitm_btn_block_grp) {
+        lv_obj_set_style_border_color(mitm_btn_block_grp,
+            grp_on ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    }
 }
 
 static void mitm_startstop_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_mitm_active()) {
-        // Overlay açıkken sadece MITM task'i durdur,
-        // WiFi'yı kapatma — Block modu WiFi'a ihtiyaç duyar.
-        // WiFi teardown sadece CLOSE butonunda yapılır.
+
         arp_mitm_stop();
         if (mitm_lbl_stats) {
             char buf[80];
@@ -1259,7 +1315,8 @@ static void mitm_close_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     recon_stop_arp_mitm();
-    recon_stop_arp_block();  // Block aktifse onu da durdur ve restore et
+    recon_stop_arp_block();
+    recon_stop_arp_block_grp();
     mitm_destroy_overlay();
 }
 
@@ -1267,14 +1324,348 @@ static void mitm_block_cb(lv_event_t* e) {
     (void)e;
     haptic_click();
     if (recon_is_arp_block_active()) {
-        // Block aktifse durdur — restore otomatik yapılır
+
         recon_stop_arp_block();
     } else {
-        // arp_block_start içinde arp_mitm_stop() çağrılır (WiFi kapatılmaz).
-        // recon_stop_arp_mitm() çağırMAyız — o WiFi.mode(OFF) yapıyor → crash.
+
         recon_request_arp_block(mitm_victim_ip, mitm_victim_mac,
                                  mitm_gw_ip,    mitm_gw_mac);
     }
+}
+
+static lv_obj_t*  grp_overlay        = nullptr;
+static lv_obj_t*  grp_list_panel     = nullptr;
+static lv_obj_t*  grp_btn_toggle     = nullptr;
+static lv_obj_t*  grp_lbl_toggle     = nullptr;
+static lv_obj_t*  grp_lbl_scan_info  = nullptr;
+static bool       grp_checked[MAX_ARP_RESULTS] = {false};
+static lv_obj_t*  grp_row_objs[MAX_ARP_RESULTS] = {nullptr};
+static lv_timer_t* grp_update_timer   = nullptr;
+static bool       grp_scan_triggered = false;
+
+static void grp_overlay_refresh_list(void);
+
+static void grp_close_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    if (recon_is_arp_block_grp_active()) {
+        recon_stop_arp_block_grp();
+    }
+    if (grp_update_timer) {
+        lv_timer_delete(grp_update_timer);
+        grp_update_timer = nullptr;
+    }
+    if (grp_overlay) {
+        lv_obj_delete(grp_overlay);
+        grp_overlay = nullptr;
+    }
+
+    recon_stop_arp_mitm();
+    if (scr) lv_obj_invalidate(scr);
+}
+
+static void grp_toggle_all_cb(lv_event_t* e) {
+    bool val = (bool)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    int ac = recon_arp_count();
+    for (int i = 0; i < ac && i < MAX_ARP_RESULTS; i++) {
+        grp_checked[i] = val;
+    }
+    grp_overlay_refresh_list();
+}
+
+static void grp_rescan_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    if (recon_is_arp_block_grp_active()) {
+        recon_stop_arp_block_grp();
+    }
+    if (grp_lbl_scan_info) {
+        lv_label_set_text(grp_lbl_scan_info, "SCANNING NETWORK (ARP)...");
+        lv_obj_set_style_text_color(grp_lbl_scan_info, lv_color_hex(0x00FFFF), 0);
+    }
+    memset(grp_checked, 0, sizeof(grp_checked));
+    recon_request_arp_scan();
+    grp_scan_triggered = true;
+}
+
+static void grp_item_toggle_cb(lv_event_t* e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    if (idx >= 0 && idx < MAX_ARP_RESULTS) {
+        grp_checked[idx] = !grp_checked[idx];
+    }
+    grp_overlay_refresh_list();
+}
+
+static void grp_toggle_block_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+
+    if (recon_is_arp_block_grp_active()) {
+
+        recon_stop_arp_block_grp();
+        if (grp_lbl_toggle) {
+            lv_label_set_text(grp_lbl_toggle, "[ START GROUP BLOCK ]");
+            lv_obj_set_style_text_color(grp_lbl_toggle, lv_color_hex(0x00FFFF), 0);
+        }
+        if (grp_btn_toggle) {
+            lv_obj_set_style_border_color(grp_btn_toggle, lv_color_hex(0x00FFFF), 0);
+        }
+    } else {
+
+        int ac = recon_arp_count();
+        ArpBlockTarget targets[BLOCK_GRP_MAX];
+        int tcount = 0;
+
+        for (int i = 0; i < ac && i < MAX_ARP_RESULTS && tcount < BLOCK_GRP_MAX; i++) {
+            if (!grp_checked[i]) continue;
+            const ArpDevice* d = recon_get_arp_device(i);
+            if (!d) continue;
+
+            sscanf(d->ip, "%hhu.%hhu.%hhu.%hhu",
+                   &targets[tcount].victim_ip[0], &targets[tcount].victim_ip[1],
+                   &targets[tcount].victim_ip[2], &targets[tcount].victim_ip[3]);
+            unsigned int m[6];
+            if (sscanf(d->mac, "%x:%x:%x:%x:%x:%x",
+                       &m[0],&m[1],&m[2],&m[3],&m[4],&m[5]) == 6) {
+                for (int j = 0; j < 6; j++) targets[tcount].victim_mac[j] = (uint8_t)m[j];
+            }
+            tcount++;
+        }
+
+        if (tcount > 0) {
+            IPAddress gw = WiFi.gatewayIP();
+            char gw_ip_str[16];
+            snprintf(gw_ip_str, sizeof(gw_ip_str), "%d.%d.%d.%d", gw[0], gw[1], gw[2], gw[3]);
+            char gw_mac_str[18] = "FF:FF:FF:FF:FF:FF";
+            for (int i = 0; i < ac; i++) {
+                const ArpDevice* dev = recon_get_arp_device(i);
+                if (dev && strcmp(dev->ip, gw_ip_str) == 0) {
+                    strncpy(gw_mac_str, dev->mac, sizeof(gw_mac_str) - 1);
+                    break;
+                }
+            }
+            recon_request_arp_block_grp(targets, tcount, gw_ip_str, gw_mac_str);
+            if (grp_lbl_toggle) {
+                lv_label_set_text(grp_lbl_toggle, "[ STOP GROUP BLOCK ]");
+                lv_obj_set_style_text_color(grp_lbl_toggle, lv_color_hex(0xFF3300), 0);
+            }
+            if (grp_btn_toggle) {
+                lv_obj_set_style_border_color(grp_btn_toggle, lv_color_hex(0xFF3300), 0);
+            }
+        }
+    }
+    grp_overlay_refresh_list();
+}
+
+static void grp_overlay_refresh_list(void) {
+    if (!grp_list_panel) return;
+    lv_obj_clean(grp_list_panel);
+
+    int ac = recon_arp_count();
+    bool is_active = recon_is_arp_block_grp_active();
+
+    if (grp_lbl_scan_info) {
+        char sbuf[64];
+        snprintf(sbuf, sizeof(sbuf), "FOUND: %d HOSTS %s", ac,
+                 is_active ? "| STATUS: BLOCKING ACTIVE" : "");
+        lv_label_set_text(grp_lbl_scan_info, sbuf);
+        lv_obj_set_style_text_color(grp_lbl_scan_info,
+            is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    }
+
+    if (ac == 0) {
+        lv_obj_t* btn_empty = lv_list_add_button(grp_list_panel, nullptr, "  Scanning network for hosts...");
+        lv_obj_set_style_bg_color(btn_empty, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_border_width(btn_empty, 0, 0);
+        lv_obj_t* lbl_e = lv_obj_get_child(btn_empty, 0);
+        if (lbl_e) {
+            lv_obj_set_style_text_color(lbl_e, D, 0);
+            lv_obj_set_style_text_font(lbl_e, &lv_font_montserrat_14, 0);
+        }
+        return;
+    }
+
+    for (int i = 0; i < ac && i < MAX_ARP_RESULTS; i++) {
+        const ArpDevice* d = recon_get_arp_device(i);
+        if (!d) continue;
+
+        bool chk = grp_checked[i];
+
+        char text[80];
+        snprintf(text, sizeof(text), "%s  %-15s  %s",
+                 chk ? "[X]" : "[   ]", d->ip, d->vendor);
+
+        lv_obj_t* btn = lv_list_add_button(grp_list_panel, nullptr, text);
+        lv_obj_set_height(btn, 30);
+        lv_obj_set_style_pad_ver(btn, 3, 0);
+        lv_obj_set_style_pad_hor(btn, 8, 0);
+        lv_obj_set_style_radius(btn, 3, 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+
+        lv_obj_t* lbl = lv_obj_get_child(btn, 0);
+
+        if (is_active && chk) {
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x380000), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0xFF3300), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, lv_color_hex(0xFF5555), 0);
+        } else if (chk) {
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x002828), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0x00FFFF), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, lv_color_hex(0x00FFFF), 0);
+        } else {
+            lv_obj_set_style_bg_color(btn, lv_color_hex(0x0d0d0d), 0);
+            lv_obj_set_style_border_color(btn, lv_color_hex(0x222222), 0);
+            if (lbl) lv_obj_set_style_text_color(lbl, G, 0);
+        }
+
+        if (lbl) lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+        lv_obj_add_event_cb(btn, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+    }
+}
+
+static void grp_timer_cb(lv_timer_t*) {
+    if (!grp_overlay) return;
+    if (recon_is_arp_scanning()) {
+        if (grp_lbl_scan_info) {
+            char pbuf[48];
+            snprintf(pbuf, sizeof(pbuf), "SCANNING... %d/254 (FOUND: %d)",
+                     recon_arp_scan_progress(), recon_arp_count());
+            lv_label_set_text(grp_lbl_scan_info, pbuf);
+            lv_obj_set_style_text_color(grp_lbl_scan_info, lv_color_hex(0x00FFFF), 0);
+        }
+    } else if (grp_scan_triggered) {
+        grp_scan_triggered = false;
+        haptic_success();
+        grp_overlay_refresh_list();
+    }
+}
+
+static void open_dedicated_group_block_overlay(void) {
+
+    arp_mitm_stop();
+    arp_block_stop();
+    mitm_destroy_overlay();
+
+    if (grp_overlay) {
+        lv_obj_delete(grp_overlay);
+        grp_overlay = nullptr;
+    }
+
+    grp_overlay = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(grp_overlay);
+    lv_obj_set_size(grp_overlay, 410, 502);
+    lv_obj_set_pos(grp_overlay, 0, 0);
+    lv_obj_set_style_bg_color(grp_overlay, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(grp_overlay, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(grp_overlay, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* lbl_title = lv_label_create(grp_overlay);
+    lv_label_set_text(lbl_title, "[ GROUP BLOCK MANAGER ]");
+    lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x00FFFF), 0);
+    lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, -40, SAFE_TOP + 6);
+
+    lv_obj_t* btn_close = lv_button_create(grp_overlay);
+    lv_obj_set_size(btn_close, 74, 32);
+    lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 74, SAFE_TOP + 3);
+    lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_radius(btn_close, 6, 0);
+    lv_obj_add_event_cb(btn_close, grp_close_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* lbl_close = lv_label_create(btn_close);
+    lv_label_set_text(lbl_close, "CLOSE");
+    lv_obj_set_style_text_color(lbl_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_close);
+
+    grp_lbl_scan_info = lv_label_create(grp_overlay);
+    lv_label_set_text(grp_lbl_scan_info, "LOADING HOSTS...");
+    lv_obj_set_style_text_font(grp_lbl_scan_info, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(grp_lbl_scan_info, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_pos(grp_lbl_scan_info, 12, SAFE_TOP + 38);
+
+    lv_obj_t* btn_all = lv_button_create(grp_overlay);
+    lv_obj_set_size(btn_all, 75, 30);
+    lv_obj_set_pos(btn_all, 12, SAFE_TOP + 60);
+    lv_obj_set_style_bg_color(btn_all, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_all, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(btn_all, 1, 0);
+    lv_obj_set_style_radius(btn_all, 4, 0);
+    lv_obj_add_event_cb(btn_all, grp_toggle_all_cb, LV_EVENT_CLICKED, (void*)(intptr_t)1);
+    lv_obj_t* la = lv_label_create(btn_all);
+    lv_label_set_text(la, "ALL");
+    lv_obj_set_style_text_color(la, lv_color_hex(0x00FFFF), 0);
+    lv_obj_center(la);
+
+    lv_obj_t* btn_none = lv_button_create(grp_overlay);
+    lv_obj_set_size(btn_none, 75, 30);
+    lv_obj_set_pos(btn_none, 95, SAFE_TOP + 60);
+    lv_obj_set_style_bg_color(btn_none, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_none, D, 0);
+    lv_obj_set_style_border_width(btn_none, 1, 0);
+    lv_obj_set_style_radius(btn_none, 4, 0);
+    lv_obj_add_event_cb(btn_none, grp_toggle_all_cb, LV_EVENT_CLICKED, (void*)(intptr_t)0);
+    lv_obj_t* ln = lv_label_create(btn_none);
+    lv_label_set_text(ln, "NONE");
+    lv_obj_set_style_text_color(ln, D, 0);
+    lv_obj_center(ln);
+
+    lv_obj_t* btn_scan = lv_button_create(grp_overlay);
+    lv_obj_set_size(btn_scan, 110, 30);
+    lv_obj_set_pos(btn_scan, 180, SAFE_TOP + 60);
+    lv_obj_set_style_bg_color(btn_scan, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_scan, G, 0);
+    lv_obj_set_style_border_width(btn_scan, 1, 0);
+    lv_obj_set_style_radius(btn_scan, 4, 0);
+    lv_obj_add_event_cb(btn_scan, grp_rescan_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* ls = lv_label_create(btn_scan);
+    lv_label_set_text(ls, LV_SYMBOL_REFRESH " RE-SCAN");
+    lv_obj_set_style_text_color(ls, G, 0);
+    lv_obj_center(ls);
+
+    grp_list_panel = lv_list_create(grp_overlay);
+    lv_obj_set_size(grp_list_panel, 390, 300);
+    lv_obj_set_pos(grp_list_panel, 10, SAFE_TOP + 96);
+    lv_obj_set_style_bg_color(grp_list_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(grp_list_panel, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(grp_list_panel, 1, 0);
+    lv_obj_set_style_radius(grp_list_panel, 6, 0);
+    lv_obj_set_style_pad_all(grp_list_panel, 3, 0);
+    lv_obj_set_style_pad_row(grp_list_panel, 2, 0);
+
+    bool is_active = recon_is_arp_block_grp_active();
+    grp_btn_toggle = lv_button_create(grp_overlay);
+    lv_obj_set_size(grp_btn_toggle, 390, 44);
+    lv_obj_set_pos(grp_btn_toggle, 10, SAFE_TOP + 406);
+    lv_obj_set_style_bg_color(grp_btn_toggle, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(grp_btn_toggle,
+        is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(grp_btn_toggle, 2, 0);
+    lv_obj_set_style_radius(grp_btn_toggle, 8, 0);
+    lv_obj_add_event_cb(grp_btn_toggle, grp_toggle_block_cb, LV_EVENT_CLICKED, nullptr);
+
+    grp_lbl_toggle = lv_label_create(grp_btn_toggle);
+    lv_label_set_text(grp_lbl_toggle, is_active ? "[ STOP GROUP BLOCK ]" : "[ START GROUP BLOCK ]");
+    lv_obj_set_style_text_font(grp_lbl_toggle, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(grp_lbl_toggle,
+        is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    lv_obj_center(grp_lbl_toggle);
+
+    grp_overlay_refresh_list();
+
+    grp_update_timer = lv_timer_create(grp_timer_cb, 500, nullptr);
+
+    recon_request_arp_scan();
+    grp_scan_triggered = true;
+}
+
+static void mitm_block_grp_cb(lv_event_t* e) {
+    (void)e;
+    haptic_click();
+    open_dedicated_group_block_overlay();
 }
 
 static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
@@ -1287,7 +1678,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     strncpy(mitm_gw_mac,     gw_mac, sizeof(mitm_gw_mac)     - 1);
     strncpy(mitm_log_buf, "AWAITING TRAFFIC...\n", sizeof(mitm_log_buf) - 1);
 
-    
     mitm_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(mitm_overlay);
     lv_obj_set_size(mitm_overlay, 410, 502);
@@ -1296,14 +1686,12 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_bg_opa(mitm_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(mitm_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    
     lv_obj_t* lbl_title = lv_label_create(mitm_overlay);
     lv_label_set_text(lbl_title, "[ ARP MITM INTERCEPT ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lbl_title, lv_color_hex(0xFF3300), 0);
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, -45, SAFE_TOP + 8);
 
-    
     lv_obj_t* btn_close = lv_button_create(mitm_overlay);
     lv_obj_set_size(btn_close, 80, 36);
     lv_obj_set_pos(btn_close, 410 - SAFE_RIGHT - 80, SAFE_TOP + 2);
@@ -1318,7 +1706,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_close);
 
-    
     static lv_point_precise_t sep1_pts[2] = {{10, 58}, {400, 58}};
     lv_obj_t* sep1 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep1, sep1_pts, 2);
@@ -1326,7 +1713,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_line_width(sep1, 1, 0);
     lv_obj_set_style_line_opa(sep1, 120, 0);
 
-    
     char vic_buf[80], gw_buf[80];
     snprintf(vic_buf, sizeof(vic_buf), LV_SYMBOL_WARNING " VICTIM: %s  [%s]", vic_ip, vic_mac);
     snprintf(gw_buf,  sizeof(gw_buf),  LV_SYMBOL_RIGHT   " GATEWAY: %s  [%s]", gw_ip,  gw_mac);
@@ -1343,7 +1729,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_gw, G, 0);
     lv_obj_set_pos(mitm_lbl_gw, 10, 85);
 
-    
     lv_obj_t* stats_panel = lv_obj_create(mitm_overlay);
     lv_obj_set_size(stats_panel, 390, 72);
     lv_obj_set_pos(stats_panel, 10, 110);
@@ -1360,8 +1745,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_stats, G, 0);
     lv_obj_set_pos(mitm_lbl_stats, 6, 4);
 
-    
-    // START/STOP MITM butonu — daraltıldı, Block için yer açıldı
     mitm_btn_startstop = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_startstop, 185, 44);
     lv_obj_set_pos(mitm_btn_startstop, 15, 190);
@@ -1377,7 +1760,6 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_btn, G, 0);
     lv_obj_center(mitm_lbl_btn);
 
-    // BLOCK CONN. butonu
     mitm_btn_block = lv_button_create(mitm_overlay);
     lv_obj_set_size(mitm_btn_block, 185, 44);
     lv_obj_set_pos(mitm_btn_block, 210, 190);
@@ -1393,8 +1775,23 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_color(mitm_lbl_block, lv_color_hex(0xFF9900), 0);
     lv_obj_center(mitm_lbl_block);
 
-    
-    static lv_point_precise_t sep2_pts[2] = {{10, 242}, {400, 242}};
+    mitm_btn_block_grp = lv_button_create(mitm_overlay);
+    lv_obj_set_size(mitm_btn_block_grp, 380, 40);
+    lv_obj_set_pos(mitm_btn_block_grp, 15, 238);
+    lv_obj_set_style_bg_color(mitm_btn_block_grp, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(mitm_btn_block_grp, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(mitm_btn_block_grp, 2, 0);
+    lv_obj_set_style_radius(mitm_btn_block_grp, 6, 0);
+    lv_obj_add_event_cb(mitm_btn_block_grp, mitm_block_grp_cb, LV_EVENT_CLICKED, nullptr);
+
+    mitm_lbl_block_grp = lv_label_create(mitm_btn_block_grp);
+    lv_label_set_text(mitm_lbl_block_grp, recon_is_arp_block_grp_active() ? "GRP: ON" : "BLOCK GRP");
+    lv_obj_set_style_text_font(mitm_lbl_block_grp, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(mitm_lbl_block_grp,
+        recon_is_arp_block_grp_active() ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    lv_obj_center(mitm_lbl_block_grp);
+
+    static lv_point_precise_t sep2_pts[2] = {{10, 284}, {400, 284}};
     lv_obj_t* sep2 = lv_line_create(mitm_overlay);
     lv_line_set_points(sep2, sep2_pts, 2);
     lv_obj_set_style_line_color(sep2, D, 0);
@@ -1404,12 +1801,11 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_label_set_text(lbl_log_hdr, "[ INTERCEPTED TRAFFIC ]");
     lv_obj_set_style_text_font(lbl_log_hdr, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(lbl_log_hdr, D, 0);
-    lv_obj_set_pos(lbl_log_hdr, 10, 248);
+    lv_obj_set_pos(lbl_log_hdr, 10, 290);
 
-    
     lv_obj_t* log_panel = lv_obj_create(mitm_overlay);
-    lv_obj_set_size(log_panel, 390, 215);
-    lv_obj_set_pos(log_panel, 10, 270);
+    lv_obj_set_size(log_panel, 390, 170);
+    lv_obj_set_pos(log_panel, 10, 310);
     lv_obj_set_style_bg_color(log_panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(log_panel, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(log_panel, 0, 0);
@@ -1424,31 +1820,26 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_obj_set_style_text_font(mitm_lbl_log, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
 
-    
     mitm_update_timer = lv_timer_create(mitm_update_cb, 800, nullptr);
 
-    
     recon_request_arp_mitm(vic_ip, vic_mac, gw_ip, gw_mac);
 }
 
 static void ip_select_cb(lv_event_t *e) {
     haptic_click();
-    
+
     const ArpDevice* d = (const ArpDevice*)lv_event_get_user_data(e);
     if (!d) return;
 
-    
     lv_obj_t* item  = (lv_obj_t*)lv_event_get_target(e);
     lv_obj_t* modal = lv_obj_get_parent(lv_obj_get_parent(item));
     lv_obj_delete(modal);
     if (scr) lv_obj_invalidate(scr);
 
-    
     IPAddress gw = WiFi.gatewayIP();
     char gw_ip_str[16];
     snprintf(gw_ip_str, sizeof(gw_ip_str), "%d.%d.%d.%d", gw[0], gw[1], gw[2], gw[3]);
 
-    
     char gw_mac_str[18] = "FF:FF:FF:FF:FF:FF";
     int ac = recon_arp_count();
     for (int i = 0; i < ac; i++) {
@@ -3486,12 +3877,15 @@ void recon_app_update(void) {
         arp_scan_was_running = true;
     } else if (arp_scan_was_running) {
         arp_scan_was_running = false;
-        int ac = recon_arp_count();
-        if (ac > 0) {
-            arp_btn_cb(nullptr);
-        } else {
-            if (lbl_status) lv_label_set_text(lbl_status, "ARP: NO HOSTS FOUND");
-            lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0);
+
+        if (!grp_overlay) {
+            int ac = recon_arp_count();
+            if (ac > 0) {
+                arp_btn_cb(nullptr);
+            } else {
+                if (lbl_status) lv_label_set_text(lbl_status, "ARP: NO HOSTS FOUND");
+                lv_obj_set_style_text_color(lbl_status, lv_color_hex(0xFF9900), 0);
+            }
         }
     }
 
@@ -3593,7 +3987,20 @@ void recon_app_destroy(void) {
     ip_trc_cleanup();
     adsb_destroy_overlay();
     deauth_radar_destroy_overlay();
+    mitm_destroy_overlay();
+
+    if (grp_update_timer) {
+        lv_timer_delete(grp_update_timer);
+        grp_update_timer = nullptr;
+    }
+    if (grp_overlay) {
+        lv_obj_delete(grp_overlay);
+        grp_overlay = nullptr;
+    }
+
+    recon_safe_stop_all();
     recon_request_stop();
+
     if (adsb_airport_modal) { lv_obj_delete(adsb_airport_modal); adsb_airport_modal = nullptr; }
     if (adsb_coords_modal) { lv_obj_delete(adsb_coords_modal); adsb_coords_modal = nullptr; }
     ta_custom_lat = ta_custom_lon = kb_coords = nullptr;
@@ -3606,3 +4013,4 @@ void recon_app_destroy(void) {
     scr = nullptr;
     lbl_status = lbl_results = nullptr;
 }
+

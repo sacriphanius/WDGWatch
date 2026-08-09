@@ -218,3 +218,4 @@ void audio_app_destroy(void) {
     if (audio_buf) { free(audio_buf); audio_buf = nullptr; }
     scr = nullptr;
 }
+

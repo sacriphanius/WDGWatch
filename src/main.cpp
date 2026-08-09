@@ -268,3 +268,4 @@ static void update_watchface_data(void) {
     }
     watchface_set_temperature(cached_temp);
 }
+

@@ -782,3 +782,4 @@ bool hid_airmouse_is_active(void) { return airmouse_active; }
 void hid_service_loop(void) {
 
 }
+

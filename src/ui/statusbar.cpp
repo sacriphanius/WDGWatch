@@ -82,3 +82,4 @@ void statusbar_update_lora(bool active) {
     if (!lbl_lora) return;
     lv_obj_set_style_text_color(lbl_lora, active ? PIPBOY_GREEN_16 : PIPBOY_GREEN_DIM_16, 0);
 }
+

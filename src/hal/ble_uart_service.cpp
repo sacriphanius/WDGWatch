@@ -256,3 +256,4 @@ void ble_uart_send(const char *data) {
 const char* ble_uart_get_pin(void) {
     return pin_code;
 }
+

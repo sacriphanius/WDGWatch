@@ -1,0 +1,16 @@
+#pragma once
+
+#include <rfal_rf.h>
+
+#ifdef BR
+#undef BR
+#endif
+
+#undef RFAL_SUPPORT_MODE_LISTEN_NFCA
+#define RFAL_SUPPORT_MODE_LISTEN_NFCA true
+
+#undef RFAL_SUPPORT_CE
+#define RFAL_SUPPORT_CE \
+    (RFAL_SUPPORT_MODE_LISTEN_NFCA || RFAL_SUPPORT_MODE_LISTEN_NFCB || \
+     RFAL_SUPPORT_MODE_LISTEN_NFCF)
+

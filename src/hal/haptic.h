@@ -12,3 +12,4 @@ void haptic_error(void);
 void haptic_play(uint8_t effect);
 void haptic_set_enabled(bool en);
 bool haptic_is_enabled(void);
+

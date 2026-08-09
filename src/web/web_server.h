@@ -14,3 +14,4 @@ int  web_nfc_check_delete(void);
 
 void web_push_nfc_tag(const char *uid, const char *ndef);
 void web_push_log(const char *msg);
+

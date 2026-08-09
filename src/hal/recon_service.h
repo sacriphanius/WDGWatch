@@ -40,6 +40,7 @@ void recon_request_deauth_all(void);
 void recon_request_sniffer(int channel = 0);
 void recon_request_deauth_detect(void);
 void recon_request_stop(void);
+void recon_safe_stop_all(void);
 
 void recon_request_beacon_spam(const char ssids[][BEACON_SSID_LEN], int count);
 
@@ -57,6 +58,9 @@ bool recon_is_sniffing(void);
 bool recon_is_evil_twin(void);
 bool recon_is_beacon_spamming(void);
 bool recon_is_deauth_detecting(void);
+void recon_set_deauth_shield(bool enable);
+bool recon_is_deauth_shield_active(void);
+uint32_t recon_get_deauth_shield_frames(void);
 
 int recon_sniffer_packet_count(void);
 int recon_deauth_detect_count(void);
@@ -111,6 +115,13 @@ void recon_request_arp_block(const char* victim_ip, const char* victim_mac,
 void recon_stop_arp_block(void);
 bool recon_is_arp_block_active(void);
 
+void recon_request_arp_block_grp(const ArpBlockTarget* targets, int count,
+                                  const char* gateway_ip, const char* gateway_mac);
+void recon_stop_arp_block_grp(void);
+bool recon_is_arp_block_grp_active(void);
+int  recon_arp_block_grp_count(void);
+uint32_t recon_arp_block_grp_tx_count(void);
+
 void recon_request_ip_sniff(const char* target_ip);
 bool recon_is_ip_sniffing(void);
 const char* recon_sniff_target_ip(void);
@@ -154,3 +165,4 @@ bool recon_adsb_has_aircraft(void);
 const AdsbAircraft* recon_get_adsb_aircraft(int idx = 0);
 int recon_get_adsb_aircraft_count(void);
 const char* recon_get_adsb_status(void);
+

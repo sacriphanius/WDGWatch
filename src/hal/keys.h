@@ -115,3 +115,4 @@ const MediaKeyReport KEY_MEDIA_CONSUMER_CONTROL_CONFIGURATION = {0, 64};
 const MediaKeyReport KEY_MEDIA_EMAIL_READER = {0, 128};
 
 #endif
+

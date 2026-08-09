@@ -26,3 +26,4 @@ void haptic_play(uint8_t effect) { play_effect(effect); }
 
 void haptic_set_enabled(bool en) { enabled = en; }
 bool haptic_is_enabled(void)     { return enabled; }
+

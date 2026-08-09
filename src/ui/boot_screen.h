@@ -12,3 +12,4 @@ void boot_screen_hide(void);
 #ifdef __cplusplus
 }
 #endif
+

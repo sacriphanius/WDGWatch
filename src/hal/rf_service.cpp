@@ -246,3 +246,4 @@ static const FreqRange scan_ranges[] = {
 void rf_service_loop(void) {
     (void)tesla_pending;
 }
+
