@@ -28,6 +28,10 @@ void lora_svc_set_ric(uint32_t ric);
 uint32_t lora_svc_get_ric(void);
 void lora_svc_set_freq(float freq_mhz);
 float lora_svc_get_freq(void);
+void lora_svc_set_pocsag_function(uint8_t func);
+uint8_t lora_svc_get_pocsag_function(void);
+void lora_svc_set_pocsag_invert(bool invert);
+bool lora_svc_get_pocsag_invert(void);
 
 void lora_service_init(void);
 void lora_service_loop(void);

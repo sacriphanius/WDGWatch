@@ -1,6 +1,7 @@
 #include <LilyGoLib.h>
 #include <WiFi.h>
 #include <LV_Helper.h>
+#include <Preferences.h>
 #include "config.h"
 #include "app_manager.h"
 #include "ui/watchface.h"
@@ -93,7 +94,11 @@ void setup() {
     time_sync_init(wifi_networks, sizeof(wifi_networks) / sizeof(wifi_networks[0]));
     boot_screen_update_progress("Time sync OK", 35);
 
-    instance.setBrightness(PIPBOY_DEFAULT_BRIGHTNESS);
+    Preferences prefs;
+    prefs.begin("settings", true);
+    uint8_t saved_brightness = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
+    prefs.end();
+    instance.setBrightness(saved_brightness);
 
     pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
 

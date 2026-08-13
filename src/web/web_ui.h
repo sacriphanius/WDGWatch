@@ -650,6 +650,8 @@ async function handleGlobalCLI(cmd, args) {
       out += `  lora setric &lt;ric&gt;          Update POCSAG pager RIC code\n`;
       out += `  lora setfreq &lt;mhz&gt;         Set center carrier frequency\n`;
       out += `  lora setname &lt;name&gt;        Set mesh profile nickname\n`;
+      out += `  lora setfunc &lt;0-3&gt;         Set POCSAG sub-address/function bits (0-3)\n`;
+      out += `  lora setinv &lt;0/1&gt;          Set POCSAG frequency inversion (0:off, 1:on)\n`;
       termPrint(out, 'normal');
       return;
     }
@@ -968,6 +970,16 @@ async function handleMenuCLI(menu, args) {
       let name = subArgs[0];
       await api('/api/cmd', 'POST', {cmd: 'lora_set_name', params: {name: name}});
       termPrint(`LoRa name set to ${name}`, 'success');
+    } else if (sub === 'setfunc') {
+      let func = parseInt(subArgs[0]);
+      if (isNaN(func) || func < 0 || func > 3) { termPrint("Usage: lora setfunc <0-3>", 'error'); return; }
+      await api('/api/cmd', 'POST', {cmd: 'lora_set_pocsag_func', params: {func: func}});
+      termPrint(`POCSAG function bits set to ${func}`, 'success');
+    } else if (sub === 'setinv') {
+      let inv = parseInt(subArgs[0]);
+      if (isNaN(inv) || (inv !== 0 && inv !== 1)) { termPrint("Usage: lora setinv <0/1>", 'error'); return; }
+      await api('/api/cmd', 'POST', {cmd: 'lora_set_pocsag_inv', params: {invert: inv === 1}});
+      termPrint(`POCSAG frequency inversion set to ${inv === 1 ? 'ON' : 'OFF'}`, 'success');
     } else {
       termPrint(`Unknown LoRa command: ${sub}`, 'error');
     }

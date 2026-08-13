@@ -2,7 +2,9 @@
 #include <WiFi.h>
 #include <LilyGoLib.h>
 #include <cstdio>
+#include <Preferences.h>
 #include "../config.h"
+#include "../app_manager.h"
 #include "../hal/haptic.h"
 #include "../hal/sound_settings.h"
 #include "../hal/time_sync.h"
@@ -15,6 +17,7 @@ static lv_obj_t *info_label = nullptr;
 static lv_timer_t *refresh_timer = nullptr;
 static uint32_t last_brightness_change = 0;
 static uint32_t boot_time_ms = 0;
+static uint8_t current_brightness = 128;
 
 #define G   lv_color_hex(PIPBOY_GREEN)
 #define D   lv_color_hex(PIPBOY_GREEN_DIM)
@@ -33,6 +36,7 @@ static void brightness_cb(lv_event_t *e) {
 
     lv_obj_t *slider = (lv_obj_t *)lv_event_get_target(e);
     int val = lv_slider_get_value(slider);
+    current_brightness = val;
     instance.setBrightness(val);
 }
 
@@ -148,20 +152,40 @@ void settings_app_create(lv_obj_t *parent) {
     lv_obj_set_scroll_dir(cont, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(cont, LV_SCROLLBAR_MODE_AUTO);
 
-    lv_obj_t *title = lv_label_create(cont);
-    lv_label_set_text(title, "[ SETTINGS ]");
-    lv_obj_set_style_text_color(title, G, 0);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_22, 0);
-    lv_obj_set_width(title, CW);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_pad_bottom(title, 6, 0);
+    Preferences prefs;
+    prefs.begin("settings", true);
+    current_brightness = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
+    prefs.end();
+
+    lv_obj_t *btn_save = lv_button_create(cont);
+    lv_obj_set_size(btn_save, CW - 10, 40);
+    lv_obj_t *lbl_save = lv_label_create(btn_save);
+    lv_label_set_text(lbl_save, "SAVE & QUIT");
+    lv_obj_set_style_text_color(lbl_save, G, 0);
+    lv_obj_set_style_text_font(lbl_save, &lv_font_montserrat_16, 0);
+    lv_obj_center(lbl_save);
+    lv_obj_set_style_bg_color(btn_save, DK, 0);
+    lv_obj_set_style_border_color(btn_save, G, 0);
+    lv_obj_set_style_border_width(btn_save, 1, 0);
+    lv_obj_set_style_radius(btn_save, 6, 0);
+    lv_obj_add_event_cb(btn_save, [](lv_event_t *e) {
+        (void)e;
+        haptic_click();
+        Preferences p;
+        p.begin("settings", false);
+        p.putUChar("brightness", current_brightness);
+        p.putBool("haptic", haptic_is_enabled());
+        p.end();
+        app_manager_show(APP_WATCHFACE);
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_style_pad_bottom(btn_save, 6, 0);
 
     make_section_label(cont, "BRIGHTNESS", 0, 0);
 
     lv_obj_t *slider = lv_slider_create(cont);
     lv_obj_set_size(slider, CW - 10, 22);
     lv_slider_set_range(slider, 10, 255);
-    lv_slider_set_value(slider, PIPBOY_DEFAULT_BRIGHTNESS, LV_ANIM_OFF);
+    lv_slider_set_value(slider, current_brightness, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(slider, DK, 0);
     lv_obj_set_style_bg_color(slider, G, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, G, LV_PART_KNOB);

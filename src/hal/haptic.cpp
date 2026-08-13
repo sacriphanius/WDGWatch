@@ -1,9 +1,13 @@
 #include "haptic.h"
+#include <Preferences.h>
 
 static bool enabled = true;
 
 void haptic_init(void) {
-    enabled = true;
+    Preferences prefs;
+    prefs.begin("settings", true);
+    enabled = prefs.getBool("haptic", true);
+    prefs.end();
 }
 
 static void play_effect(uint8_t e1, uint8_t e2 = 0, uint8_t e3 = 0) {
@@ -24,6 +28,12 @@ void haptic_error(void)        { play_effect(54); }
 
 void haptic_play(uint8_t effect) { play_effect(effect); }
 
-void haptic_set_enabled(bool en) { enabled = en; }
+void haptic_set_enabled(bool en) {
+    enabled = en;
+    Preferences prefs;
+    prefs.begin("settings", false);
+    prefs.putBool("haptic", en);
+    prefs.end();
+}
 bool haptic_is_enabled(void)     { return enabled; }
 

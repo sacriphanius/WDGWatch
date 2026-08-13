@@ -103,6 +103,8 @@ static bool nodeinfo_needed = false;
 static uint32_t nodeinfo_timer = 0;
 static float custom_freq = 868.00f;
 static uint32_t current_ric = 1234567;
+static uint8_t pocsag_func = 3;
+static bool pocsag_invert = false;
 
 static uint8_t calc_channel_hash(const char *name, const uint8_t *key, size_t key_len) {
     uint8_t h = 0;
@@ -169,6 +171,8 @@ static void load_or_create_keypair(void) {
     Preferences p;
     if (p.begin("lora_svc", false)) {
         current_ric = p.getUInt("ric", 1234567);
+        pocsag_func = p.getUChar("pocsag_func", 3);
+        pocsag_invert = p.getBool("pocsag_inv", false);
         p.end();
     }
     if (keypair_loaded) return;
@@ -832,13 +836,13 @@ void lora_service_loop(void) {
         } else if (current_mode == MODE_POCSAG) {
             PagerClient pager(&radio);
             float freq = custom_freq > 0.0f ? custom_freq : 466.025f;
-            pager.begin(freq, 1200);
+            pager.begin(freq, 1200, pocsag_invert);
 
             char msg_to_send[256];
             snprintf(msg_to_send, sizeof(msg_to_send), "WDGW: %s", pending_msg);
 
             radio.clearPacketReceivedAction();
-            int err = pager.transmit(msg_to_send, current_ric, RADIOLIB_PAGER_ASCII);
+            int err = pager.transmit(msg_to_send, current_ric, RADIOLIB_PAGER_ASCII, pocsag_func);
             Serial.printf("[MC] POCSAG TX: %d\n", err);
 
             store_message("POCSAG", msg_to_send, 0, 0);
@@ -1113,5 +1117,31 @@ void lora_svc_set_freq(float freq_mhz) {
 
 float lora_svc_get_freq(void) {
     return custom_freq;
+}
+
+void lora_svc_set_pocsag_function(uint8_t func) {
+    pocsag_func = func;
+    Preferences prefs;
+    if (prefs.begin("lora_svc", false)) {
+        prefs.putUChar("pocsag_func", func);
+        prefs.end();
+    }
+}
+
+uint8_t lora_svc_get_pocsag_function(void) {
+    return pocsag_func;
+}
+
+void lora_svc_set_pocsag_invert(bool invert) {
+    pocsag_invert = invert;
+    Preferences prefs;
+    if (prefs.begin("lora_svc", false)) {
+        prefs.putBool("pocsag_inv", invert);
+        prefs.end();
+    }
+}
+
+bool lora_svc_get_pocsag_invert(void) {
+    return pocsag_invert;
 }
 

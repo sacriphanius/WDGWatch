@@ -68,6 +68,7 @@ enum AppId {
     APP_PET,
     APP_BOOT,
     APP_CSI_RADAR,
+    APP_RELAX,
     APP_COUNT
 };
 

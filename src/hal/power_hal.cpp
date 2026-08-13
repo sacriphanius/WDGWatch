@@ -40,7 +40,7 @@ void power_hal_check_sleep(void) {
         }
     }
 
-    if (app_manager_current() == APP_RECON) {
+    if (app_manager_current() == APP_RECON || app_manager_current() == APP_RELAX || app_manager_current() == APP_TOOLS) {
         power_hal_reset_activity();
         return;
     }

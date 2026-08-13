@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cmath>
 #include "../config.h"
+#include "../app_manager.h"
 #include "../hal/haptic.h"
 #include "../hal/sound_settings.h"
 #include "app_common.h"
@@ -288,75 +289,84 @@ void tools_app_create(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_set_style_pad_row(scr, 0, 0);
     lv_obj_set_style_pad_column(scr, 0, 0);
-    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_AUTO);
-    lv_obj_add_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(scr, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     const int CW = SA_W;
 
     int y = 0;
-    lv_obj_set_style_pad_bottom(scr, 40, 0);
+    lv_obj_set_style_pad_bottom(scr, 0, 0);
 
     lv_obj_t *title = lv_label_create(scr);
     lv_label_set_text(title, "[ TOOLS ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_22, 0);
     lv_obj_set_pos(title, CW / 2 - 50, y);
-    y += 26;
+    y += 30;
 
-    lv_obj_t *fl_lbl = make_section_label(scr, "FLASHLIGHT & REPELLENT");
+    lv_obj_t *fl_lbl = make_section_label(scr, "LIGHT & REPELLER");
     lv_obj_set_pos(fl_lbl, 0, y);
-    y += 18;
+    y += 24;
 
-    lv_obj_t *fl_btn = make_btn(scr, 0, y, CW / 2 - 5, 44, "LIGHT: OFF", flashlight_cb);
+    lv_obj_t *fl_btn = make_btn(scr, 0, y, CW / 2 - 5, 40, "LIGHT: OFF", flashlight_cb);
     fl_btn_lbl = lv_obj_get_child(fl_btn, 0);
     lv_obj_set_style_text_font(fl_btn_lbl, &lv_font_montserrat_14, 0);
 
-    lv_obj_t *rep_btn = make_btn(scr, CW / 2 + 5, y, CW / 2 - 5, 44, "REPELLER: OFF", repellent_cb);
+    lv_obj_t *rep_btn = make_btn(scr, CW / 2 + 5, y, CW / 2 - 5, 40, "REPELLER: OFF", repellent_cb);
     rep_btn_lbl = lv_obj_get_child(rep_btn, 0);
     lv_obj_set_style_text_font(rep_btn_lbl, &lv_font_montserrat_14, 0);
 
-    y += 50;
+    y += 46;
 
+    // Row 2: Stopwatch (Left) & Relax (Right)
     lv_obj_t *sw_sec = make_section_label(scr, "STOPWATCH");
     lv_obj_set_pos(sw_sec, 0, y);
-    y += 18;
 
     lbl_stopwatch = lv_label_create(scr);
     lv_label_set_text(lbl_stopwatch, "00:00.00");
     lv_obj_set_style_text_color(lbl_stopwatch, G, 0);
-    lv_obj_set_style_text_font(lbl_stopwatch, &lv_font_montserrat_40, 0);
-    lv_obj_set_pos(lbl_stopwatch, 0, y);
-    y += 46;
+    lv_obj_set_style_text_font(lbl_stopwatch, &lv_font_montserrat_28, 0);
+    lv_obj_set_pos(lbl_stopwatch, 0, y + 20);
 
-    lv_obj_t *sw_btn1 = make_btn(scr, 0, y, 140, 44, "START / STOP", stopwatch_cb);
-    lv_obj_t *sw_btn2 = make_btn(scr, 150, y, 100, 44, "RESET", stopwatch_reset_cb);
-    y += 50;
+    lv_obj_t *relax_btn = make_btn(scr, CW / 2 + 5, y, CW / 2 - 5, 86, "RELAX\nBREATHE", [](lv_event_t *e) {
+        (void)e;
+        app_manager_show(APP_RELAX);
+    });
+    lv_obj_t *relax_btn_lbl = lv_obj_get_child(relax_btn, 0);
+    lv_obj_set_style_text_font(relax_btn_lbl, &lv_font_montserrat_14, 0);
 
+    lv_obj_t *sw_btn1 = make_btn(scr, 0, y + 50, 110, 36, "START/STOP", stopwatch_cb);
+    lv_obj_t *sw_btn2 = make_btn(scr, 115, y + 50, 60, 36, "RESET", stopwatch_reset_cb);
+    lv_obj_set_style_text_font(lv_obj_get_child(sw_btn1, 0), &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(sw_btn2, 0), &lv_font_montserrat_12, 0);
+
+    y += 94;
+
+    // Row 3: Countdown Timer
     lv_obj_t *ct_sec = make_section_label(scr, "COUNTDOWN TIMER");
     lv_obj_set_pos(ct_sec, 0, y);
-    y += 18;
-
-    lv_obj_t *preset_btn = make_btn(scr, 0, y, 120, 44, "SET TIME", ct_preset_cb);
-    y += 50;
 
     lbl_timer = lv_label_create(scr);
     lv_obj_set_style_text_color(lbl_timer, G, 0);
-    lv_obj_set_style_text_font(lbl_timer, &lv_font_montserrat_40, 0);
-    lv_obj_set_pos(lbl_timer, 0, y);
+    lv_obj_set_style_text_font(lbl_timer, &lv_font_montserrat_28, 0);
+    lv_obj_set_pos(lbl_timer, 0, y + 20);
     ct_update_preset_label();
-    y += 46;
 
     lbl_timer_status = lv_label_create(scr);
     lv_label_set_text(lbl_timer_status, "");
     lv_obj_set_style_text_color(lbl_timer_status, D, 0);
-    lv_obj_set_style_text_font(lbl_timer_status, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(lbl_timer_status, 0, y);
-    y += 18;
+    lv_obj_set_style_text_font(lbl_timer_status, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(lbl_timer_status, CW / 2 + 5, y + 20);
 
-    btn_timer_start = make_btn(scr, 0, y, 140, 44, "START / STOP", ct_start_cb);
-    btn_timer_reset = make_btn(scr, 150, y, 100, 44, "RESET", ct_reset_cb);
-    y += 50;
+    lv_obj_t *preset_btn = make_btn(scr, 0, y + 50, 110, 36, "SET TIME", ct_preset_cb);
+    btn_timer_start = make_btn(scr, 115, y + 50, 130, 36, "START/STOP", ct_start_cb);
+    btn_timer_reset = make_btn(scr, 250, y + 50, 110, 36, "RESET", ct_reset_cb);
+
+    lv_obj_set_style_text_font(lv_obj_get_child(preset_btn, 0), &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_timer_start, 0), &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_timer_reset, 0), &lv_font_montserrat_12, 0);
+
+    y += 94;
 
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);

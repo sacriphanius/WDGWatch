@@ -13,6 +13,7 @@
 #include "apps/pet_app.h"
 #include "apps/settings_app.h"
 #include "apps/tools_app.h"
+#include "apps/relax_app.h"
 #include "apps/audio_app.h"
 #include "apps/csi_radar_app.h"
 #include "hal/rf_service.h"
@@ -62,6 +63,7 @@ static void destroy_current_app_logic(void) {
         case APP_TOOLS:    tools_app_destroy(); break;
         case APP_AUDIO:    audio_app_destroy(); break;
         case APP_CSI_RADAR: csi_radar_app_destroy(); break;
+        case APP_RELAX:    relax_app_destroy(); break;
         default: break;
     }
 }
@@ -327,16 +329,19 @@ void app_manager_show(AppId app) {
                 case APP_TOOLS:    tools_app_create(scr_app); break;
                 case APP_AUDIO:    audio_app_create(scr_app); break;
                 case APP_CSI_RADAR: csi_radar_app_create(scr_app); break;
+                case APP_RELAX:    relax_app_create(scr_app); break;
                 default: break;
             }
 
-            lv_obj_add_event_cb(scr_app, [](lv_event_t *e) {
-                if (current_app == APP_BOOT) return;
-                lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
-                if (dir == LV_DIR_RIGHT || dir == LV_DIR_BOTTOM) {
-                    app_manager_back();
-                }
-            }, LV_EVENT_GESTURE, nullptr);
+            if (app != APP_SETTINGS) {
+                lv_obj_add_event_cb(scr_app, [](lv_event_t *e) {
+                    if (current_app == APP_BOOT) return;
+                    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+                    if (dir == LV_DIR_RIGHT || dir == LV_DIR_BOTTOM) {
+                        app_manager_back();
+                    }
+                }, LV_EVENT_GESTURE, nullptr);
+            }
 
             lv_screen_load(scr_app);
             current_app = app;

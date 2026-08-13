@@ -170,6 +170,16 @@ static char* cmd_lora_set_name(const char *name) {
     return strdup("{\"ok\":true,\"msg\":\"node name updated\"}");
 }
 
+static char* cmd_lora_set_pocsag_func(uint8_t func) {
+    lora_svc_set_pocsag_function(func);
+    return strdup("{\"ok\":true,\"msg\":\"pocsag function bits updated\"}");
+}
+
+static char* cmd_lora_set_pocsag_inv(bool invert) {
+    lora_svc_set_pocsag_invert(invert);
+    return strdup("{\"ok\":true,\"msg\":\"pocsag frequency inversion updated\"}");
+}
+
 static char* cmd_nfc_emulate(void) {
     nfc_svc_request_emulate();
     return strdup("{\"ok\":true,\"msg\":\"emulation status toggled\"}");
@@ -815,6 +825,8 @@ char* api_handle_command(const char *json_cmd) {
     if (strcmp(cmd, "lora_set_ric") == 0) return cmd_lora_set_ric(doc["params"]["ric"] | 1234567);
     if (strcmp(cmd, "lora_set_freq") == 0) return cmd_lora_set_freq(doc["params"]["freq"] | 868.0f);
     if (strcmp(cmd, "lora_set_name") == 0) return cmd_lora_set_name(doc["params"]["name"] | "");
+    if (strcmp(cmd, "lora_set_pocsag_func") == 0) return cmd_lora_set_pocsag_func(doc["params"]["func"] | 3);
+    if (strcmp(cmd, "lora_set_pocsag_inv") == 0) return cmd_lora_set_pocsag_inv(doc["params"]["invert"] | false);
 
     if (strcmp(cmd, "recon_wifi") == 0)   return cmd_recon_wifi();
     if (strcmp(cmd, "recon_ble") == 0)    return cmd_recon_ble(doc["params"]["duration"] | 10);

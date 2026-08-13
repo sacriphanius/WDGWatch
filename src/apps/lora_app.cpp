@@ -70,6 +70,8 @@ static lv_obj_t *opt_container = nullptr;
 static LoraMode popup_selected_mode = MODE_POCSAG;
 static float popup_selected_freq = 466.0250f;
 static uint32_t popup_selected_ric = 1234567;
+static uint8_t popup_selected_func = 3;
+static bool popup_selected_invert = false;
 
 static float pocsag_freqs[] = {
     466.0250f,
@@ -155,6 +157,24 @@ static void freq_next_cb(lv_event_t *e) {
     refresh_popup_opts();
 }
 
+static void func_prev_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    popup_selected_func = (popup_selected_func - 1 + 4) % 4;
+    refresh_popup_opts();
+}
+
+static void func_next_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    popup_selected_func = (popup_selected_func + 1) % 4;
+    refresh_popup_opts();
+}
+
+static void invert_toggle_cb(lv_event_t *e) {
+    (void)e; haptic_click();
+    popup_selected_invert = !popup_selected_invert;
+    refresh_popup_opts();
+}
+
 static void style_keyboard_pipboy(lv_obj_t *kb, lv_obj_t *ta);
 
 static void ric_kb_event_cb(lv_event_t *e) {
@@ -193,6 +213,13 @@ static void ric_click_cb(lv_event_t *e) {
 static void refresh_popup_opts(void) {
     if (!opt_container) return;
     lv_obj_clean(opt_container);
+
+    if (popup_selected_mode == MODE_POCSAG) {
+        lv_obj_add_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(opt_container, LV_DIR_VER);
+    } else {
+        lv_obj_clear_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
+    }
 
     int y = 5;
     if (popup_selected_mode == MODE_POCSAG) {
@@ -261,12 +288,81 @@ static void refresh_popup_opts(void) {
     lv_label_set_text(lbl_next, ">");
     lv_obj_set_style_text_color(lbl_next, G, 0);
     lv_obj_center(lbl_next);
+
+    if (popup_selected_mode == MODE_POCSAG) {
+        y += 48;
+        lv_obj_t *lbl_func_title = lv_label_create(opt_container);
+        lv_label_set_text(lbl_func_title, "POCSAG FUNCTION BITS:");
+        lv_obj_set_style_text_color(lbl_func_title, G, 0);
+        lv_obj_set_style_text_font(lbl_func_title, &lv_font_montserrat_14, 0);
+        lv_obj_align(lbl_func_title, LV_ALIGN_TOP_MID, 0, y);
+
+        y += 24;
+        lv_obj_t *btn_func_prev = lv_button_create(opt_container);
+        lv_obj_set_size(btn_func_prev, 44, 44);
+        lv_obj_align(btn_func_prev, LV_ALIGN_TOP_MID, -110, y);
+        lv_obj_set_style_bg_color(btn_func_prev, BG, 0);
+        lv_obj_set_style_border_color(btn_func_prev, G, 0);
+        lv_obj_set_style_border_width(btn_func_prev, 1, 0);
+        lv_obj_set_style_radius(btn_func_prev, 8, 0);
+        lv_obj_add_event_cb(btn_func_prev, func_prev_cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *lbl_func_prev = lv_label_create(btn_func_prev);
+        lv_label_set_text(lbl_func_prev, "<");
+        lv_obj_set_style_text_color(lbl_func_prev, G, 0);
+        lv_obj_center(lbl_func_prev);
+
+        lv_obj_t *lbl_func_val = lv_label_create(opt_container);
+        char func_buf[32];
+        const char *bin_strs[] = {"00", "01", "10", "11"};
+        snprintf(func_buf, sizeof(func_buf), "Func %d (0b%s)", popup_selected_func + 1, bin_strs[popup_selected_func]);
+        lv_label_set_text(lbl_func_val, func_buf);
+        lv_obj_set_style_text_color(lbl_func_val, G, 0);
+        lv_obj_set_style_text_font(lbl_func_val, &lv_font_montserrat_16, 0);
+        lv_obj_align(lbl_func_val, LV_ALIGN_TOP_MID, 0, y + 12);
+
+        lv_obj_t *btn_func_next = lv_button_create(opt_container);
+        lv_obj_set_size(btn_func_next, 44, 44);
+        lv_obj_align(btn_func_next, LV_ALIGN_TOP_MID, 110, y);
+        lv_obj_set_style_bg_color(btn_func_next, BG, 0);
+        lv_obj_set_style_border_color(btn_func_next, G, 0);
+        lv_obj_set_style_border_width(btn_func_next, 1, 0);
+        lv_obj_set_style_radius(btn_func_next, 8, 0);
+        lv_obj_add_event_cb(btn_func_next, func_next_cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *lbl_func_next = lv_label_create(btn_func_next);
+        lv_label_set_text(lbl_func_next, ">");
+        lv_obj_set_style_text_color(lbl_func_next, G, 0);
+        lv_obj_center(lbl_func_next);
+
+        y += 48;
+        lv_obj_t *lbl_inv_title = lv_label_create(opt_container);
+        lv_label_set_text(lbl_inv_title, "FREQUENCY INVERSION:");
+        lv_obj_set_style_text_color(lbl_inv_title, G, 0);
+        lv_obj_set_style_text_font(lbl_inv_title, &lv_font_montserrat_14, 0);
+        lv_obj_align(lbl_inv_title, LV_ALIGN_TOP_MID, 0, y);
+
+        y += 24;
+        lv_obj_t *btn_inv = lv_button_create(opt_container);
+        lv_obj_set_size(btn_inv, 200, 42);
+        lv_obj_align(btn_inv, LV_ALIGN_TOP_MID, 0, y);
+        lv_obj_set_style_bg_color(btn_inv, BG, 0);
+        lv_obj_set_style_border_color(btn_inv, G, 0);
+        lv_obj_set_style_border_width(btn_inv, 1, 0);
+        lv_obj_set_style_radius(btn_inv, 8, 0);
+        lv_obj_add_event_cb(btn_inv, invert_toggle_cb, LV_EVENT_CLICKED, nullptr);
+
+        lv_obj_t *lbl_inv_val = lv_label_create(btn_inv);
+        lv_label_set_text(lbl_inv_val, popup_selected_invert ? "INVERTED (ON)" : "NORMAL (OFF)");
+        lv_obj_set_style_text_color(lbl_inv_val, G, 0);
+        lv_obj_center(lbl_inv_val);
+    }
 }
 
 static void save_and_start_cb(lv_event_t *e) {
     (void)e; haptic_click();
     lora_svc_set_ric(popup_selected_ric);
     lora_svc_set_freq(popup_selected_freq);
+    lora_svc_set_pocsag_function(popup_selected_func);
+    lora_svc_set_pocsag_invert(popup_selected_invert);
     lora_svc_start(popup_selected_mode);
 
     if (popup_win) {
@@ -323,15 +419,21 @@ static void toggle_other_devices_cb(lv_event_t *e) {
             }
             popup_selected_freq = pocsag_freqs[pocsag_freq_idx];
             popup_selected_ric = lora_svc_get_ric();
+            popup_selected_func = lora_svc_get_pocsag_function();
+            popup_selected_invert = lora_svc_get_pocsag_invert();
         } else {
             popup_selected_mode = MODE_POCSAG;
             popup_selected_freq = pocsag_freqs[pocsag_freq_idx];
             popup_selected_ric = lora_svc_get_ric();
+            popup_selected_func = lora_svc_get_pocsag_function();
+            popup_selected_invert = lora_svc_get_pocsag_invert();
         }
     } else {
         popup_selected_mode = MODE_POCSAG;
         popup_selected_freq = pocsag_freqs[pocsag_freq_idx];
         popup_selected_ric = lora_svc_get_ric();
+        popup_selected_func = lora_svc_get_pocsag_function();
+        popup_selected_invert = lora_svc_get_pocsag_invert();
     }
 
     popup_win = lv_obj_create(scr);
@@ -395,7 +497,12 @@ static void toggle_other_devices_cb(lv_event_t *e) {
     lv_obj_align(opt_container, LV_ALIGN_TOP_MID, 0, 95);
     lv_obj_set_style_bg_opa(opt_container, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(opt_container, 0, 0);
-    lv_obj_clear_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
+    if (popup_selected_mode == MODE_POCSAG) {
+        lv_obj_add_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(opt_container, LV_DIR_VER);
+    } else {
+        lv_obj_clear_flag(opt_container, LV_OBJ_FLAG_SCROLLABLE);
+    }
 
     lv_obj_t *btn_start = lv_button_create(popup_win);
     lv_obj_set_size(btn_start, 150, 44);
