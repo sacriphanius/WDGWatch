@@ -318,7 +318,7 @@ void tools_app_create(lv_obj_t *parent) {
 
     y += 46;
 
-    // Row 2: Stopwatch (Left) & Relax (Right)
+    
     lv_obj_t *sw_sec = make_section_label(scr, "STOPWATCH");
     lv_obj_set_pos(sw_sec, 0, y);
 
@@ -342,7 +342,7 @@ void tools_app_create(lv_obj_t *parent) {
 
     y += 94;
 
-    // Row 3: Countdown Timer
+    
     lv_obj_t *ct_sec = make_section_label(scr, "COUNTDOWN TIMER");
     lv_obj_set_pos(ct_sec, 0, y);
 
@@ -368,7 +368,7 @@ void tools_app_create(lv_obj_t *parent) {
 
     y += 94;
 
-    // Row 4: QR Generator
+    
     lv_obj_t *qr_sec = make_section_label(scr, "QR TRANSMITTER");
     lv_obj_set_pos(qr_sec, 0, y);
     lv_obj_t *qr_btn = make_btn(scr, 0, y + 20, CW, 36, "LAUNCH QR GENERATOR", [](lv_event_t *e) {

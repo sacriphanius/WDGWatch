@@ -522,7 +522,7 @@ function getNeofetchHTML(r) {
   let info = `
     <b><span style="color:#00e5ff;font-size:13px;">root@scr-terminal</span></b><br>
     <span style="color:#007280;">----------------</span><br>
-    <span style="color:#ffaa00;">OS:</span> WDGWatch ${r.fw || 'v2.6.3'}<br>
+    <span style="color:#ffaa00;">OS:</span> WDGWatch v2.6.6<br>
     <span style="color:#ffaa00;">Kernel:</span> PipBoy-3000<br>
     <span style="color:#ffaa00;">Uptime:</span> ${upStr}<br>
     <span style="color:#ffaa00;">Battery:</span> ${r.bat}% (${r.charging ? 'Charging' : 'Discharging'})<br>

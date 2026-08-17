@@ -6,4 +6,3 @@ void nfc_app_update(void);
 void nfc_app_destroy(void);
 void nfc_app_set_initial_tab(int tab_idx);
 
-

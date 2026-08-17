@@ -17,7 +17,6 @@ void nfc_svc_request_load_from_sd(void);
 void nfc_svc_add_ndef_tag(const char* name, const char* ndef_text);
 void nfc_svc_set_selected(int idx);
 
-
 bool nfc_svc_is_scanning(void);
 bool nfc_svc_is_emulating(void);
 bool nfc_svc_is_dict_attacking(void);

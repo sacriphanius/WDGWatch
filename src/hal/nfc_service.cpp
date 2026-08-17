@@ -768,4 +768,3 @@ void nfc_svc_set_selected(int idx) {
     }
 }
 
-

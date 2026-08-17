@@ -10,7 +10,6 @@
 #include "nfc_app.h"
 #include "app_common.h"
 
-// Colors matching the Pip-Boy aesthetic
 #define G  lv_color_hex(PIPBOY_GREEN)
 #define D  lv_color_hex(PIPBOY_GREEN_DIM)
 #define BG lv_color_hex(PIPBOY_BG)
@@ -20,21 +19,17 @@ static lv_obj_t *view_input = nullptr;
 static lv_obj_t *view_qr = nullptr;
 static lv_obj_t *view_history = nullptr;
 
-// Input view elements
 static lv_obj_t *ta_input = nullptr;
 static lv_obj_t *kb_input = nullptr;
 
-// QR view elements
 static lv_obj_t *qr_container = nullptr;
 static lv_obj_t *qr_code_obj = nullptr;
 static lv_obj_t *lbl_status = nullptr;
 static bool high_contrast_mode = false;
 static String current_text = "";
 
-// History view elements
 static lv_obj_t *list_history = nullptr;
 
-// Forward declarations
 static void show_input_view(void);
 static void show_qr_view(void);
 static void show_history_view(void);
@@ -138,7 +133,7 @@ static void show_input_view(void) {
     if (view_history) { lv_obj_delete(view_history); view_history = nullptr; }
     if (view_input) return;
 
-    // Restore brightness
+    
     Preferences prefs;
     prefs.begin("settings", true);
     uint8_t restore_val = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
@@ -163,7 +158,7 @@ static void show_input_view(void) {
     lv_obj_align(ta_input, LV_ALIGN_TOP_MID, 0, 25);
     lv_textarea_set_text(ta_input, current_text.c_str());
 
-    // Presets Row
+    
     int btn_w = 85;
     int btn_h = 32;
     int gap = 6;
@@ -196,7 +191,7 @@ static void show_input_view(void) {
         show_history_view();
     });
 
-    // Keyboard
+    
     kb_input = lv_keyboard_create(view_input);
     lv_keyboard_set_textarea(kb_input, ta_input);
     lv_obj_set_size(kb_input, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, 220);
@@ -265,7 +260,7 @@ static void nfc_share_btn_cb(lv_event_t *e) {
         nfc_svc_request_emulate();
     }
 
-    nfc_app_set_initial_tab(2); // index 2 is EMUL tab
+    nfc_app_set_initial_tab(2); 
     app_manager_show(APP_NFC);
 }
 

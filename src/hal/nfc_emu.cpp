@@ -118,9 +118,9 @@ static bool startType4Discovery() {
     params.notifyCb = nullptr;
     params.lmConfigPA.nfcidLen = (emulatedUidLength == 4U) ? RFAL_LM_NFCID_LEN_04 : RFAL_LM_NFCID_LEN_07;
     memcpy(params.lmConfigPA.nfcid, emulatedUid, emulatedUidLength);
-    params.lmConfigPA.SENS_RES[0] = (emulatedUidLength == 4U) ? 0x04U : 0x44U;
-    params.lmConfigPA.SENS_RES[1] = 0x00U;
-    params.lmConfigPA.SEL_RES = 0x20U;
+    params.lmConfigPA.SENS_RES[0] = emulatedAtqa[0];
+    params.lmConfigPA.SENS_RES[1] = emulatedAtqa[1];
+    params.lmConfigPA.SEL_RES = emulatedSak;
 
     type4RxData = nullptr;
     type4RxLength = nullptr;
@@ -215,26 +215,34 @@ static void serviceType4Emulator() {
 }
 }
 
-bool nfc_emu_start(const uint8_t *uid, uint8_t uid_len, const char *ndef_text) {
+bool nfc_emu_start(const uint8_t *uid, uint8_t uid_len, const char *ndef_text, uint8_t sak, const uint8_t *atqa) {
     if (uid == nullptr || (uid_len != 4 && uid_len != 7)) return false;
 
     installDeferredIrqHandler();
 
     memcpy(emulatedUid, uid, uid_len);
     emulatedUidLength = uid_len;
-    emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
-    emulatedAtqa[1] = 0x00U;
-    emulatedSak = 0x00U;
+    emulatedSak = sak;
+    if (atqa != nullptr) {
+        emulatedAtqa[0] = atqa[0];
+        emulatedAtqa[1] = atqa[1];
+    } else {
+        emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
+        emulatedAtqa[1] = 0x00U;
+    }
 
     type2Tag.begin(uid, ndef_text ? ndef_text : "WDGWatch NFC");
 
     Serial.printf("[NFC-EMU] Starting Type-2 NDEF emulation for UID %02X:%02X:%02X:%02X\n",
                   uid[0], uid[1], uid[2], uid[3]);
 
-    return startType2ListenMode();
+    instance.lockSPI(portMAX_DELAY);
+    bool ret = startType2ListenMode();
+    instance.unlockSPI();
+    return ret;
 }
 
-bool nfc_emu_start_raw(const uint8_t *uid, uint8_t uid_len, const uint8_t *memory, size_t memory_len) {
+bool nfc_emu_start_raw(const uint8_t *uid, uint8_t uid_len, const uint8_t *memory, size_t memory_len, uint8_t sak, const uint8_t *atqa) {
     if (uid == nullptr || (uid_len != 4 && uid_len != 7) || !type2Tag.beginRaw(memory, memory_len)) {
         return false;
     }
@@ -243,17 +251,25 @@ bool nfc_emu_start_raw(const uint8_t *uid, uint8_t uid_len, const uint8_t *memor
 
     memcpy(emulatedUid, uid, uid_len);
     emulatedUidLength = uid_len;
-    emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
-    emulatedAtqa[1] = 0x00U;
-    emulatedSak = 0x00U;
+    emulatedSak = sak;
+    if (atqa != nullptr) {
+        emulatedAtqa[0] = atqa[0];
+        emulatedAtqa[1] = atqa[1];
+    } else {
+        emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
+        emulatedAtqa[1] = 0x00U;
+    }
 
     Serial.printf("[NFC-EMU] Starting Raw Tag Replay for UID %02X:%02X:%02X:%02X\n",
                   uid[0], uid[1], uid[2], uid[3]);
 
-    return startType2ListenMode();
+    instance.lockSPI(portMAX_DELAY);
+    bool ret = startType2ListenMode();
+    instance.unlockSPI();
+    return ret;
 }
 
-bool nfc_emu_start_type4(const uint8_t *uid, uint8_t uid_len, const uint8_t *ndef_msg, size_t ndef_len) {
+bool nfc_emu_start_type4(const uint8_t *uid, uint8_t uid_len, const uint8_t *ndef_msg, size_t ndef_len, uint8_t sak, const uint8_t *atqa) {
     if (uid == nullptr || (uid_len != 4 && uid_len != 7) || !type4Tag.beginFromNdef(ndef_msg, ndef_len)) {
         return false;
     }
@@ -262,18 +278,32 @@ bool nfc_emu_start_type4(const uint8_t *uid, uint8_t uid_len, const uint8_t *nde
 
     memcpy(emulatedUid, uid, uid_len);
     emulatedUidLength = uid_len;
+    emulatedSak = sak;
+    if (atqa != nullptr) {
+        emulatedAtqa[0] = atqa[0];
+        emulatedAtqa[1] = atqa[1];
+    } else {
+        emulatedAtqa[0] = (uid_len == 4U) ? 0x04U : 0x44U;
+        emulatedAtqa[1] = 0x00U;
+    }
 
     Serial.printf("[NFC-EMU] Starting Type-4 ISO-DEP Emulation for UID %02X:%02X:%02X:%02X\n",
                   uid[0], uid[1], uid[2], uid[3]);
 
-    return startType4Discovery();
+    instance.lockSPI(portMAX_DELAY);
+    bool ret = startType4Discovery();
+    instance.unlockSPI();
+    return ret;
 }
 
 bool nfc_emu_loop(void) {
     if (!emuActive) return false;
 
+    instance.lockSPI(portMAX_DELAY);
+
     if (currentEmuMode == EmuType::TYPE4_NDEF) {
         serviceType4Emulator();
+        instance.unlockSPI();
         return true;
     }
 
@@ -284,16 +314,21 @@ bool nfc_emu_loop(void) {
 
     if (transceiveActive) {
         ReturnCode lastError = rf->RfalRfST25R3916Class::rfalGetTransceiveStatus();
-        if (lastError == ST_ERR_BUSY) return true;
+        if (lastError == ST_ERR_BUSY) {
+            instance.unlockSPI();
+            return true;
+        }
 
         transceiveActive = false;
         if (lastError != ST_ERR_NONE || receiveLengthBits == 0) {
             finishReaderSession(lastError);
+            instance.unlockSPI();
             return true;
         }
 
         const size_t commandLength = (receiveLengthBits + 7U) / 8U;
         startType2Response(commandLength);
+        instance.unlockSPI();
         return true;
     }
 
@@ -306,6 +341,7 @@ bool nfc_emu_loop(void) {
         emuActive = false;
         Serial.println("[NFC-EMU] Listen worker returned NOT_INIT - restarting");
         startType2ListenMode();
+        instance.unlockSPI();
         return false;
     }
 
@@ -314,11 +350,13 @@ bool nfc_emu_loop(void) {
         startType2Response(commandLength);
     }
 
+    instance.unlockSPI();
     return true;
 }
 
 void nfc_emu_stop(void) {
     if (emuActive) {
+        instance.lockSPI(portMAX_DELAY);
         detachInterrupt(NFC_INT);
         if (currentEmuMode == EmuType::TYPE2_REPLAY) {
             nfcRadio()->RfalRfST25R3916Class::rfalListenStop();
@@ -330,6 +368,7 @@ void nfc_emu_stop(void) {
         type4ExchangeActive = false;
         type4ResponsePending = false;
         type4SessionActive = false;
+        instance.unlockSPI();
         Serial.println("[NFC-EMU] Emulation stopped.");
     }
 }

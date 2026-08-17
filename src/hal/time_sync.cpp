@@ -420,4 +420,3 @@ void time_sync_force_retry(void) {
     time_sync_load_networks();
     if (!dynamic_networks.empty()) try_next_network();
 }
-

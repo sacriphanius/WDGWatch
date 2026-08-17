@@ -46,23 +46,11 @@ void setup() {
     Serial.setTxTimeoutMs(0);
 #endif
     Serial.println("\n=================================");
-    Serial.println("  WDGWatch (PipBoy-3000) " FW_VERSION_FULL);
+    Serial.println("  WDGWatch (PipBoy-3000) v2.6.6");
     Serial.println("  T-Watch Ultra | ESP32-S3");
     Serial.println("=================================\n");
 
-#ifdef M5LAUNCHER_BUILD
-    // M5Launcher supplies its own bootloader + partition table and boots this
-    // app image from an OTA slot. That table may not contain the internal
-    // "ffat" FAT partition LilyGoLib expects; its FFat init (setupMSC) hangs
-    // forever in a while(1) loop if it can neither mount nor format it. Skip
-    // internal-FATFS init (NO_INIT_FATFS) so we boot reliably under M5Launcher.
-    // User data lives on the physical microSD (SD), which is mounted separately
-    // by installSD() and is unaffected by the launcher's flash partitioning.
-    Serial.println("[FS] M5Launcher build: skipping internal FATFS init");
-    instance.begin(NO_INIT_FATFS);
-#else
     instance.begin();
-#endif
 
     instance.powerControl(POWER_GPS, false);
     instance.powerControl(POWER_RADIO, false);

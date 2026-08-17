@@ -254,6 +254,7 @@ void gps_app_set_enabled(bool enabled) {
     gps_enabled = enabled;
     instance.powerControl(POWER_GPS, gps_enabled);
     if (gps_enabled) {
+        delay(500); 
         instance.gps.init(&Serial1);
         Serial.println("[GPS] Powered ON & Initialized");
     } else {

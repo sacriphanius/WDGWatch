@@ -142,6 +142,7 @@ void power_hal_light_sleep(void) {
 
     if (gps_app_is_enabled()) {
         instance.powerControl(POWER_GPS, true);
+        delay(500); 
         instance.gps.init(&Serial1);
     }
 

@@ -1,4 +1,5 @@
 #include "nfc_hal.h"
+#include <LilyGoLib.h>
 
 #if defined(ARDUINO) && defined(USING_ST25R3916)
 
@@ -39,7 +40,9 @@ static void nfcIrqTask(void *) {
         uint8_t drainCount = 0;
         do {
             nfcIrqPending = false;
+            instance.lockSPI(portMAX_DELAY);
             deferredIrqRadio()->serviceDeferredIrq();
+            instance.unlockSPI();
             ++nfcIrqServices;
             ++drainCount;
         } while ((nfcIrqPending || digitalRead(NFC_INT) == HIGH) &&
@@ -87,7 +90,9 @@ void nfcServiceDeferredIrq() {
 
     if (nfcIrqPending || digitalRead(NFC_INT) == HIGH) {
         nfcIrqPending = false;
+        instance.lockSPI(portMAX_DELAY);
         deferredIrqRadio()->serviceDeferredIrq();
+        instance.unlockSPI();
         ++nfcIrqServices;
     }
 }
@@ -217,6 +222,8 @@ void loopNFCReader()
 
     nfcServiceDeferredIrq();
 
+    instance.lockSPI(portMAX_DELAY);
+
 #if POLLING
     NFCReader.rfalNfcWorker();
 #else
@@ -237,6 +244,7 @@ void loopNFCReader()
                      (NFCReader.rfalNfcaPollerSelect(nfcDev->dev.nfca.nfcId1, nfcDev->dev.nfca.nfcId1Len, &selRes) != ST_ERR_NONE))) {
                 state = ST_POLLING;
                 Serial.println("Start discovery");
+                instance.unlockSPI();
                 return ;
             }
             if (millis() > interval) {
@@ -247,6 +255,7 @@ void loopNFCReader()
         } else if (err == ST_ERR_TIMEOUT) {
             state = ST_POLLING;
             Serial.println("Start discovery");
+            instance.unlockSPI();
             return ;
         }
     }
@@ -255,6 +264,8 @@ void loopNFCReader()
         break;
     }
 #endif
+
+    instance.unlockSPI();
 }
 
 static ReturnCode ndefBufferPrint(const char *prefix, const ndefConstBuffer *bufString, const char *suffix)
@@ -509,18 +520,22 @@ bool beginNFC(notify_callback_t notify_cb, ndef_event_callback_t event_cb)
     discover_params.totalDuration = 1000U;
     discover_params.wakeupEnabled = false;
     Serial.print("Starting discovery ");
+
+    instance.lockSPI(portMAX_DELAY);
     NFCReader.rfalNfcInitialize();
 
     installDeferredIrqHandler();
 
     if (NFCReader.rfalNfcDiscover(&discover_params) != ST_ERR_NONE) {
         Serial.println("failed!");
+        instance.unlockSPI();
         return false;
     }
     Serial.println("success.");
     state = ST_POLLING;
     _nfc_running = true;
     NFCReader.rfalNfcDeactivate(true);
+    instance.unlockSPI();
     return true;
 }
 
@@ -528,7 +543,9 @@ void deinitNFC()
 {
     detachInterrupt(NFC_INT);
     nfcIrqPending = false;
+    instance.lockSPI(portMAX_DELAY);
     NFCReader.rfalNfcDeactivate(false);
+    instance.unlockSPI();
     _nfc_running = false;
 }
 

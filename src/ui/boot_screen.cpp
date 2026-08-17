@@ -63,7 +63,7 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, 0, 18);
 
     lv_obj_t *lbl_ver = lv_label_create(boot_scr);
-    lv_label_set_text(lbl_ver, "WDGWatch " FW_VERSION_FULL "  |  T-Watch Ultra");
+    lv_label_set_text(lbl_ver, "WDGWatch v2.6.6  |  T-Watch Ultra");
     lv_obj_set_style_text_color(lbl_ver, CLR_DIM, 0);
     lv_obj_set_style_text_font(lbl_ver, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_ver, LV_ALIGN_TOP_MID, 0, 57);

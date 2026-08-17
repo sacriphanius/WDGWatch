@@ -238,6 +238,29 @@ A sports-inspired digital watchface layout:
 *   **Integrated Shortcuts:** Embedded touch controls to launch the Stopwatch and Alarm applications directly from the watch face.
 *   **Dynamic Alarm Status:** The alarm button border colors change dynamically based on active/inactive alarm status.
 
+### 20. 🧘 Relaxation Breathing Assistant
+Helps reduce stress and improve focus through guide-led deep breathing modes:
+*   **Three Classic Modes:** Supports **Box Breathing** (4s inhale, 4s hold, 4s exhale, 4s hold), **Sleep Breathing (4-7-8)** (4s inhale, 7s hold, 8s exhale), and **Equal Breathing** (5s inhale, 5s exhale).
+*   **Dynamic Visual Guide:** Displays a pulsing centered breathing dot that dynamically expands during inhalation, holds size, and contracts during exhalation, styled with the active theme colors.
+*   **Haptic Cues & Interactive UI:** Tap the **MODE** button to cycle breathing patterns, with real-time countdown timer display.
+
+### 21. ⚙️ System Settings & Preferences Management
+A dedicated configuration manager for watch behavior and hardware control:
+*   **Persistent Configuration:** Commits changes to NVS flash memory using the ESP32 Preferences library (automatically loaded on boot).
+*   **System Calibrations:** Direct sliders for AMOLED brightness (10-255) and speaker volume (0-100), along with a toggle for haptic feedback.
+*   **Time & Date Calibration:** Manual timezone offset adjustments (+1/-1 Hour) to sync the system clock in real-time.
+*   **Multi-Color Palette Theme Switcher:** Instantly switches between 5 retro-cybernetic themes (Cyan, Green, Amber, Red, Blue) using LVGL styling, without requiring a device reboot.
+*   **Save & Quit Mechanism:** Touch gestures are disabled on the Settings screen to prevent accidental exits. Users must tap the dedicated "SAVE & QUIT" button to store settings to NVS and return to the main watchface.
+*   **Hardware Telemetry Panel:** Real-time monitoring of free RAM (Heap), PSRAM utilization, battery voltage (V) and percentage (%), and system uptime.
+
+### 22. 📷 QR Code Generator
+A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC deep-link capability:
+*   **Instant QR Rendering:** Type any text or URL using the built-in Pip-Boy styled virtual keyboard and instantly generate a live QR code rendered directly on the AMOLED display.
+*   **SD Card Persistence:** Generated QR payloads are automatically saved to the `/qr/` directory on the SD card as sequentially numbered `.txt` files (`qr_1.txt`, `qr_2.txt`, …) for later recall.
+*   **QR History Browser:** A dedicated history view lists all previously saved QR entries loaded from the SD card, allowing one-tap re-generation of any past QR code without re-typing.
+*   **NFC Deep-Link (QR → NFC Emulation):** Tapping the **NFC** button on the QR view instantly injects the current QR payload as a live NDEF tag via `nfc_svc_add_ndef_tag` and deep-links directly into the NFC Emulation screen — enabling rapid contactless sharing of any QR content without additional configuration.
+*   **Theme-Aware Rendering:** QR module colors dynamically follow the active Pip-Boy theme (dark/light cell colors match the global color palette).
+
 ---
 
 ## 📊 Feature Matrix (English)
@@ -283,6 +306,9 @@ A sports-inspired digital watchface layout:
 | ⚔️ **ARP MitM Poisoner** | 🟢 Yes | 🔴 No | — | Active Spoofing |
 | 👥 **Group Block MITM Engine** | 🟢 Yes | 🔴 No | — | Batch Client Block |
 | 🏃‍♂️ **Striker Watchface** | 🟢 Yes | 🔴 No | — | Digital Sports |
+| 🧘 **Relaxation Breathing Assistant** | 🟢 Yes | 🔴 No | — | Stable |
+| ⚙️ **System Settings & Info** | 🟢 Yes | 🟢 Yes | `brightness` / `haptic` | NVS Saved |
+| 📷 **QR Code Generator** | 🟢 Yes | 🔴 No | — | NFC Deep-Link + SD Save |
 
 ---
 
@@ -373,7 +399,7 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Clean Cage (`pet_clean`):** `{"cmd":"pet_clean"}`
 
 ### 3. 📻 Sub-GHz RF Commands
-*   **Start Jammer (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000}}` (freq in Hz)
+*   **Start Jammer (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000, "duration":10}}` (freq in Hz, optional duration in seconds)
 *   **Stop Jammer (`rf_jammer_stop`):** `{"cmd":"rf_jammer_stop"}`
 *   **Tesla Signal (`rf_tesla_send`):** `{"cmd":"rf_tesla_send"}`
 *   **RF Status (`rf_status`):** `{"cmd":"rf_status"}`
@@ -409,11 +435,16 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Export Tags (`nfc_export`):** `{"cmd":"nfc_export"}`
 
 ### 6. 🌌 LoRa MeshCore Commands
-*   **Start LoRa (`lora_start`):** `{"cmd":"lora_start"}`
+*   **Start LoRa (`lora_start`):** `{"cmd":"lora_start", "params":{"mode":0, "freq":869.618, "ric":1234567}}` (mode: `0:MeshCore`, `1:Meshtastic`, `2:POCSAG`, `3:Bruce`. Optional freq in MHz and RIC pager address)
 *   **Stop LoRa (`lora_stop`):** `{"cmd":"lora_stop"}`
 *   **Send Message (`lora_send`):** `{"cmd":"lora_send", "params":{"text":"hello"}}`
 *   **Send Advertisement (`lora_advert`):** `{"cmd":"lora_advert"}`
 *   **Get History (`lora_history`):** `{"cmd":"lora_history"}`
+*   **Set RIC Code (`lora_set_ric`):** `{"cmd":"lora_set_ric", "params":{"ric":1234567}}`
+*   **Set Frequency (`lora_set_freq`):** `{"cmd":"lora_set_freq", "params":{"freq":869.525}}` (freq in MHz)
+*   **Set Node Name (`lora_set_name`):** `{"cmd":"lora_set_name", "params":{"name":"SCRW"}}`
+*   **Set POCSAG Function Bits (`lora_set_pocsag_func`):** `{"cmd":"lora_set_pocsag_func", "params":{"func":3}}` (func: 0-3)
+*   **Set POCSAG Inversion (`lora_set_pocsag_inv`):** `{"cmd":"lora_set_pocsag_inv", "params":{"invert":true}}`
 
 ### 7. 🛜 WiFi & BLE Recon Commands
 *   **WiFi Scan (`recon_wifi`):** `{"cmd":"recon_wifi"}`
@@ -433,6 +464,8 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Target IP Traffic Sniff (`recon_ip_sniff`):** `{"cmd":"recon_ip_sniff", "params":{"ip":"192.168.1.50"}}`
 *   **IP Sniff Results (`recon_ip_sniff_results`):** `{"cmd":"recon_ip_sniff_results"}`
 *   **Custom Beacon Spam (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
+*   **Start ADS-B Flight Tracking (`recon_adsb_start`):** `{"cmd":"recon_adsb_start", "params":{"lat":41.015, "lon":28.979, "name":"Istanbul"}}` (lat/lon coordinates and label)
+*   **Get ADS-B Status & Flights (`recon_adsb_status`):** `{"cmd":"recon_adsb_status"}`
 
 ### 8. 📁 Remote SD Card File Management Commands
 *   **List SD Directory (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`
@@ -699,6 +732,29 @@ Spor tarzda tasarlanmış dijital saat kadranı düzeni:
 *   **Entegre Kısayollar:** Kadran üzerinden doğrudan Kronometre ve Alarm uygulamalarını açmayı sağlayan dokunmatik alanlar.
 *   **Dinamik Alarm Durumu:** Alarm durumuna (açık/kapalı) göre renk değiştiren alarm butonu kenarlığı.
 
+### 20. 🧘 Gevşeme Nefes Asistanı (Relaxation Breathing Assistant)
+Stresi azaltmak ve odaklanmayı artırmak için kılavuzlu derin nefes egzersizleri sunar:
+*   **Üç Klasik Mod:** **Box Breathing** (4sn nefes al, 4sn tut, 4sn ver, 4sn tut), **Sleep Breathing (4-7-8)** (4sn nefes al, 7sn tut, 8sn ver) ve **Equal Breathing** (5sn nefes al, 5sn ver) modlarını destekler.
+*   **Dinamik Görsel Kılavuz:** Nefes alma sırasında genişleyen, tutma sırasında sabit kalan ve nefes verme sırasında küçülen, aktif temanın renkleriyle uyumlu, ekranın ortasında atan bir nefes dairesi görüntüler.
+*   **Etkileşimli Arayüz:** Gerçek zamanlı geri sayım sayacı ve nefes modelleri arasında dinamik geçiş sağlayan dokunmatik **MODE** butonu.
+
+### 21. ⚙️ Sistem Ayarları ve Tercih Yönetimi (System Settings)
+Saat davranışı ve donanım kontrolü için özel bir yapılandırma yöneticisidir:
+*   **Kalıcı Yapılandırma:** Yapılan değişiklikler NVS flaş belleğe ESP32 Preferences kütüphanesi ile kaydedilir (açılışta otomatik yüklenir).
+*   **Sistem Kalibrasyonları:** AMOLED ekran parlaklığı (10-255) ve hoparlör ses seviyesi (0-100) için kaydırıcılar (sliders) ile haptik titreşim geri bildirimi açma/kapama anahtarı.
+*   **Zaman ve Tarih Kalibrasyonu:** Sistem saatini gerçek zamanlı senkronize etmek için manuel saat dilimi kaydırma (+1/-1 Saat) ayarı.
+*   **Çoklu Renk Paleti Tema Değiştirici:** Cihazı yeniden başlatmaya gerek kalmadan 5 retro-siberbiyotik tema (Camgöbeği, Yeşil, Kehribar, Kırmızı, Mavi) arasında anında geçiş sağlar.
+*   **Kaydet ve Çık Mekanizması:** Yanlışlıkla çıkışları önlemek için Ayarlar ekranında ekran kaydırma (gesture) hareketleri devre dışı bırakılmıştır. Kullanıcılar ayarları kaydetmek için "SAVE & QUIT" butonuna dokunmalıdır.
+*   **Donanım Telemetri Paneli:** Boş RAM (Heap), PSRAM kullanımı, pil voltajı (V), pil yüzdesi (%) ve sistem çalışma süresini (uptime) canlı görüntüler.
+
+### 22. 📷 QR Kod Üreteci
+Pip-Boy estetiğine sahip, NFC derin bağlantı (deep-link) özellikli entegre QR kod üreteci:
+*   **Anlık QR Oluşturma:** Dahili Pip-Boy temalı sanal klavye ile herhangi bir metin veya URL yazın; QR kodu doğrudan AMOLED ekran üzerinde gerçek zamanlı olarak oluşturulur ve gösterilir.
+*   **SD Kart Kaydı:** Oluşturulan QR içerikleri, SD karttaki `/qr/` klasörüne ardışık numaralı `.txt` dosyaları (`qr_1.txt`, `qr_2.txt`, …) olarak otomatik kaydedilir.
+*   **QR Geçmiş Tarayıcısı:** Daha önce kaydedilmiş tüm QR girişlerini SD karttan listeleyen özel bir geçmiş görünümü sayesinde, herhangi bir eski QR kodu tek dokunuşla yeniden oluşturabilirsiniz.
+*   **NFC Derin Bağlantı (QR → NFC Emülasyon):** QR görünümündeki **NFC** butonuna basıldığında, mevcut QR içeriği `nfc_svc_add_ndef_tag` aracılığıyla canlı bir NDEF etiketi olarak anında enjekte edilir ve doğrudan NFC Emülasyon ekranına yönlendirilir; böylece herhangi bir QR içeriği ek yapılandırma gerektirmeksizin temassız olarak paylaşılabilir.
+*   **Temaya Uyumlu Görünüm:** QR modül renkleri aktif Pip-Boy temasını dinamik olarak yansıtır (koyu/açık hücre renkleri genel renk paletine uyum sağlar).
+
 ---
 
 ## 📊 Özellik Tablosu (Türkçe)
@@ -744,6 +800,9 @@ Spor tarzda tasarlanmış dijital saat kadranı düzeni:
 | ⚔️ **ARP MitM Zehirleyici** | 🟢 Evet | 🔴 Hayır | — | Aktif Zehirleme |
 | 👥 **Toplu Bloklama (Group Block)** | 🟢 Evet | 🔴 Hayır | — | Toplu İstemci Engelleme |
 | 🏃‍♂️ **Striker Saat Kadranı** | 🟢 Evet | 🔴 Hayır | — | Dijital Spor |
+| 🧘 **Gevşeme Nefes Asistanı** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
+| ⚙️ **Sistem Ayarları ve Bilgisi** | 🟢 Evet | 🟢 Evet | `brightness` / `haptic` | NVS Kayıtlı |
+| 📷 **QR Kod Üreteci** | 🟢 Evet | 🔴 Hayır | — | NFC Deep-Link + SD Kayıt |
 
 ---
 
@@ -808,7 +867,7 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Temizleme (`pet_clean`):** `{"cmd":"pet_clean"}`
 
 ### 3. 📻 Sub-GHz RF Komutları
-*   **Jammer Başlat (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000}}` (Hz cinsinden frekans)
+*   **Jammer Başlat (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000, "duration":10}}` (Hz cinsinden frekans, isteğe bağlı saniye cinsinden süre)
 *   **Jammer Durdur (`rf_jammer_stop`):** `{"cmd":"rf_jammer_stop"}`
 *   **Tesla Sinyali (`rf_tesla_send`):** `{"cmd":"rf_tesla_send"}`
 *   **RF Durumu (`rf_status`):** `{"cmd":"rf_status"}`
@@ -844,11 +903,16 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Flipper Dışa Aktarma (`nfc_export`):** `{"cmd":"nfc_export"}`
 
 ### 6. 🌌 LoRa Komutları
-*   **LoRa Başlat (`lora_start`):** `{"cmd":"lora_start"}`
+*   **LoRa Başlat (`lora_start`):** `{"cmd":"lora_start", "params":{"mode":0, "freq":869.618, "ric":1234567}}` (mode: `0:MeshCore`, `1:Meshtastic`, `2:POCSAG`, `3:Bruce`. İsteğe bağlı frekans (MHz) ve RIC çağrı kodu)
 *   **LoRa Durdur (`lora_stop`):** `{"cmd":"lora_stop"}`
 *   **Mesaj Gönder (`lora_send`):** `{"cmd":"lora_send", "params":{"text":"hello"}}`
 *   **Reklam Paketi Gönder (`lora_advert`):** `{"cmd":"lora_advert"}`
 *   **Sohbet Geçmişi (`lora_history`):** `{"cmd":"lora_history"}`
+*   **RIC Kodu Ayarla (`lora_set_ric`):** `{"cmd":"lora_set_ric", "params":{"ric":1234567}}`
+*   **Frekans Ayarla (`lora_set_freq`):** `{"cmd":"lora_set_freq", "params":{"freq":869.525}}` (MHz cinsinden)
+*   **Düğüm İsmi Ayarla (`lora_set_name`):** `{"cmd":"lora_set_name", "params":{"name":"SCRW"}}`
+*   **POCSAG Fonksiyon Bitlerini Ayarla (`lora_set_pocsag_func`):** `{"cmd":"lora_set_pocsag_func", "params":{"func":3}}` (func: 0-3 arası)
+*   **POCSAG Frekans Terslemeyi Ayarla (`lora_set_pocsag_inv`):** `{"cmd":"lora_set_pocsag_inv", "params":{"invert":true}}`
 
 ### 7. 🛜 WiFi & BLE Keşif Komutları
 *   **WiFi Tarama (`recon_wifi`):** `{"cmd":"recon_wifi"}`
@@ -868,6 +932,8 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Hedef IP Trafik Koklama (`recon_ip_sniff`):** `{"cmd":"recon_ip_sniff", "params":{"ip":"192.168.1.50"}}`
 *   **IP Trafik Sonuçları (`recon_ip_sniff_results`):** `{"cmd":"recon_ip_sniff_results"}`
 *   **Özel Beacon Spam Yayını (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
+*   **ADS-B Uçuş Takibi Başlat (`recon_adsb_start`):** `{"cmd":"recon_adsb_start", "params":{"lat":41.015, "lon":28.979, "name":"Istanbul"}}` (enlem/boylam koordinatları ve konum ismi)
+*   **ADS-B Durum ve Uçuş Listesini Al (`recon_adsb_status`):** `{"cmd":"recon_adsb_status"}`
 
 ### 8. 📁 Uzaktan SD Kart Dosya Yönetimi Komutları
 *   **SD Klasör İçeriğini Listele (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`
@@ -907,9 +973,11 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 
 ### English
 * Special thanks to **[@bmorcelli](https://github.com/bmorcelli)** for the excellent Wi-Fi Deauthentication improvements and other invaluable code assistance that significantly enhanced the stability and performance of the Recon service.
+* Special thanks to **[Amal Dileep](https://github.com/amaldileep-tech)** for their invaluable contribution to diagnosing and resolving the NFC scan reliability issue, which significantly improved the stability of the NFC subsystem.
 
 ### Türkçe
 * Recon servisinin kararlılığını ve performansını önemli ölçüde artıran mükemmel Wi-Fi Deauthentication geliştirmeleri ve diğer değerli kod yardımlarından ötürü **[@bmorcelli](https://github.com/bmorcelli)**'ye teşekkür ederiz.
+* NFC tarama kararlılığı sorununu tespit edip çözüme kavuşturmamızdaki değerli katkıları için **[Amal Dileep](https://github.com/amaldileep-tech)**'e içtenlikle teşekkür ederiz; bu katkı NFC alt sisteminin güvenilirliğini önemli ölçüde artırmıştır.
 
 ---
 
