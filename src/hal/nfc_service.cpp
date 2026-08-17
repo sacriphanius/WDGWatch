@@ -288,9 +288,11 @@ static bool mf_auth_sector(uint8_t block, uint8_t key_type, const uint8_t *key) 
     txBuf[0] = (key_type == 0) ? 0x60 : 0x61;
     txBuf[1] = block;
 
+    instance.lockSPI(portMAX_DELAY);
     ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
         txBuf, 2, rxBuf, sizeof(rxBuf), &rxLen,
         RFAL_TXRX_FLAGS_DEFAULT, 100);
+    instance.unlockSPI();
 
     if (err != ST_ERR_NONE) return false;
     return true;
@@ -301,9 +303,11 @@ static bool mf_read_block(uint8_t block, uint8_t *out16) {
     uint8_t rxBuf[18];
     uint16_t rxLen = 0;
 
+    instance.lockSPI(portMAX_DELAY);
     ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
         txBuf, 2, rxBuf, sizeof(rxBuf), &rxLen,
         RFAL_TXRX_FLAGS_DEFAULT, 100);
+    instance.unlockSPI();
 
     if (err == ST_ERR_NONE && rxLen >= 16) {
         memcpy(out16, rxBuf, 16);
@@ -314,10 +318,12 @@ static bool mf_read_block(uint8_t block, uint8_t *out16) {
 
 static bool emv_send_apdu(const uint8_t *apdu, uint16_t apdu_len, uint8_t *resp, uint16_t *resp_len) {
     *resp_len = 0;
+    instance.lockSPI(portMAX_DELAY);
     ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
         (uint8_t*)apdu, apdu_len,
         resp, 256, resp_len,
         RFAL_TXRX_FLAGS_DEFAULT, 2000);
+    instance.unlockSPI();
 
     if (err == ST_ERR_NONE && *resp_len > 2) {
         return true;
@@ -616,16 +622,19 @@ static void do_emulate(void) {
     pinMode(NFC_CS, OUTPUT);
     digitalWrite(NFC_CS, HIGH);
     delay(50);
-    NFCReader.getRfalRf()->rfalInitialize(); delay(10);
+    instance.lockSPI(portMAX_DELAY);
+    NFCReader.getRfalRf()->rfalInitialize();
+    instance.unlockSPI();
+    delay(10);
     SavedTag &t = saved_tags[selected_tag];
 
     bool started = false;
     if (t.has_sectors) {
-        started = nfc_emu_start_raw(t.uid, t.uid_len, (const uint8_t*)t.sector_data, sizeof(t.sector_data));
+        started = nfc_emu_start_raw(t.uid, t.uid_len, (const uint8_t*)t.sector_data, sizeof(t.sector_data), t.sak, t.atqa);
     } else if (strstr(t.type, "Type 4") || strstr(t.type, "ISO-DEP")) {
-        started = nfc_emu_start_type4(t.uid, t.uid_len, (const uint8_t*)t.ndef, strlen(t.ndef));
+        started = nfc_emu_start_type4(t.uid, t.uid_len, (const uint8_t*)t.ndef, strlen(t.ndef), t.sak, t.atqa);
     } else {
-        started = nfc_emu_start(t.uid, t.uid_len, t.ndef);
+        started = nfc_emu_start(t.uid, t.uid_len, t.ndef, t.sak, t.atqa);
     }
 
     if (started) {
@@ -714,4 +723,49 @@ bool nfc_svc_emv_found(void) { return emv_found_flag; }
 
 int nfc_svc_sd_file_count(void) { return sd_file_count; }
 const char* nfc_svc_sd_file_name(int idx) { return (idx>=0&&idx<sd_file_count)?sd_files[idx]:""; }
+
+void nfc_svc_add_ndef_tag(const char* name, const char* ndef_text) {
+    int target_idx = -1;
+    for (int i = 0; i < saved_count; i++) {
+        if (strcmp(saved_tags[i].name, name) == 0) {
+            target_idx = i;
+            break;
+        }
+    }
+
+    if (target_idx == -1) {
+        if (saved_count >= MAX_SAVED_TAGS) {
+            memmove(&saved_tags[0], &saved_tags[1], sizeof(SavedTag)*(MAX_SAVED_TAGS-1));
+            saved_count = MAX_SAVED_TAGS - 1;
+        }
+        target_idx = saved_count;
+        saved_count++;
+    }
+
+    SavedTag &t = saved_tags[target_idx];
+    memset(&t, 0, sizeof(SavedTag));
+    strncpy(t.name, name, sizeof(t.name)-1);
+    t.uid_len = 7;
+    t.uid[0] = 0x08;
+    for (int i = 1; i < 7; i++) t.uid[i] = (uint8_t)random(0, 256);
+    t.sak = 0x00;
+    t.atqa[0] = 0x44; t.atqa[1] = 0x00;
+    strncpy(t.ndef, ndef_text, sizeof(t.ndef)-1);
+    t.ndef[sizeof(t.ndef)-1] = 0;
+    strncpy(t.type, "NFC-A NDEF", sizeof(t.type)-1);
+    t.type[sizeof(t.type)-1] = 0;
+    t.has_sectors = false;
+    t.sectors_dumped = 0;
+
+    save_tags();
+    export_flipper(t, target_idx);
+    scan_sd_files();
+}
+
+void nfc_svc_set_selected(int idx) {
+    if (idx >= 0 && idx < saved_count) {
+        selected_tag = idx;
+    }
+}
+
 

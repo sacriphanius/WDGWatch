@@ -229,6 +229,12 @@ static void create_tab_emv(lv_obj_t *tab) {
     make_btn(tab, 175, by, 170, 50, LV_SYMBOL_CLOSE " STOP", stop_cb);
 }
 
+static int initial_tab = 0;
+
+void nfc_app_set_initial_tab(int tab_idx) {
+    initial_tab = tab_idx;
+}
+
 void nfc_app_create(lv_obj_t *parent) {
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
@@ -253,6 +259,11 @@ void nfc_app_create(lv_obj_t *parent) {
     create_tab_saved(tab_saved);
     create_tab_emulate(tab_emu);
     create_tab_emv(tab_emv);
+
+    if (initial_tab >= 0 && initial_tab < 4) {
+        lv_tabview_set_active(tabview, initial_tab, LV_ANIM_OFF);
+    }
+    initial_tab = 0;
 }
 
 static void update_saved_list(void) {

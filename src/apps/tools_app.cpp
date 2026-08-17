@@ -368,6 +368,16 @@ void tools_app_create(lv_obj_t *parent) {
 
     y += 94;
 
+    // Row 4: QR Generator
+    lv_obj_t *qr_sec = make_section_label(scr, "QR TRANSMITTER");
+    lv_obj_set_pos(qr_sec, 0, y);
+    lv_obj_t *qr_btn = make_btn(scr, 0, y + 20, CW, 36, "LAUNCH QR GENERATOR", [](lv_event_t *e) {
+        (void)e;
+        app_manager_show(APP_QR);
+    });
+    lv_obj_t *qr_btn_lbl = lv_obj_get_child(qr_btn, 0);
+    lv_obj_set_style_text_font(qr_btn_lbl, &lv_font_montserrat_14, 0);
+
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);
 }

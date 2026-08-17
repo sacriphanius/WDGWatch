@@ -14,7 +14,9 @@
 #include "apps/settings_app.h"
 #include "apps/tools_app.h"
 #include "apps/relax_app.h"
+#include "apps/qr_app.h"
 #include "apps/audio_app.h"
+
 #include "apps/csi_radar_app.h"
 #include "hal/rf_service.h"
 #include "hal/haptic.h"
@@ -64,6 +66,7 @@ static void destroy_current_app_logic(void) {
         case APP_AUDIO:    audio_app_destroy(); break;
         case APP_CSI_RADAR: csi_radar_app_destroy(); break;
         case APP_RELAX:    relax_app_destroy(); break;
+        case APP_QR:       qr_app_destroy();    break;
         default: break;
     }
 }
@@ -330,6 +333,7 @@ void app_manager_show(AppId app) {
                 case APP_AUDIO:    audio_app_create(scr_app); break;
                 case APP_CSI_RADAR: csi_radar_app_create(scr_app); break;
                 case APP_RELAX:    relax_app_create(scr_app); break;
+                case APP_QR:       qr_app_create(scr_app);    break;
                 default: break;
             }
 
