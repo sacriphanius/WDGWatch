@@ -973,13 +973,28 @@ void recon_request_ip_sniff(const char* target_ip) {
     flag_ip_sniff = true;
 }
 
+static void stop_ble_scan(void) {
+    if (pBLEScan && pBLEScan->isScanning()) {
+        pBLEScan->stop();
+    }
+    ble_scan_started = false;
+}
+
 static void start_wifi_scan(void) {
     Serial.println("[RECON] Starting WiFi scan");
     wifi_count = 0;
+
+    if (pBLEScan && pBLEScan->isScanning()) {
+        pBLEScan->stop();
+        delay(30);
+    }
+
     if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA) {
         WiFi.mode(WIFI_STA);
-        delay(100);
+        delay(50);
     }
+
+    WiFi.scanDelete();
     WiFi.scanNetworks(true, true);
     wifi_scan_requested = true;
     state = RECON_WIFI_SCANNING;
@@ -1125,11 +1140,23 @@ static void start_ble_scan(void) {
     Serial.println("[RECON] Starting BLE scan");
     ble_count = 0;
 
+    if (state == RECON_WIFI_SCANNING || WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
+        WiFi.scanDelete();
+    }
+    if (WiFi.getMode() != WIFI_OFF) {
+        WiFi.mode(WIFI_OFF);
+        delay(50);
+    }
+
     if (!NimBLEDevice::isInitialized()) {
         NimBLEDevice::init("SCR-Scan");
     }
 
     pBLEScan = NimBLEDevice::getScan();
+    if (pBLEScan->isScanning()) {
+        pBLEScan->stop();
+        delay(20);
+    }
     pBLEScan->setScanCallbacks(&bleScanCB, false);
     pBLEScan->setActiveScan(true);
     pBLEScan->setInterval(100);
@@ -1148,17 +1175,10 @@ static void poll_ble_scan(void) {
         return;
     }
     if (!pBLEScan->isScanning()) {
-        ble_scan_started = false;
+        stop_ble_scan();
         state = RECON_IDLE;
         Serial.printf("[RECON] BLE scan complete: %d devices\n", ble_count);
     }
-}
-
-static void stop_ble_scan(void) {
-    if (pBLEScan && pBLEScan->isScanning()) {
-        pBLEScan->stop();
-    }
-    ble_scan_started = false;
 }
 
 static void start_deauth(void) {

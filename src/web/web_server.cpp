@@ -698,7 +698,11 @@ void web_server_init(void) {
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 
+    WiFi.disconnect(true);
+    WiFi.softAPdisconnect(true);
+    delay(100);
     WiFi.mode(WIFI_AP);
+    delay(100);
     IPAddress defaultIP(192, 168, 4, 1);
     WiFi.softAPConfig(defaultIP, defaultIP, IPAddress(255, 255, 255, 0));
     for (int attempt = 0; attempt < 3; attempt++) {
