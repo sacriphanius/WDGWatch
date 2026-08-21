@@ -52,6 +52,7 @@ static void save_cb(lv_event_t *e)    { (void)e; haptic_click(); nfc_svc_request
 static void dict_cb(lv_event_t *e)    { (void)e; haptic_click(); nfc_svc_request_dict_attack(); }
 static void select_cb(lv_event_t *e)  { (void)e; haptic_click(); nfc_svc_request_select_next(); }
 static void emit_cb(lv_event_t *e)    { (void)e; haptic_click(); nfc_svc_request_emulate(); }
+static void write_cb(lv_event_t *e)   { (void)e; haptic_click(); nfc_svc_request_write(); }
 static void emv_cb(lv_event_t *e)     { (void)e; haptic_click(); nfc_svc_request_emv_read(); }
 static void del_cb(lv_event_t *e) {
     (void)e; haptic_click();
@@ -162,11 +163,14 @@ static void create_tab_saved(lv_obj_t *tab) {
     lv_label_set_long_mode(lbl_saved_list, LV_LABEL_LONG_WRAP);
     lv_label_set_text(lbl_saved_list, "No saved tags");
 
-    int y = 260;
+    int y = 210;
     int bw = 108, bh = 42;
     make_btn(tab, 0, y, bw, bh, LV_SYMBOL_RIGHT " SEL", select_cb);
     make_btn(tab, bw+5, y, bw, bh, LV_SYMBOL_TRASH " DEL", del_cb);
     make_btn(tab, 2*(bw+5), y, bw, bh, LV_SYMBOL_DOWNLOAD " EXP", export_cb);
+
+    y += bh + 8;
+    make_btn(tab, 0, y, 335, bh, LV_SYMBOL_EDIT " WRITE TO BLANK TAG", write_cb);
 }
 
 static void create_tab_emulate(lv_obj_t *tab) {
@@ -184,14 +188,15 @@ static void create_tab_emulate(lv_obj_t *tab) {
     lv_label_set_text(lbl_emu_status, "IDLE");
     lv_obj_set_style_text_color(lbl_emu_status, D, 0);
     lv_obj_set_style_text_font(lbl_emu_status, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(lbl_emu_status, 0, 50);
+    lv_obj_set_pos(lbl_emu_status, 0, 45);
 
-    int y = 100;
-    make_btn(tab, 0, y, 170, 50, LV_SYMBOL_UPLOAD " EMULATE", emit_cb);
-    make_btn(tab, 175, y, 170, 50, LV_SYMBOL_CLOSE " STOP", stop_cb);
+    int y = 90;
+    make_btn(tab, 0, y, 170, 46, LV_SYMBOL_UPLOAD " EMULATE", emit_cb);
+    make_btn(tab, 175, y, 170, 46, LV_SYMBOL_CLOSE " STOP", stop_cb);
 
-    make_btn(tab, 0, y + 60, 170, 50, LV_SYMBOL_LEFT " PREV", select_cb);
-    make_btn(tab, 175, y + 60, 170, 50, LV_SYMBOL_RIGHT " NEXT", select_cb);
+    y += 52;
+    make_btn(tab, 0, y, 170, 46, LV_SYMBOL_EDIT " WRITE TAG", write_cb);
+    make_btn(tab, 175, y, 170, 46, LV_SYMBOL_RIGHT " NEXT TAG", select_cb);
 }
 
 static void create_tab_emv(lv_obj_t *tab) {
@@ -289,6 +294,9 @@ void nfc_app_update(void) {
         } else if (nfc_svc_is_dict_attacking()) {
             lv_label_set_text(lbl_scan_status, "DICT ATTACK...");
             lv_obj_set_style_text_color(lbl_scan_status, G, 0);
+        } else if (nfc_svc_is_writing()) {
+            lv_label_set_text(lbl_scan_status, nfc_svc_write_status_text());
+            lv_obj_set_style_text_color(lbl_scan_status, lv_color_hex(0x33CCFF), 0);
         } else if (nfc_svc_is_emv_reading()) {
             lv_label_set_text(lbl_scan_status, "EMV READING...");
             lv_obj_set_style_text_color(lbl_scan_status, G, 0);
@@ -339,6 +347,9 @@ void nfc_app_update(void) {
         if (nfc_svc_is_emulating()) {
             lv_label_set_text(lbl_emu_status, "BROADCASTING...");
             lv_obj_set_style_text_color(lbl_emu_status, lv_color_hex(0xFF6600), 0);
+        } else if (nfc_svc_is_writing()) {
+            lv_label_set_text(lbl_emu_status, nfc_svc_write_status_text());
+            lv_obj_set_style_text_color(lbl_emu_status, lv_color_hex(0x33CCFF), 0);
         } else {
             lv_label_set_text(lbl_emu_status, "IDLE");
             lv_obj_set_style_text_color(lbl_emu_status, D, 0);

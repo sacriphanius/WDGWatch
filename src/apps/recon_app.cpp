@@ -2537,18 +2537,10 @@ static void led_show_step_2() {
     lv_obj_set_style_border_width(ta_pass, 1, 0);
 
     led_kb = lv_keyboard_create(led_modal);
-    lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 220);
-    lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -15);
+    lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 260);
+    lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_keyboard_set_textarea(led_kb, ta_pass);
-
-    lv_obj_set_style_bg_color(led_kb, BG, 0);
-    lv_obj_set_style_bg_opa(led_kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(led_kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(led_kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(led_kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(led_kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(led_kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(led_kb, &lv_font_montserrat_16, LV_PART_ITEMS);
+    style_pipboy_keyboard(led_kb, ta_pass);
 
     lv_obj_t* btn_conn = lv_button_create(led_content_panel);
     lv_obj_set_size(btn_conn, 180, 36);
@@ -2664,18 +2656,10 @@ static void led_show_step_3() {
     lv_obj_set_style_border_width(dd_speed, 1, 0);
 
     led_kb = lv_keyboard_create(led_modal);
-    lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 220);
-    lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -15);
+    lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 260);
+    lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_keyboard_set_textarea(led_kb, text_ta);
-
-    lv_obj_set_style_bg_color(led_kb, BG, 0);
-    lv_obj_set_style_bg_opa(led_kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(led_kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(led_kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(led_kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(led_kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(led_kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(led_kb, &lv_font_montserrat_16, LV_PART_ITEMS);
+    style_pipboy_keyboard(led_kb, text_ta);
 
     lv_obj_t* btn_send = lv_button_create(led_content_panel);
     lv_obj_set_size(btn_send, 180, 36);
@@ -3235,14 +3219,7 @@ static void ip_trc_btn_cb(lv_event_t* e) {
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_obj_set_size(kb, 370, 270);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-    lv_obj_set_style_bg_color(kb, BG, 0);
-    lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, LV_PART_ITEMS);
+    style_pipboy_keyboard(kb, ip_trc_ta);
 
     lv_obj_add_event_cb(kb, [](lv_event_t* ev) {
         lv_event_code_t code = lv_event_get_code(ev);
@@ -3659,18 +3636,10 @@ static void ta_clicked_cb(lv_event_t *e) {
 
     lv_obj_t *kb = lv_keyboard_create(kbd_container);
     lv_keyboard_set_textarea(kb, ta_input);
-    lv_obj_set_size(kb, 410 - 20, 240);
+    lv_obj_set_size(kb, 410 - 20, 260);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb, kb_event_cb, LV_EVENT_ALL, nullptr);
-
-    lv_obj_set_style_bg_color(kb, BG, 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, LV_PART_ITEMS);
+    style_pipboy_keyboard(kb, ta_input);
 }
 
 static void beacon_start_cb(lv_event_t *e) {
@@ -3949,14 +3918,17 @@ void recon_app_update(void) {
             for (int i = 0; i < wc && i < 10 && pos < 900; i++) {
                 const ReconWiFi *n = recon_get_wifi(i);
                 if (!n) continue;
-                if (n->is_camera) {
+                if (n->is_suspicious) {
                     pos += snprintf(buf+pos, sizeof(buf)-pos,
-                        "#FF9900 %d. %s (%s) (CAM!)#\n",
-                        i+1, n->ssid, strcmp(n->auth, "OPEN") == 0 ? "Unprotected" : "Protected");
+                        "#FF9900 %d. %s (%s) (%s)#\n",
+                        i+1, n->ssid[0] ? n->ssid : "(hidden)",
+                        strcmp(n->auth, "OPEN") == 0 ? "Unprotected" : "Protected",
+                        n->threat_type[0] ? n->threat_type : "ALERT");
                 } else {
                     pos += snprintf(buf+pos, sizeof(buf)-pos,
                         " %d. %s (%s)\n",
-                        i+1, n->ssid, strcmp(n->auth, "OPEN") == 0 ? "Unprotected" : "Protected");
+                        i+1, n->ssid[0] ? n->ssid : "(hidden)",
+                        strcmp(n->auth, "OPEN") == 0 ? "Unprotected" : "Protected");
                 }
             }
             if (wc > 10) pos += snprintf(buf+pos, sizeof(buf)-pos, " ...+%d more\n", wc-10);
@@ -3967,11 +3939,23 @@ void recon_app_update(void) {
                 const BleDevice *d = recon_get_ble(i);
                 if (d) {
                     if (d->is_airtag) {
-                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#%s  %s %s [%d] (airtag)#\n", RC_G,
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (AirTag)#\n",
+                            d->mac, d->name[0] ? d->name : "?", d->rssi);
+                    } else if (d->is_smarttag) {
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (SmartTag)#\n",
                             d->mac, d->name[0] ? d->name : "?", d->rssi);
                     } else if (d->is_flipper) {
-                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#%s  %s %s [%d] (flipper)#\n", RC_G,
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (Flipper)#\n",
                             d->mac, d->name[0] ? d->name : "?", d->rssi);
+                    } else if (d->is_meshtastic) {
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (Meshtastic)#\n",
+                            d->mac, d->name[0] ? d->name : "?", d->rssi);
+                    } else if (d->is_meshcore) {
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (MeshCore)#\n",
+                            d->mac, d->name[0] ? d->name : "?", d->rssi);
+                    } else if (d->is_camera) {
+                        pos += snprintf(buf+pos, sizeof(buf)-pos, "#FF9900  %s %s [%d] (%s)#\n",
+                            d->mac, d->name[0] ? d->name : "?", d->rssi, d->camera_type[0] ? d->camera_type : "Camera");
                     } else {
                         pos += snprintf(buf+pos, sizeof(buf)-pos, "  %s %s [%d]\n",
                             d->mac, d->name[0] ? d->name : "?", d->rssi);

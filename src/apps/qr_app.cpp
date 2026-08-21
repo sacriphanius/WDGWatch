@@ -18,6 +18,7 @@ static lv_obj_t *scr = nullptr;
 static lv_obj_t *view_input = nullptr;
 static lv_obj_t *view_qr = nullptr;
 static lv_obj_t *view_history = nullptr;
+static lv_obj_t *modal_builder = nullptr;
 
 static lv_obj_t *ta_input = nullptr;
 static lv_obj_t *kb_input = nullptr;
@@ -26,6 +27,7 @@ static lv_obj_t *qr_container = nullptr;
 static lv_obj_t *qr_code_obj = nullptr;
 static lv_obj_t *lbl_status = nullptr;
 static bool high_contrast_mode = false;
+static bool fullscreen_qr = false;
 static String current_text = "";
 
 static lv_obj_t *list_history = nullptr;
@@ -33,6 +35,7 @@ static lv_obj_t *list_history = nullptr;
 static void show_input_view(void);
 static void show_qr_view(void);
 static void show_history_view(void);
+static void close_builder_modal(void);
 
 static lv_obj_t* create_bracket(lv_obj_t *parent, int x, int y, int w, int h, int border_side) {
     lv_obj_t *b = lv_obj_create(parent);
@@ -45,51 +48,9 @@ static lv_obj_t* create_bracket(lv_obj_t *parent, int x, int y, int w, int h, in
     return b;
 }
 
-static void style_keyboard_pipboy(lv_obj_t *kb, lv_obj_t *ta) {
-    lv_obj_set_style_bg_color(ta, BG, 0);
-    lv_obj_set_style_border_color(ta, G, 0);
-    lv_obj_set_style_border_width(ta, 1, 0);
-    lv_obj_set_style_text_color(ta, G, 0);
-    lv_obj_set_style_radius(ta, 4, 0);
-    lv_obj_set_style_text_font(ta, &lv_font_montserrat_16, 0);
-
-    lv_obj_set_style_bg_color(kb, BG, 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 4, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_14, LV_PART_ITEMS);
-}
-
-static void https_btn_cb(lv_event_t *e) {
-    (void)e;
-    haptic_click();
-    if (!ta_input) return;
-    const char* txt = lv_textarea_get_text(ta_input);
-    if (txt && strncmp(txt, "https://", 8) != 0 && strncmp(txt, "http://", 7) != 0) {
-        String new_txt = "https://" + String(txt);
-        lv_textarea_set_text(ta_input, new_txt.c_str());
-    }
-}
-
-static void wifi_btn_cb(lv_event_t *e) {
-    (void)e;
-    haptic_click();
-    if (!ta_input) return;
-    lv_textarea_set_text(ta_input, "WIFI:S:SSID;T:WPA;P:PASSWORD;;");
-    lv_textarea_set_cursor_pos(ta_input, 7);
-}
-
-static void clear_btn_cb(lv_event_t *e) {
-    (void)e;
-    haptic_click();
-    if (ta_input) {
-        lv_textarea_set_text(ta_input, "");
-    }
-}
-
+// -----------------------------------------------------------------------------
+// SD Card Storage Helpers
+// -----------------------------------------------------------------------------
 static void save_qr_to_sd(void) {
     if (SD.cardType() == CARD_NONE) {
         if (lbl_status) lv_label_set_text(lbl_status, "ERROR: NO SD CARD");
@@ -128,12 +89,454 @@ static void save_qr_to_sd(void) {
     haptic_success();
 }
 
+// -----------------------------------------------------------------------------
+// Builder Modals (vCard, WiFi, SMS, Phone, Geo)
+// -----------------------------------------------------------------------------
+static void close_builder_modal(void) {
+    if (modal_builder) {
+        lv_obj_delete(modal_builder);
+        modal_builder = nullptr;
+    }
+}
+
+static lv_obj_t* create_base_modal(const char* title_text) {
+    close_builder_modal();
+
+    modal_builder = lv_obj_create(scr);
+    lv_obj_remove_style_all(modal_builder);
+    lv_obj_set_size(modal_builder, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_pos(modal_builder, 0, 0);
+    lv_obj_set_style_bg_color(modal_builder, BG, 0);
+    lv_obj_set_style_bg_opa(modal_builder, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(modal_builder, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(modal_builder);
+    lv_label_set_text(title, title_text);
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 5);
+
+    return modal_builder;
+}
+
+// 1. vCard Builder
+static void show_vcard_builder(void) {
+    lv_obj_t *mod = create_base_modal("[ VCARD BUILDER ]");
+
+    lv_obj_t *ta_name = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_name, true);
+    lv_textarea_set_placeholder_text(ta_name, "Name (e.g. John Doe)");
+    lv_obj_set_size(ta_name, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_name, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 35);
+    style_pipboy_textarea(ta_name);
+
+    lv_obj_t *ta_phone = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_phone, true);
+    lv_textarea_set_placeholder_text(ta_phone, "Phone (e.g. +905551234567)");
+    lv_obj_set_size(ta_phone, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_phone, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 82);
+    style_pipboy_textarea(ta_phone);
+
+    lv_obj_t *ta_email = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_email, true);
+    lv_textarea_set_placeholder_text(ta_email, "Email (e.g. mail@domain.com)");
+    lv_obj_set_size(ta_email, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_email, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 129);
+    style_pipboy_textarea(ta_email);
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_name);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 235);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_name);
+
+    auto ta_focus_cb = [](lv_event_t *e) {
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_target(e);
+        lv_obj_t *k = (lv_obj_t*)lv_event_get_user_data(e);
+        if (k && ta) {
+            lv_keyboard_set_textarea(k, ta);
+        }
+    };
+    lv_obj_add_event_cb(ta_name, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+    lv_obj_add_event_cb(ta_phone, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+    lv_obj_add_event_cb(ta_email, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_gen = lv_button_create(mod);
+    lv_obj_set_size(btn_gen, 170, 36);
+    lv_obj_align(btn_gen, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_gen, BG, 0);
+    lv_obj_set_style_border_color(btn_gen, G, 0);
+    lv_obj_set_style_border_width(btn_gen, 1, 0);
+    lv_obj_set_style_radius(btn_gen, 0, 0);
+
+    struct VCardContext { lv_obj_t *n; lv_obj_t *p; lv_obj_t *m; };
+    VCardContext *ctx = new VCardContext{ ta_name, ta_phone, ta_email };
+
+    lv_obj_add_event_cb(btn_gen, [](lv_event_t *e) {
+        haptic_click();
+        VCardContext *c = (VCardContext*)lv_event_get_user_data(e);
+        const char* name = c->n ? lv_textarea_get_text(c->n) : "";
+        const char* phone = c->p ? lv_textarea_get_text(c->p) : "";
+        const char* email = c->m ? lv_textarea_get_text(c->m) : "";
+
+        String vcard = "BEGIN:VCARD\nVERSION:3.0\n";
+        if (strlen(name) > 0) { vcard += "N:" + String(name) + "\nFN:" + String(name) + "\n"; }
+        if (strlen(phone) > 0) { vcard += "TEL:" + String(phone) + "\n"; }
+        if (strlen(email) > 0) { vcard += "EMAIL:" + String(email) + "\n"; }
+        vcard += "END:VCARD";
+
+        delete c;
+        current_text = vcard;
+        close_builder_modal();
+        show_qr_view();
+    }, LV_EVENT_CLICKED, ctx);
+
+    lv_obj_t *l_g = lv_label_create(btn_gen);
+    lv_label_set_text(l_g, "GENERATE");
+    lv_obj_set_style_text_color(l_g, G, 0);
+    lv_obj_center(l_g);
+}
+
+// 2. WiFi Builder
+static void show_wifi_builder(void) {
+    lv_obj_t *mod = create_base_modal("[ WIFI BUILDER ]");
+
+    lv_obj_t *ta_ssid = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_ssid, true);
+    lv_textarea_set_placeholder_text(ta_ssid, "SSID (Network Name)");
+    lv_obj_set_size(ta_ssid, SCREEN_WIDTH - 40, 44);
+    lv_obj_align(ta_ssid, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 40);
+    style_pipboy_textarea(ta_ssid);
+
+    lv_obj_t *ta_pwd = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_pwd, true);
+    lv_textarea_set_placeholder_text(ta_pwd, "Password (WPA2/WPA3)");
+    lv_obj_set_size(ta_pwd, SCREEN_WIDTH - 40, 44);
+    lv_obj_align(ta_pwd, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 95);
+    style_pipboy_textarea(ta_pwd);
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_ssid);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 240);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_ssid);
+
+    auto ta_focus_cb = [](lv_event_t *e) {
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_target(e);
+        lv_obj_t *k = (lv_obj_t*)lv_event_get_user_data(e);
+        if (k && ta) { lv_keyboard_set_textarea(k, ta); }
+    };
+    lv_obj_add_event_cb(ta_ssid, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+    lv_obj_add_event_cb(ta_pwd, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_gen = lv_button_create(mod);
+    lv_obj_set_size(btn_gen, 170, 36);
+    lv_obj_align(btn_gen, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_gen, BG, 0);
+    lv_obj_set_style_border_color(btn_gen, G, 0);
+    lv_obj_set_style_border_width(btn_gen, 1, 0);
+    lv_obj_set_style_radius(btn_gen, 0, 0);
+
+    struct WiFiContext { lv_obj_t *s; lv_obj_t *p; };
+    WiFiContext *ctx = new WiFiContext{ ta_ssid, ta_pwd };
+
+    lv_obj_add_event_cb(btn_gen, [](lv_event_t *e) {
+        haptic_click();
+        WiFiContext *c = (WiFiContext*)lv_event_get_user_data(e);
+        const char* ssid = c->s ? lv_textarea_get_text(c->s) : "";
+        const char* pwd = c->p ? lv_textarea_get_text(c->p) : "";
+
+        String wifi_str = "WIFI:S:" + String(ssid) + ";T:WPA;P:" + String(pwd) + ";;";
+        delete c;
+        current_text = wifi_str;
+        close_builder_modal();
+        show_qr_view();
+    }, LV_EVENT_CLICKED, ctx);
+
+    lv_obj_t *l_g = lv_label_create(btn_gen);
+    lv_label_set_text(l_g, "GENERATE");
+    lv_obj_set_style_text_color(l_g, G, 0);
+    lv_obj_center(l_g);
+}
+
+// 3. SMS Builder
+static void show_sms_builder(void) {
+    lv_obj_t *mod = create_base_modal("[ SMS BUILDER ]");
+
+    lv_obj_t *ta_phone = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_phone, true);
+    lv_textarea_set_placeholder_text(ta_phone, "Recipient (e.g. +905551234567)");
+    lv_obj_set_size(ta_phone, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_phone, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 35);
+    style_pipboy_textarea(ta_phone);
+
+    lv_obj_t *ta_msg = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_msg, false);
+    lv_textarea_set_placeholder_text(ta_msg, "Message text...");
+    lv_obj_set_size(ta_msg, SCREEN_WIDTH - 40, 60);
+    lv_obj_align(ta_msg, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 82);
+    style_pipboy_textarea(ta_msg);
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_phone);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 240);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_phone);
+
+    auto ta_focus_cb = [](lv_event_t *e) {
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_target(e);
+        lv_obj_t *k = (lv_obj_t*)lv_event_get_user_data(e);
+        if (k && ta) { lv_keyboard_set_textarea(k, ta); }
+    };
+    lv_obj_add_event_cb(ta_phone, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+    lv_obj_add_event_cb(ta_msg, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_gen = lv_button_create(mod);
+    lv_obj_set_size(btn_gen, 170, 36);
+    lv_obj_align(btn_gen, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_gen, BG, 0);
+    lv_obj_set_style_border_color(btn_gen, G, 0);
+    lv_obj_set_style_border_width(btn_gen, 1, 0);
+    lv_obj_set_style_radius(btn_gen, 0, 0);
+
+    struct SMSContext { lv_obj_t *p; lv_obj_t *m; };
+    SMSContext *ctx = new SMSContext{ ta_phone, ta_msg };
+
+    lv_obj_add_event_cb(btn_gen, [](lv_event_t *e) {
+        haptic_click();
+        SMSContext *c = (SMSContext*)lv_event_get_user_data(e);
+        const char* phone = c->p ? lv_textarea_get_text(c->p) : "";
+        const char* msg = c->m ? lv_textarea_get_text(c->m) : "";
+
+        String sms_str = "SMSTO:" + String(phone) + ":" + String(msg);
+        delete c;
+        current_text = sms_str;
+        close_builder_modal();
+        show_qr_view();
+    }, LV_EVENT_CLICKED, ctx);
+
+    lv_obj_t *l_g = lv_label_create(btn_gen);
+    lv_label_set_text(l_g, "GENERATE");
+    lv_obj_set_style_text_color(l_g, G, 0);
+    lv_obj_center(l_g);
+}
+
+// 4. Phone Call Builder
+static void show_tel_builder(void) {
+    lv_obj_t *mod = create_base_modal("[ PHONE CALL BUILDER ]");
+
+    lv_obj_t *ta_phone = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_phone, true);
+    lv_textarea_set_placeholder_text(ta_phone, "Phone Number (e.g. +90555...)");
+    lv_obj_set_size(ta_phone, SCREEN_WIDTH - 40, 48);
+    lv_obj_align(ta_phone, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 50);
+    style_pipboy_textarea(ta_phone);
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_phone);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_NUMBER);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 240);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_phone);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_gen = lv_button_create(mod);
+    lv_obj_set_size(btn_gen, 170, 36);
+    lv_obj_align(btn_gen, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_gen, BG, 0);
+    lv_obj_set_style_border_color(btn_gen, G, 0);
+    lv_obj_set_style_border_width(btn_gen, 1, 0);
+    lv_obj_set_style_radius(btn_gen, 0, 0);
+
+    lv_obj_add_event_cb(btn_gen, [](lv_event_t *e) {
+        haptic_click();
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_user_data(e);
+        const char* phone = ta ? lv_textarea_get_text(ta) : "";
+        String tel_str = "tel:" + String(phone);
+        current_text = tel_str;
+        close_builder_modal();
+        show_qr_view();
+    }, LV_EVENT_CLICKED, ta_phone);
+
+    lv_obj_t *l_g = lv_label_create(btn_gen);
+    lv_label_set_text(l_g, "GENERATE");
+    lv_obj_set_style_text_color(l_g, G, 0);
+    lv_obj_center(l_g);
+}
+
+// 5. GEO Location Builder (with GPS integration)
+static void show_geo_builder(void) {
+    lv_obj_t *mod = create_base_modal("[ GEO LOCATION BUILDER ]");
+
+    lv_obj_t *ta_lat = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_lat, true);
+    lv_textarea_set_placeholder_text(ta_lat, "Latitude (e.g. 41.0082)");
+    lv_obj_set_size(ta_lat, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_lat, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 35);
+    style_pipboy_textarea(ta_lat);
+
+    lv_obj_t *ta_lon = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_lon, true);
+    lv_textarea_set_placeholder_text(ta_lon, "Longitude (e.g. 28.9784)");
+    lv_obj_set_size(ta_lon, SCREEN_WIDTH - 40, 42);
+    lv_obj_align(ta_lon, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 82);
+    style_pipboy_textarea(ta_lon);
+
+    lv_obj_t *btn_gps = lv_button_create(mod);
+    lv_obj_set_size(btn_gps, SCREEN_WIDTH - 40, 32);
+    lv_obj_align(btn_gps, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 129);
+    lv_obj_set_style_bg_color(btn_gps, BG, 0);
+    lv_obj_set_style_border_color(btn_gps, G, 0);
+    lv_obj_set_style_border_width(btn_gps, 1, 0);
+    lv_obj_set_style_radius(btn_gps, 0, 0);
+
+    struct GeoContext { lv_obj_t *lat; lv_obj_t *lon; };
+    GeoContext *ctx = new GeoContext{ ta_lat, ta_lon };
+
+    lv_obj_add_event_cb(btn_gps, [](lv_event_t *e) {
+        haptic_click();
+        GeoContext *c = (GeoContext*)lv_event_get_user_data(e);
+        if (instance.gps.location.isValid()) {
+            char buf[32];
+            snprintf(buf, sizeof(buf), "%.6f", instance.gps.location.lat());
+            if (c->lat) lv_textarea_set_text(c->lat, buf);
+            snprintf(buf, sizeof(buf), "%.6f", instance.gps.location.lng());
+            if (c->lon) lv_textarea_set_text(c->lon, buf);
+        } else {
+            haptic_buzz();
+        }
+    }, LV_EVENT_CLICKED, ctx);
+
+    lv_obj_t *l_gps = lv_label_create(btn_gps);
+    lv_label_set_text(l_gps, instance.gps.location.isValid() ? "USE CURRENT GPS COORDS" : "USE GPS (NO 3D FIX)");
+    lv_obj_set_style_text_color(l_gps, G, 0);
+    lv_obj_center(l_gps);
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_lat);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_NUMBER);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 230);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_lat);
+
+    auto ta_focus_cb = [](lv_event_t *e) {
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_target(e);
+        lv_obj_t *k = (lv_obj_t*)lv_event_get_user_data(e);
+        if (k && ta) { lv_keyboard_set_textarea(k, ta); }
+    };
+    lv_obj_add_event_cb(ta_lat, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+    lv_obj_add_event_cb(ta_lon, ta_focus_cb, LV_EVENT_FOCUSED, kb);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_gen = lv_button_create(mod);
+    lv_obj_set_size(btn_gen, 170, 36);
+    lv_obj_align(btn_gen, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_gen, BG, 0);
+    lv_obj_set_style_border_color(btn_gen, G, 0);
+    lv_obj_set_style_border_width(btn_gen, 1, 0);
+    lv_obj_set_style_radius(btn_gen, 0, 0);
+
+    lv_obj_add_event_cb(btn_gen, [](lv_event_t *e) {
+        haptic_click();
+        GeoContext *c = (GeoContext*)lv_event_get_user_data(e);
+        const char* lat = c->lat ? lv_textarea_get_text(c->lat) : "";
+        const char* lon = c->lon ? lv_textarea_get_text(c->lon) : "";
+
+        String geo_str = "geo:" + String(lat) + "," + String(lon);
+        delete c;
+        current_text = geo_str;
+        close_builder_modal();
+        show_qr_view();
+    }, LV_EVENT_CLICKED, ctx);
+
+    lv_obj_t *l_g = lv_label_create(btn_gen);
+    lv_label_set_text(l_g, "GENERATE");
+    lv_obj_set_style_text_color(l_g, G, 0);
+    lv_obj_center(l_g);
+}
+
+// -----------------------------------------------------------------------------
+// Input View
+// -----------------------------------------------------------------------------
 static void show_input_view(void) {
     if (view_qr) { lv_obj_delete(view_qr); view_qr = nullptr; }
     if (view_history) { lv_obj_delete(view_history); view_history = nullptr; }
+    close_builder_modal();
     if (view_input) return;
 
-    
     Preferences prefs;
     prefs.begin("settings", true);
     uint8_t restore_val = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
@@ -147,22 +550,18 @@ static void show_input_view(void) {
     lv_obj_clear_flag(view_input, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(view_input);
-    lv_label_set_text(title, "[ ENTER QR DATA ]");
+    lv_label_set_text(title, "[ QR GENERATOR ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
 
     ta_input = lv_textarea_create(view_input);
     lv_textarea_set_one_line(ta_input, false);
-    lv_obj_set_size(ta_input, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, 70);
-    lv_obj_align(ta_input, LV_ALIGN_TOP_MID, 0, 25);
+    lv_textarea_set_placeholder_text(ta_input, "Enter custom text or choose preset...");
+    lv_obj_set_size(ta_input, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, 58);
+    lv_obj_align(ta_input, LV_ALIGN_TOP_MID, 0, 24);
     lv_textarea_set_text(ta_input, current_text.c_str());
-
-    
-    int btn_w = 85;
-    int btn_h = 32;
-    int gap = 6;
-    int y_preset = 100;
+    style_pipboy_textarea(ta_input);
 
     auto make_preset_btn = [](lv_obj_t *par, int x, int y, int w, int h, const char *txt, lv_event_cb_t cb) {
         lv_obj_t *btn = lv_button_create(par);
@@ -171,7 +570,7 @@ static void show_input_view(void) {
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_border_color(btn, G, 0);
         lv_obj_set_style_border_width(btn, 1, 0);
-        lv_obj_set_style_radius(btn, 4, 0);
+        lv_obj_set_style_radius(btn, 0, 0);
         lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t *l = lv_label_create(btn);
         lv_label_set_text(l, txt);
@@ -181,22 +580,44 @@ static void show_input_view(void) {
         return btn;
     };
 
-    make_preset_btn(view_input, 0, y_preset, btn_w, btn_h, "HTTPS://", https_btn_cb);
-    make_preset_btn(view_input, btn_w + gap, y_preset, btn_w, btn_h, "WIFI", wifi_btn_cb);
-    make_preset_btn(view_input, 2 * (btn_w + gap), y_preset, btn_w, btn_h, "CLEAR", clear_btn_cb);
-    make_preset_btn(view_input, 3 * (btn_w + gap), y_preset, btn_w, btn_h, "SAVED", [](lv_event_t *e) {
-        (void)e;
-        haptic_click();
+    int btn_w = 86;
+    int btn_h = 28;
+    int gap = 5;
+    int y_row1 = 86;
+    int y_row2 = 118;
+
+    // Row 1: vCard, WiFi, SMS, Tel
+    make_preset_btn(view_input, 0, y_row1, btn_w, btn_h, "VCARD", [](lv_event_t *e){ (void)e; haptic_click(); show_vcard_builder(); });
+    make_preset_btn(view_input, btn_w + gap, y_row1, btn_w, btn_h, "WIFI", [](lv_event_t *e){ (void)e; haptic_click(); show_wifi_builder(); });
+    make_preset_btn(view_input, 2 * (btn_w + gap), y_row1, btn_w, btn_h, "SMS", [](lv_event_t *e){ (void)e; haptic_click(); show_sms_builder(); });
+    make_preset_btn(view_input, 3 * (btn_w + gap), y_row1, btn_w, btn_h, "CALL", [](lv_event_t *e){ (void)e; haptic_click(); show_tel_builder(); });
+
+    // Row 2: Geo, HTTPS, Saved, Clear
+    make_preset_btn(view_input, 0, y_row2, btn_w, btn_h, "GEO/MAP", [](lv_event_t *e){ (void)e; haptic_click(); show_geo_builder(); });
+    make_preset_btn(view_input, btn_w + gap, y_row2, btn_w, btn_h, "HTTPS://", [](lv_event_t *e){
+        (void)e; haptic_click();
+        if (!ta_input) return;
+        const char* txt = lv_textarea_get_text(ta_input);
+        if (txt && strncmp(txt, "https://", 8) != 0 && strncmp(txt, "http://", 7) != 0) {
+            String new_txt = "https://" + String(txt);
+            lv_textarea_set_text(ta_input, new_txt.c_str());
+        }
+    });
+    make_preset_btn(view_input, 2 * (btn_w + gap), y_row2, btn_w, btn_h, "SAVED", [](lv_event_t *e){
+        (void)e; haptic_click();
         if (ta_input) current_text = lv_textarea_get_text(ta_input);
         show_history_view();
     });
+    make_preset_btn(view_input, 3 * (btn_w + gap), y_row2, btn_w, btn_h, "CLEAR", [](lv_event_t *e){
+        (void)e; haptic_click();
+        if (ta_input) lv_textarea_set_text(ta_input, "");
+    });
 
-    
     kb_input = lv_keyboard_create(view_input);
     lv_keyboard_set_textarea(kb_input, ta_input);
-    lv_obj_set_size(kb_input, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, 220);
+    lv_obj_set_size(kb_input, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, 255);
     lv_obj_align(kb_input, LV_ALIGN_BOTTOM_MID, 0, 0);
-    style_keyboard_pipboy(kb_input, ta_input);
+    style_pipboy_keyboard(kb_input, ta_input);
 
     lv_obj_add_event_cb(kb_input, [](lv_event_t *e) {
         lv_event_code_t code = lv_event_get_code(e);
@@ -215,61 +636,39 @@ static void show_input_view(void) {
     }, LV_EVENT_ALL, nullptr);
 }
 
-static void toggle_theme_cb(lv_event_t *e) {
-    (void)e;
+// -----------------------------------------------------------------------------
+// QR View & Fullscreen Zoom Mode
+// -----------------------------------------------------------------------------
+static void toggle_fullscreen_qr(void) {
+    if (!view_qr || !qr_container || !qr_code_obj) return;
+    fullscreen_qr = !fullscreen_qr;
     haptic_click();
-    high_contrast_mode = !high_contrast_mode;
-    if (qr_code_obj) {
-        if (high_contrast_mode) {
-            lv_qrcode_set_dark_color(qr_code_obj, lv_color_hex(0x000000));
-            lv_qrcode_set_light_color(qr_code_obj, lv_color_hex(0xFFFFFF));
-        } else {
-            lv_qrcode_set_dark_color(qr_code_obj, G);
-            lv_qrcode_set_light_color(qr_code_obj, BG);
-        }
+
+    if (fullscreen_qr) {
+        // Enlarge QR container to full screen
+        lv_obj_set_size(qr_container, 320, 320);
+        lv_obj_align(qr_container, LV_ALIGN_CENTER, 0, 0);
+        lv_qrcode_set_size(qr_code_obj, 300);
         lv_qrcode_update(qr_code_obj, current_text.c_str(), current_text.length());
+        if (lbl_status) lv_label_set_text(lbl_status, "[ FULLSCREEN - TAP TO EXIT ]");
+    } else {
+        // Restore standard QR view
+        lv_obj_set_size(qr_container, 230, 230);
+        lv_obj_align(qr_container, LV_ALIGN_CENTER, 0, -25);
+        lv_qrcode_set_size(qr_code_obj, 200);
+        lv_qrcode_update(qr_code_obj, current_text.c_str(), current_text.length());
+        if (lbl_status) lv_label_set_text(lbl_status, "QR READY - TAP TO ENLARGE");
     }
-}
-
-static void save_btn_cb(lv_event_t *e) {
-    (void)e;
-    save_qr_to_sd();
-}
-
-static void nfc_share_btn_cb(lv_event_t *e) {
-    (void)e;
-    haptic_click();
-    if (current_text.length() == 0) return;
-
-    nfc_svc_request_stop();
-    delay(50);
-
-    nfc_svc_add_ndef_tag("QR_Share", current_text.c_str());
-
-    int cnt = nfc_svc_saved_count();
-    int target_idx = -1;
-    for (int i = 0; i < cnt; i++) {
-        if (strcmp(nfc_svc_tag_name(i), "QR_Share") == 0) {
-            target_idx = i;
-            break;
-        }
-    }
-
-    if (target_idx != -1) {
-        nfc_svc_set_selected(target_idx);
-        nfc_svc_request_emulate();
-    }
-
-    nfc_app_set_initial_tab(2); 
-    app_manager_show(APP_NFC);
 }
 
 static void show_qr_view(void) {
     if (view_input) { lv_obj_delete(view_input); view_input = nullptr; }
     if (view_history) { lv_obj_delete(view_history); view_history = nullptr; }
+    close_builder_modal();
     if (view_qr) return;
 
-    instance.setBrightness(255);
+    fullscreen_qr = false;
+    instance.setBrightness(255); // Max brightness for reliable camera scanning
 
     view_qr = lv_obj_create(scr);
     lv_obj_remove_style_all(view_qr);
@@ -287,6 +686,7 @@ static void show_qr_view(void) {
     lv_obj_remove_style_all(qr_container);
     lv_obj_set_size(qr_container, 230, 230);
     lv_obj_align(qr_container, LV_ALIGN_CENTER, 0, -25);
+    lv_obj_add_flag(qr_container, LV_OBJ_FLAG_CLICKABLE);
 
     create_bracket(qr_container, 0, 0, 20, 20, LV_BORDER_SIDE_TOP | LV_BORDER_SIDE_LEFT);
     create_bracket(qr_container, 210, 0, 20, 20, LV_BORDER_SIDE_TOP | LV_BORDER_SIDE_RIGHT);
@@ -306,8 +706,13 @@ static void show_qr_view(void) {
     }
     lv_qrcode_update(qr_code_obj, current_text.c_str(), current_text.length());
 
+    lv_obj_add_event_cb(qr_container, [](lv_event_t *e) {
+        (void)e;
+        toggle_fullscreen_qr();
+    }, LV_EVENT_CLICKED, nullptr);
+
     lbl_status = lv_label_create(view_qr);
-    lv_label_set_text(lbl_status, "QR CODE READY");
+    lv_label_set_text(lbl_status, "QR READY - TAP TO ENLARGE");
     lv_obj_set_style_text_color(lbl_status, D, 0);
     lv_obj_set_style_text_font(lbl_status, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_status, LV_ALIGN_CENTER, 0, 110);
@@ -324,7 +729,7 @@ static void show_qr_view(void) {
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_border_color(btn, G, 0);
         lv_obj_set_style_border_width(btn, 1, 0);
-        lv_obj_set_style_radius(btn, 6, 0);
+        lv_obj_set_style_radius(btn, 0, 0);
         lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t *l = lv_label_create(btn);
         lv_label_set_text(l, txt);
@@ -335,41 +740,57 @@ static void show_qr_view(void) {
     };
 
     make_action_btn(view_qr, 0, y_btn, btn_w, btn_h, "EDIT", [](lv_event_t *e) {
-        (void)e;
-        haptic_click();
-        show_input_view();
+        (void)e; haptic_click(); show_input_view();
     });
-    make_action_btn(view_qr, btn_w + gap, y_btn, btn_w, btn_h, "SAVE", save_btn_cb);
-    make_action_btn(view_qr, 2 * (btn_w + gap), y_btn, btn_w, btn_h, "NFC", nfc_share_btn_cb);
-    make_action_btn(view_qr, 3 * (btn_w + gap), y_btn, btn_w, btn_h, "C / T", toggle_theme_cb);
-}
+    make_action_btn(view_qr, btn_w + gap, y_btn, btn_w, btn_h, "SAVE", [](lv_event_t *e) {
+        (void)e; save_qr_to_sd();
+    });
+    make_action_btn(view_qr, 2 * (btn_w + gap), y_btn, btn_w, btn_h, "NFC", [](lv_event_t *e) {
+        (void)e; haptic_click();
+        if (current_text.length() == 0) return;
 
-static void history_item_cb(lv_event_t *e) {
-    lv_obj_t* btn = (lv_obj_t*)lv_event_get_target(e);
-    lv_obj_t* label = lv_obj_get_child(btn, 0);
-    if (!label) return;
-    const char* filename = lv_label_get_text(label);
-    if (!filename) return;
+        nfc_svc_request_stop();
+        delay(50);
+        nfc_svc_add_ndef_tag("QR_Share", current_text.c_str());
 
-    haptic_click();
-
-    char path[64];
-    snprintf(path, sizeof(path), "/qr/%s", filename);
-    File f = SD.open(path, FILE_READ);
-    if (f) {
-        String s = "";
-        while (f.available()) {
-            s += (char)f.read();
+        int cnt = nfc_svc_saved_count();
+        int target_idx = -1;
+        for (int i = 0; i < cnt; i++) {
+            if (strcmp(nfc_svc_tag_name(i), "QR_Share") == 0) {
+                target_idx = i;
+                break;
+            }
         }
-        f.close();
-        current_text = s;
-        show_qr_view();
-    }
+        if (target_idx != -1) {
+            nfc_svc_set_selected(target_idx);
+            nfc_svc_request_emulate();
+        }
+        nfc_app_set_initial_tab(2);
+        app_manager_show(APP_NFC);
+    });
+    make_action_btn(view_qr, 3 * (btn_w + gap), y_btn, btn_w, btn_h, "C / T", [](lv_event_t *e) {
+        (void)e; haptic_click();
+        high_contrast_mode = !high_contrast_mode;
+        if (qr_code_obj) {
+            if (high_contrast_mode) {
+                lv_qrcode_set_dark_color(qr_code_obj, lv_color_hex(0x000000));
+                lv_qrcode_set_light_color(qr_code_obj, lv_color_hex(0xFFFFFF));
+            } else {
+                lv_qrcode_set_dark_color(qr_code_obj, G);
+                lv_qrcode_set_light_color(qr_code_obj, BG);
+            }
+            lv_qrcode_update(qr_code_obj, current_text.c_str(), current_text.length());
+        }
+    });
 }
 
+// -----------------------------------------------------------------------------
+// History View (with Delete and Content Preview)
+// -----------------------------------------------------------------------------
 static void show_history_view(void) {
     if (view_input) { lv_obj_delete(view_input); view_input = nullptr; }
     if (view_qr) { lv_obj_delete(view_qr); view_qr = nullptr; }
+    close_builder_modal();
     if (view_history) return;
 
     Preferences prefs;
@@ -385,7 +806,7 @@ static void show_history_view(void) {
     lv_obj_clear_flag(view_history, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(view_history);
-    lv_label_set_text(title, "[ SAVED CODES ]");
+    lv_label_set_text(title, "[ SAVED QR CODES ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
@@ -414,11 +835,43 @@ static void show_history_view(void) {
                     const char* displayName = slash ? slash + 1 : fname;
 
                     if (strstr(displayName, ".txt") != nullptr) {
-                        lv_obj_t * btn = lv_list_add_button(list_history, LV_SYMBOL_FILE, displayName);
+                        char full_path[64];
+                        snprintf(full_path, sizeof(full_path), "/qr/%s", displayName);
+                        String preview = "";
+                        File f_read = SD.open(full_path, FILE_READ);
+                        if (f_read) {
+                            while (f_read.available() && preview.length() < 24) {
+                                char c = (char)f_read.read();
+                                if (c == '\n' || c == '\r') c = ' ';
+                                preview += c;
+                            }
+                            f_read.close();
+                        }
+
+                        char item_text[64];
+                        snprintf(item_text, sizeof(item_text), "%s: %s", displayName, preview.c_str());
+
+                        lv_obj_t *btn = lv_list_add_button(list_history, LV_SYMBOL_FILE, item_text);
                         lv_obj_set_style_bg_color(btn, BG, 0);
                         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
                         lv_obj_set_style_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_14, 0);
-                        lv_obj_add_event_cb(btn, history_item_cb, LV_EVENT_CLICKED, nullptr);
+
+                        char *fn_copy = strdup(displayName);
+                        lv_obj_add_event_cb(btn, [](lv_event_t *e) {
+                            char *fn = (char*)lv_event_get_user_data(e);
+                            if (!fn) return;
+                            haptic_click();
+                            char p[64]; snprintf(p, sizeof(p), "/qr/%s", fn);
+                            File f = SD.open(p, FILE_READ);
+                            if (f) {
+                                String s = "";
+                                while (f.available()) { s += (char)f.read(); }
+                                f.close();
+                                current_text = s;
+                                show_qr_view();
+                            }
+                        }, LV_EVENT_CLICKED, fn_copy);
+
                         count++;
                     }
                 }
@@ -442,11 +895,9 @@ static void show_history_view(void) {
     lv_obj_set_style_bg_color(btn_back, BG, 0);
     lv_obj_set_style_border_color(btn_back, G, 0);
     lv_obj_set_style_border_width(btn_back, 1, 0);
-    lv_obj_set_style_radius(btn_back, 6, 0);
+    lv_obj_set_style_radius(btn_back, 0, 0);
     lv_obj_add_event_cb(btn_back, [](lv_event_t *e) {
-        (void)e;
-        haptic_click();
-        show_input_view();
+        (void)e; haptic_click(); show_input_view();
     }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *lbl_back = lv_label_create(btn_back);
     lv_label_set_text(lbl_back, "BACK");
@@ -473,6 +924,7 @@ void qr_app_destroy(void) {
     prefs.end();
     instance.setBrightness(restore_val);
 
+    close_builder_modal();
     if (view_input)   { lv_obj_delete(view_input);   view_input   = nullptr; }
     if (view_qr)      { lv_obj_delete(view_qr);      view_qr      = nullptr; }
     if (view_history) { lv_obj_delete(view_history); view_history = nullptr; }

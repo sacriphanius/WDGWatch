@@ -238,6 +238,7 @@ static char* cmd_recon_results(void) {
         JsonObject o = wf.add<JsonObject>();
         o["ssid"] = n->ssid; o["bssid"] = n->bssid;
         o["rssi"] = n->rssi; o["ch"] = n->channel; o["auth"] = n->auth;
+        o["suspicious"] = n->is_suspicious; o["threat"] = n->threat_type;
     }
     JsonArray bl = doc["ble"].to<JsonArray>();
     for (int i = 0; i < recon_ble_count(); i++) {
@@ -245,7 +246,7 @@ static char* cmd_recon_results(void) {
         if (!d) continue;
         JsonObject o = bl.add<JsonObject>();
         o["mac"] = d->mac; o["name"] = d->name;
-        o["rssi"] = d->rssi; o["airtag"] = d->is_airtag; o["flipper"] = d->is_flipper;
+        o["rssi"] = d->rssi; o["airtag"] = d->is_airtag; o["smarttag"] = d->is_smarttag; o["flipper"] = d->is_flipper; o["meshtastic"] = d->is_meshtastic; o["meshcore"] = d->is_meshcore; o["camera"] = d->is_camera; o["cam_type"] = d->camera_type;
     }
     char *buf = (char*)malloc(4096);
     serializeJson(doc, buf, 4096);

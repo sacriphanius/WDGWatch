@@ -33,8 +33,6 @@ constexpr uint8_t kLabPack[2] = {0xA5, 0x5A};
 
 void Type2Tag::begin(const uint8_t uid[7], const char *uriBody) {
     memset(memory_, 0, sizeof(memory_));
-    memoryLength_ = 45U * kPageSize;
-    profile_ = Profile::Ntag213;
     unsupportedCommandCount_ = 0;
     lastCommand_ = 0;
     syntheticLabProfile_ = true;
@@ -51,25 +49,152 @@ void Type2Tag::begin(const uint8_t uid[7], const char *uriBody) {
     memory_[8] = uid[3] ^ uid[4] ^ uid[5] ^ uid[6];
     memory_[9] = 0x48;
 
-    memory_[12] = 0xE1;
-    memory_[13] = 0x10;
-    memory_[14] = 0x12;
-    memory_[15] = 0x0F;
+    const char *payload = uriBody ? uriBody : "";
+    size_t payloadLen = strlen(payload);
 
-    const size_t uriLength = strnlen(uriBody, 120);
-    const size_t ndefLength = uriLength + 5;
+    uint8_t ndefMsg[512];
+    size_t ndefMsgLen = 0;
+
+    if (strncmp(payload, "http://www.", 11) == 0) {
+        const char *body = payload + 11;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x01;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "https://www.", 12) == 0) {
+        const char *body = payload + 12;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x02;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "http://", 7) == 0) {
+        const char *body = payload + 7;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x03;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "https://", 8) == 0) {
+        const char *body = payload + 8;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x04;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "tel:", 4) == 0) {
+        const char *body = payload + 4;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x05;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "mailto:", 7) == 0) {
+        const char *body = payload + 7;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x06;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "geo:", 4) == 0 || strncmp(payload, "SMSTO:", 6) == 0 || strncmp(payload, "sms:", 4) == 0) {
+        size_t bLen = payloadLen;
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U';
+        ndefMsg[4] = 0x00;
+        memcpy(&ndefMsg[5], payload, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strstr(payload, "BEGIN:VCARD") != nullptr) {
+        const char *mimeType = "text/vcard";
+        size_t mimeLen = strlen(mimeType);
+        if (payloadLen <= 255) {
+            ndefMsg[0] = 0xD2;
+            ndefMsg[1] = (uint8_t)mimeLen;
+            ndefMsg[2] = (uint8_t)payloadLen;
+            memcpy(&ndefMsg[3], mimeType, mimeLen);
+            memcpy(&ndefMsg[3 + mimeLen], payload, payloadLen);
+            ndefMsgLen = 3 + mimeLen + payloadLen;
+        } else {
+            ndefMsg[0] = 0xC2;
+            ndefMsg[1] = (uint8_t)mimeLen;
+            ndefMsg[2] = 0x00;
+            ndefMsg[3] = 0x00;
+            ndefMsg[4] = (uint8_t)((payloadLen >> 8) & 0xFF);
+            ndefMsg[5] = (uint8_t)(payloadLen & 0xFF);
+            memcpy(&ndefMsg[6], mimeType, mimeLen);
+            memcpy(&ndefMsg[6 + mimeLen], payload, payloadLen);
+            ndefMsgLen = 6 + mimeLen + payloadLen;
+        }
+    } else {
+        const char *lang = "en";
+        uint8_t status = (uint8_t)strlen(lang);
+        size_t pLen = 1 + strlen(lang) + payloadLen;
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)pLen;
+        ndefMsg[3] = 'T';
+        ndefMsg[4] = status;
+        memcpy(&ndefMsg[5], lang, strlen(lang));
+        memcpy(&ndefMsg[5 + strlen(lang)], payload, payloadLen);
+        ndefMsgLen = 5 + strlen(lang) + payloadLen;
+    }
+
+    size_t totalNeeded = 16 + 2 + ndefMsgLen + 1;
+    if (totalNeeded <= 45 * kPageSize) {
+        profile_ = Profile::Ntag213;
+        memoryLength_ = 45U * kPageSize;
+        memory_[12] = 0xE1;
+        memory_[13] = 0x10;
+        memory_[14] = 0x12;
+        memory_[15] = 0x00;
+    } else if (totalNeeded <= 135 * kPageSize) {
+        profile_ = Profile::Ntag215;
+        memoryLength_ = 135U * kPageSize;
+        memory_[12] = 0xE1;
+        memory_[13] = 0x10;
+        memory_[14] = 0x3E;
+        memory_[15] = 0x00;
+    } else {
+        profile_ = Profile::Ntag216;
+        memoryLength_ = 231U * kPageSize;
+        memory_[12] = 0xE1;
+        memory_[13] = 0x10;
+        memory_[14] = 0x6D;
+        memory_[15] = 0x00;
+    }
+
     uint8_t *out = &memory_[16];
-
     *out++ = 0x03;
-    *out++ = static_cast<uint8_t>(ndefLength);
-    *out++ = 0xD1;
-    *out++ = 0x01;
-    *out++ = static_cast<uint8_t>(uriLength + 1);
-    *out++ = 'U';
-    *out++ = 0x04;
-    memcpy(out, uriBody, uriLength);
-    out += uriLength;
-    *out = 0xFE;
+    if (ndefMsgLen <= 254) {
+        *out++ = (uint8_t)ndefMsgLen;
+    } else {
+        *out++ = 0xFF;
+        *out++ = (uint8_t)((ndefMsgLen >> 8) & 0xFF);
+        *out++ = (uint8_t)(ndefMsgLen & 0xFF);
+    }
+    memcpy(out, ndefMsg, ndefMsgLen);
+    out += ndefMsgLen;
+    *out++ = 0xFE;
 }
 
 bool Type2Tag::beginRaw(const uint8_t *memory, size_t memoryLength) {

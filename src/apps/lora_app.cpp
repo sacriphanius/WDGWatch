@@ -175,7 +175,7 @@ static void invert_toggle_cb(lv_event_t *e) {
     refresh_popup_opts();
 }
 
-static void style_keyboard_pipboy(lv_obj_t *kb, lv_obj_t *ta);
+
 
 static void ric_kb_event_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -195,19 +195,20 @@ static void ric_click_cb(lv_event_t *e) {
     ric_ta = lv_textarea_create(popup_win);
     lv_textarea_set_one_line(ric_ta, true);
     lv_textarea_set_accepted_chars(ric_ta, "0123456789");
-    lv_obj_set_size(ric_ta, 260, 45);
-    lv_obj_align(ric_ta, LV_ALIGN_TOP_MID, 0, 70);
+    lv_obj_set_size(ric_ta, 280, 45);
+    lv_obj_align(ric_ta, LV_ALIGN_TOP_MID, 0, 60);
     char buf[16]; snprintf(buf, sizeof(buf), "%lu", (unsigned long)popup_selected_ric);
     lv_textarea_set_text(ric_ta, buf);
 
     ric_kb = lv_keyboard_create(popup_win);
     lv_keyboard_set_mode(ric_kb, LV_KEYBOARD_MODE_NUMBER);
     lv_keyboard_set_textarea(ric_kb, ric_ta);
-    lv_obj_set_size(ric_kb, 340, 180);
+    lv_obj_set_size(ric_kb, 360, 240);
     lv_obj_align(ric_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_obj_add_event_cb(ric_kb, ric_kb_event_cb, LV_EVENT_ALL, nullptr);
 
-    style_keyboard_pipboy(ric_kb, ric_ta);
+    style_pipboy_keyboard(ric_kb, ric_ta);
+    lv_obj_set_style_text_font(ric_kb, &lv_font_montserrat_20, LV_PART_ITEMS);
 }
 
 static void refresh_popup_opts(void) {
@@ -537,23 +538,7 @@ static void toggle_other_devices_cb(lv_event_t *e) {
     refresh_popup_opts();
 }
 
-static void style_keyboard_pipboy(lv_obj_t *kb, lv_obj_t *ta) {
-    lv_obj_set_style_bg_color(ta, BG, 0);
-    lv_obj_set_style_border_color(ta, G, 0);
-    lv_obj_set_style_border_width(ta, 1, 0);
-    lv_obj_set_style_text_color(ta, G, 0);
-    lv_obj_set_style_radius(ta, 0, 0);
-    lv_obj_set_style_text_font(ta, &lv_font_montserrat_18, 0);
 
-    lv_obj_set_style_bg_color(kb, BG, 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, LV_PART_ITEMS);
-}
 
 static void kb_msg_event_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -630,11 +615,11 @@ static void show_message_keyboard(void) {
 
     kb_message = lv_keyboard_create(lora_kbd_container);
     lv_keyboard_set_textarea(kb_message, ta_message);
-    lv_obj_set_size(kb_message, 410 - 20, 240);
+    lv_obj_set_size(kb_message, 410 - 20, 260);
     lv_obj_align(kb_message, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb_message, kb_msg_event_cb, LV_EVENT_ALL, nullptr);
 
-    style_keyboard_pipboy(kb_message, ta_message);
+    style_pipboy_keyboard(kb_message, ta_message);
 }
 
 static void send_msg_btn_cb(lv_event_t *e) {
@@ -699,11 +684,11 @@ static void show_name_keyboard(void) {
 
     kb_name = lv_keyboard_create(name_kbd_container);
     lv_keyboard_set_textarea(kb_name, ta_name);
-    lv_obj_set_size(kb_name, 410 - 20, 240);
+    lv_obj_set_size(kb_name, 410 - 20, 260);
     lv_obj_align(kb_name, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb_name, kb_name_event_cb, LV_EVENT_ALL, nullptr);
 
-    style_keyboard_pipboy(kb_name, ta_name);
+    style_pipboy_keyboard(kb_name, ta_name);
 }
 
 static void name_btn_cb(lv_event_t *e) {

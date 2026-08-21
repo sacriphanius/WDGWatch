@@ -601,13 +601,53 @@ static const char* auth_type_str(wifi_auth_mode_t auth) {
 }
 
 static bool check_is_airtag(const NimBLEAdvertisedDevice* dev) {
-    if (!dev->haveManufacturerData()) return false;
-    auto mfg = dev->getManufacturerData();
-    if (mfg.size() < 3) return false;
+    if (dev->haveName()) {
+        std::string nm = dev->getName();
+        std::string lower = nm;
+        for (auto &c : lower) c = tolower(c);
+        if (lower.find("airtag") != std::string::npos || lower.find("air tag") != std::string::npos || lower.find("findmy") != std::string::npos) {
+            return true;
+        }
+    }
+    if (dev->haveManufacturerData()) {
+        auto mfg = dev->getManufacturerData();
+        if (mfg.size() >= 3) {
+            if ((uint8_t)mfg[0] == 0x4C && (uint8_t)mfg[1] == 0x00) {
+                uint8_t type = (uint8_t)mfg[2];
+                if (type == 0x12 || type == 0x07 || type == 0x10) return true;
+            }
+        }
+    }
+    return false;
+}
 
-    if ((uint8_t)mfg[0] == 0x4C && (uint8_t)mfg[1] == 0x00) {
-        uint8_t type = (uint8_t)mfg[2];
-        if (type == 0x12 || type == 0x07) return true;
+static bool check_is_smarttag(const NimBLEAdvertisedDevice* dev) {
+    if (dev->haveName()) {
+        std::string nm = dev->getName();
+        std::string lower = nm;
+        for (auto &c : lower) c = tolower(c);
+        if (lower.find("smarttag") != std::string::npos || 
+            lower.find("smart tag") != std::string::npos || 
+            lower.find("galaxy tag") != std::string::npos ||
+            lower.find("samsung tag") != std::string::npos) {
+            return true;
+        }
+    }
+    if (dev->haveServiceUUID()) {
+        NimBLEUUID serviceUUID = dev->getServiceUUID();
+        std::string uuidStr = serviceUUID.toString();
+        for (auto &c : uuidStr) c = tolower(c);
+        if (uuidStr.find("fd5a") != std::string::npos || uuidStr.find("fd6f") != std::string::npos) {
+            return true;
+        }
+    }
+    if (dev->haveManufacturerData()) {
+        auto mfg = dev->getManufacturerData();
+        if (mfg.size() >= 2) {
+            if ((uint8_t)mfg[0] == 0x75 && (uint8_t)mfg[1] == 0x00) {
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -617,10 +657,187 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
         std::string name = dev->getName();
         std::string name_lower = name;
         for (auto &c : name_lower) c = tolower(c);
-        if (name_lower.find("flipper") != std::string::npos) {
+        if (name_lower.find("flipper") != std::string::npos ||
+            name_lower.find("fzp_") != std::string::npos ||
+            name_lower.find("flip_") != std::string::npos) {
             return true;
         }
     }
+    // Flipper Zero official BLE Service UUID: 30820001-7394-4da3-91b6-608765e30236
+    if (dev->haveServiceUUID()) {
+        size_t count = dev->getServiceUUIDCount();
+        for (size_t i = 0; i < count; i++) {
+            std::string uStr = dev->getServiceUUID(i).toString();
+            for (auto &c : uStr) c = tolower(c);
+            if (uStr.find("30820001") != std::string::npos || uStr.find("3082") == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev) {
+    if (dev->haveName()) {
+        std::string nm = dev->getName();
+        std::string lower = nm;
+        for (auto &c : lower) c = tolower(c);
+        if (lower.find("meshtastic") != std::string::npos || 
+            lower.find("meshtstc") != std::string::npos ||
+            lower.find("mesh_") != std::string::npos) {
+            return true;
+        }
+    }
+    // Meshtastic BLE Service UUID: cb0b6117-4b99-4d6d-b873-98282b8f4e2f (0x6117)
+    if (dev->haveServiceUUID()) {
+        size_t count = dev->getServiceUUIDCount();
+        for (size_t i = 0; i < count; i++) {
+            std::string uStr = dev->getServiceUUID(i).toString();
+            for (auto &c : uStr) c = tolower(c);
+            if (uStr.find("cb0b6117") != std::string::npos || uStr.find("6117") != std::string::npos) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool check_is_meshcore(const NimBLEAdvertisedDevice* dev) {
+    if (dev->haveName()) {
+        std::string nm = dev->getName();
+        std::string lower = nm;
+        for (auto &c : lower) c = tolower(c);
+        if (lower.find("meshcore") != std::string::npos || 
+            lower.find("mesh_core") != std::string::npos ||
+            lower.find("mesh-core") != std::string::npos ||
+            lower.find("mc_node") != std::string::npos) {
+            return true;
+        }
+    }
+    if (dev->haveServiceUUID()) {
+        size_t count = dev->getServiceUUIDCount();
+        for (size_t i = 0; i < count; i++) {
+            std::string uStr = dev->getServiceUUID(i).toString();
+            for (auto &c : uStr) c = tolower(c);
+            if (uStr.find("4d455348") != std::string::npos) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, size_t max_len) {
+    if (out_type && max_len > 0) out_type[0] = '\0';
+
+    std::string name_lower = "";
+    if (dev->haveName()) {
+        name_lower = dev->getName();
+        for (auto &c : name_lower) c = tolower(c);
+    }
+
+    std::string uuids_lower = "";
+    if (dev->haveServiceUUID()) {
+        size_t count = dev->getServiceUUIDCount();
+        for (size_t i = 0; i < count; i++) {
+            std::string uStr = dev->getServiceUUID(i).toString();
+            for (auto &c : uStr) c = tolower(c);
+            uuids_lower += uStr + " ";
+        }
+    }
+
+    // 1. GoPro (Action Cam)
+    if (name_lower.find("gopro") != std::string::npos ||
+        name_lower.find("hero") != std::string::npos ||
+        name_lower.rfind("gp", 0) == 0 ||
+        uuids_lower.find("fea6") != std::string::npos ||
+        uuids_lower.find("fea5") != std::string::npos ||
+        uuids_lower.find("b5f90001") != std::string::npos) {
+        if (out_type) strncpy(out_type, "GoPro", max_len - 1);
+        return true;
+    }
+
+    // 2. Insta360 (Action / 360 Cam)
+    if (name_lower.find("insta360") != std::string::npos ||
+        name_lower.find("insta 360") != std::string::npos ||
+        name_lower.find("insta_") != std::string::npos ||
+        name_lower.find("insta x") != std::string::npos ||
+        name_lower.find("insta go") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Insta360", max_len - 1);
+        return true;
+    }
+
+    // 3. DJI (Osmo Action / Osmo Pocket)
+    if (name_lower.find("osmo") != std::string::npos ||
+        name_lower.find("dji") != std::string::npos) {
+        if (out_type) strncpy(out_type, "DJI Cam", max_len - 1);
+        return true;
+    }
+
+    // 4. Sony Professional / Mirrorless Cameras
+    if (name_lower.find("sony") != std::string::npos ||
+        name_lower.find("ilce-") != std::string::npos ||
+        name_lower.find("dsc-") != std::string::npos ||
+        name_lower.find("camera remote") != std::string::npos ||
+        uuids_lower.find("fe60") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Sony Cam", max_len - 1);
+        return true;
+    }
+
+    // 5. Canon Professional Cameras
+    if (name_lower.find("canon") != std::string::npos ||
+        name_lower.find("eos") != std::string::npos ||
+        name_lower.find("powershot") != std::string::npos ||
+        name_lower.find("br-e1") != std::string::npos ||
+        uuids_lower.find("fe55") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Canon Cam", max_len - 1);
+        return true;
+    }
+
+    // 6. Nikon Professional Cameras
+    if (name_lower.find("nikon") != std::string::npos ||
+        name_lower.find("snapbridge") != std::string::npos ||
+        uuids_lower.find("fe0e") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Nikon Cam", max_len - 1);
+        return true;
+    }
+
+    // 7. Fujifilm Professional Cameras
+    if (name_lower.find("fujifilm") != std::string::npos ||
+        name_lower.find("fuji") != std::string::npos ||
+        uuids_lower.find("fe4a") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Fuji Cam", max_len - 1);
+        return true;
+    }
+
+    // 8. Smart Glasses & Wearable Cameras (Ray-Ban Meta, Spectacles)
+    if (name_lower.find("ray-ban") != std::string::npos ||
+        name_lower.find("meta glass") != std::string::npos ||
+        name_lower.find("rayban") != std::string::npos ||
+        name_lower.find("spectacles") != std::string::npos ||
+        name_lower.find("luxottica") != std::string::npos) {
+        if (out_type) strncpy(out_type, "SmartGlass", max_len - 1);
+        return true;
+    }
+
+    // 9. Hidden / Mini IP Spy Cameras & Dashcams
+    if (name_lower.find("tuya") != std::string::npos ||
+        name_lower.find("ty_") != std::string::npos ||
+        name_lower.find("smartcam") != std::string::npos ||
+        name_lower.find("ipc_") != std::string::npos ||
+        name_lower.find("spycam") != std::string::npos ||
+        name_lower.find("minicamera") != std::string::npos ||
+        name_lower.find("v380") != std::string::npos ||
+        name_lower.find("lookcam") != std::string::npos ||
+        name_lower.find("hdminicam") != std::string::npos ||
+        name_lower.find("70mai") != std::string::npos ||
+        name_lower.find("viofo") != std::string::npos ||
+        name_lower.find("dashcam") != std::string::npos ||
+        uuids_lower.find("fd50") != std::string::npos) {
+        if (out_type) strncpy(out_type, "Spy/IPCam", max_len - 1);
+        return true;
+    }
+
     return false;
 }
 
@@ -649,14 +866,22 @@ class ReconBLECallbacks : public NimBLEScanCallbacks {
 
         d.rssi = dev->getRSSI();
         d.is_airtag = check_is_airtag(dev);
+        d.is_smarttag = check_is_smarttag(dev);
         d.is_flipper = check_is_flipper(dev);
+        d.is_meshtastic = check_is_meshtastic(dev);
+        d.is_meshcore = check_is_meshcore(dev);
+        d.is_camera = check_is_camera(dev, d.camera_type, sizeof(d.camera_type));
 
         ble_count++;
 
-        Serial.printf("[RECON] BLE: %s \"%s\" RSSI:%d %s %s\n",
+        Serial.printf("[RECON] BLE: %s \"%s\" RSSI:%d %s %s %s %s %s %s\n",
                       d.mac, d.name, d.rssi,
                       d.is_airtag ? "[AIRTAG]" : "",
-                      d.is_flipper ? "[FLIPPER]" : "");
+                      d.is_smarttag ? "[SMARTTAG]" : "",
+                      d.is_flipper ? "[FLIPPER]" : "",
+                      d.is_meshtastic ? "[MESHTASTIC]" : "",
+                      d.is_meshcore ? "[MESHCORE]" : "",
+                      d.is_camera ? d.camera_type : "");
     }
 };
 
@@ -789,6 +1014,68 @@ static bool detect_camera_by_oui(const char* bssid) {
     return false;
 }
 
+static bool check_wifi_threat(const char* ssid, const char* bssid, wifi_auth_mode_t auth, char* out_threat, size_t max_len) {
+    if (out_threat && max_len > 0) out_threat[0] = '\0';
+
+    char lower_ssid[33];
+    int len = strlen(ssid);
+    for (int j = 0; j < len && j < 32; j++) lower_ssid[j] = tolower((unsigned char)ssid[j]);
+    lower_ssid[len < 32 ? len : 32] = '\0';
+
+    char upper_bssid[18];
+    for (int i = 0; i < 17 && bssid[i]; i++) upper_bssid[i] = toupper((unsigned char)bssid[i]);
+    upper_bssid[17] = '\0';
+
+    // 1. WiFi Pineapple
+    if (strstr(lower_ssid, "pineapple") || strstr(lower_ssid, "hak5") ||
+        strncmp(upper_bssid, "00:C0:CA", 8) == 0 || strncmp(upper_bssid, "00:13:EF", 8) == 0) {
+        if (out_threat) strncpy(out_threat, "Pineapple", max_len - 1);
+        return true;
+    }
+
+    // 2. ESP8266 / ESP32 Deauther
+    if (strstr(lower_ssid, "pwned") || strstr(lower_ssid, "deauther") ||
+        strstr(lower_ssid, "deauth_ap") || strstr(lower_ssid, "wlan_deauth")) {
+        if (out_threat) strncpy(out_threat, "Deauther", max_len - 1);
+        return true;
+    }
+
+    // 3. Flipper Zero Marauder
+    if (strstr(lower_ssid, "marauder") || strstr(lower_ssid, "blackmagic")) {
+        if (out_threat) strncpy(out_threat, "Marauder", max_len - 1);
+        return true;
+    }
+
+    // 4. Pwnagotchi
+    if (strstr(lower_ssid, "pwnagotchi") || strncmp(lower_ssid, "pwn_", 4) == 0) {
+        if (out_threat) strncpy(out_threat, "Pwnagotchi", max_len - 1);
+        return true;
+    }
+
+    // 5. Evil Twin / Rogue AP Baits (OPEN Auth)
+    if (auth == WIFI_AUTH_OPEN) {
+        if (strstr(lower_ssid, "freewifi") || strstr(lower_ssid, "free_wifi") ||
+            strstr(lower_ssid, "free public wifi") || strstr(lower_ssid, "coffeeshop") ||
+            strstr(lower_ssid, "xfinitywifi") || strstr(lower_ssid, "googleguest")) {
+            if (out_threat) strncpy(out_threat, "EvilTwin", max_len - 1);
+            return true;
+        }
+    }
+
+    // 6. Hidden Mini IP Cameras & Spy Cams
+    if (detect_camera_by_ssid(ssid) || detect_camera_by_oui(bssid) ||
+        strncmp(lower_ssid, "mv", 2) == 0 || strstr(lower_ssid, "smartlife") ||
+        strstr(lower_ssid, "tuya") || strstr(lower_ssid, "lookcam") ||
+        strstr(lower_ssid, "hdminicam") || strstr(lower_ssid, "v380") ||
+        strstr(lower_ssid, "spycam") || strstr(lower_ssid, "minicamera") ||
+        strstr(lower_ssid, "70mai") || strstr(lower_ssid, "viofo")) {
+        if (out_threat) strncpy(out_threat, "Spy/IPCam", max_len - 1);
+        return true;
+    }
+
+    return false;
+}
+
 static void poll_wifi_scan(void) {
     int16_t result = WiFi.scanComplete();
     if (result == WIFI_SCAN_RUNNING) return;
@@ -810,10 +1097,10 @@ static void poll_wifi_scan(void) {
         net.channel = WiFi.channel(i);
         strncpy(net.auth, auth_type_str(WiFi.encryptionType(i)), sizeof(net.auth) - 1);
         net.auth[sizeof(net.auth) - 1] = '\0';
-        net.is_camera = detect_camera_by_ssid(net.ssid) || detect_camera_by_oui(net.bssid);
-        if (net.is_camera) {
-            Serial.printf("[RECON] !!! CAMERA DETECTED: %s (%s) CH%d %ddBm\n",
-                net.ssid, net.bssid, net.channel, net.rssi);
+        net.is_suspicious = check_wifi_threat(net.ssid, net.bssid, WiFi.encryptionType(i), net.threat_type, sizeof(net.threat_type));
+        if (net.is_suspicious) {
+            Serial.printf("[RECON] !!! ROGUE/SPY WIFI DETECTED: %s (%s) [%s] CH%d %ddBm\n",
+                net.ssid, net.bssid, net.threat_type, net.channel, net.rssi);
         }
     }
     wifi_count = n;

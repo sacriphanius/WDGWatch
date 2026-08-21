@@ -13,7 +13,8 @@ struct ReconWiFi {
     int  rssi;
     int  channel;
     char auth[16];
-    bool is_camera;
+    bool is_suspicious;
+    char threat_type[16];
 };
 
 struct ArpDevice {
@@ -27,7 +28,12 @@ struct BleDevice {
     char name[33];
     int  rssi;
     bool is_airtag;
+    bool is_smarttag;
     bool is_flipper;
+    bool is_meshtastic;
+    bool is_meshcore;
+    bool is_camera;
+    char camera_type[16];
 };
 
 void recon_service_init(void);

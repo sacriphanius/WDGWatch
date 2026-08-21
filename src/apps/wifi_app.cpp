@@ -125,23 +125,7 @@ static void ntp_cb(lv_event_t *e) {
     if (lbl_status) lv_label_set_text(lbl_status, "NTP SYNC REQUESTED...");
 }
 
-static void style_keyboard_pipboy(lv_obj_t *kb, lv_obj_t *ta) {
-    lv_obj_set_style_bg_color(ta, BG, 0);
-    lv_obj_set_style_border_color(ta, G, 0);
-    lv_obj_set_style_border_width(ta, 1, 0);
-    lv_obj_set_style_text_color(ta, G, 0);
-    lv_obj_set_style_radius(ta, 0, 0);
-    lv_obj_set_style_text_font(ta, &lv_font_montserrat_18, 0);
 
-    lv_obj_set_style_bg_color(kb, BG, 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(kb, BG, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, D, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, G, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, LV_PART_ITEMS);
-}
 
 enum WifiConnectState {
     WIFI_CONN_IDLE,
@@ -323,11 +307,11 @@ static void show_password_keyboard(void) {
 
     kb_password = lv_keyboard_create(wifi_kbd_container);
     lv_keyboard_set_textarea(kb_password, ta_password);
-    lv_obj_set_size(kb_password, 410 - 20, 240);
+    lv_obj_set_size(kb_password, 410 - 20, 260);
     lv_obj_align(kb_password, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb_password, kb_event_cb, LV_EVENT_ALL, nullptr);
 
-    style_keyboard_pipboy(kb_password, ta_password);
+    style_pipboy_keyboard(kb_password, ta_password);
 }
 
 static void toggle_wifi_cb(lv_event_t *e) {

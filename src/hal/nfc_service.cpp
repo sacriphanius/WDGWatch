@@ -12,7 +12,7 @@
 #include "nfc_emu.h"
 #endif
 
-enum NfcSvcMode { SVC_IDLE, SVC_SCANNING, SVC_EMULATING, SVC_DICT_ATTACK, SVC_EMV_READ };
+enum NfcSvcMode { SVC_IDLE, SVC_SCANNING, SVC_EMULATING, SVC_DICT_ATTACK, SVC_EMV_READ, SVC_WRITING };
 static NfcSvcMode svc_mode = SVC_IDLE;
 static uint32_t last_poll = 0;
 
@@ -26,6 +26,14 @@ static volatile int  cmd_delete_idx = -1;
 static volatile bool cmd_dict_attack = false;
 static volatile bool cmd_emv_read = false;
 static volatile bool cmd_load_sd = false;
+static volatile bool cmd_write = false;
+
+static char write_status_msg[64] = "READY";
+static int write_progress_val = 0;
+static uint8_t write_buffer[512] = {};
+static size_t write_buffer_len = 0;
+static uint8_t write_total_pages = 0;
+static uint8_t write_current_page = 0;
 
 static char last_uid[64] = "";
 static char last_ndef_text[256] = "";
@@ -375,7 +383,7 @@ static void parse_emv_response(const uint8_t *data, uint16_t len) {
 
 static void stop_current(void) {
 #if defined(USING_ST25R3916)
-    if (svc_mode == SVC_SCANNING || svc_mode == SVC_DICT_ATTACK || svc_mode == SVC_EMV_READ) deinitNFC();
+    if (svc_mode == SVC_SCANNING || svc_mode == SVC_DICT_ATTACK || svc_mode == SVC_EMV_READ || svc_mode == SVC_WRITING) deinitNFC();
     if (svc_mode == SVC_EMULATING) nfc_emu_stop();
     instance.powerControl(POWER_NFC, false);
 #endif
@@ -401,6 +409,7 @@ static void do_export(void);
 static void do_emulate(void);
 static void do_dict_attack(void);
 static void do_emv_read(void);
+static void do_write_tag(void);
 static void check_nfc_init(void);
 
 void nfc_service_loop(void) {
@@ -409,6 +418,7 @@ void nfc_service_loop(void) {
     if (cmd_save)        { cmd_save = false; do_save(); }
     if (cmd_export)      { cmd_export = false; do_export(); }
     if (cmd_emulate)     { cmd_emulate = false; do_emulate(); }
+    if (cmd_write)       { cmd_write = false; do_write_tag(); }
     if (cmd_select_next) { cmd_select_next = false;
         if (saved_count > 0) selected_tag = (selected_tag + 1) % saved_count; }
     if (cmd_delete_idx >= 0) { int i = cmd_delete_idx; cmd_delete_idx = -1; do_delete(i); }
@@ -419,7 +429,7 @@ void nfc_service_loop(void) {
     check_nfc_init();
 
 #if defined(USING_ST25R3916)
-    if (svc_mode == SVC_SCANNING || svc_mode == SVC_EMV_READ) loopNFCReader();
+    if (svc_mode == SVC_SCANNING || svc_mode == SVC_EMV_READ || svc_mode == SVC_WRITING) loopNFCReader();
     if (svc_mode == SVC_EMULATING) {
         nfc_emu_loop();
         if (!nfc_emu_is_active()) svc_mode = SVC_IDLE;
@@ -684,6 +694,196 @@ static void do_emv_read(void) {
 #endif
 }
 
+#if defined(USING_ST25R3916)
+static bool build_ndef_buffer(const char* payload, uint8_t* out_buf, size_t max_len, size_t &out_len) {
+    if (!payload || !out_buf) return false;
+    size_t payloadLen = strlen(payload);
+    uint8_t ndefMsg[512];
+    size_t ndefMsgLen = 0;
+
+    if (strncmp(payload, "http://www.", 11) == 0) {
+        const char *body = payload + 11;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x01;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "https://www.", 12) == 0) {
+        const char *body = payload + 12;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x02;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "http://", 7) == 0) {
+        const char *body = payload + 7;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x03;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "https://", 8) == 0) {
+        const char *body = payload + 8;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x04;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "tel:", 4) == 0) {
+        const char *body = payload + 4;
+        size_t bLen = strlen(body);
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(bLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x05;
+        memcpy(&ndefMsg[5], body, bLen);
+        ndefMsgLen = 5 + bLen;
+    } else if (strncmp(payload, "sms:", 4) == 0) {
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(payloadLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x00;
+        memcpy(&ndefMsg[5], payload, payloadLen);
+        ndefMsgLen = 5 + payloadLen;
+    } else if (strncmp(payload, "geo:", 4) == 0) {
+        ndefMsg[0] = 0xD1; ndefMsg[1] = 0x01; ndefMsg[2] = (uint8_t)(payloadLen + 1);
+        ndefMsg[3] = 'U'; ndefMsg[4] = 0x00;
+        memcpy(&ndefMsg[5], payload, payloadLen);
+        ndefMsgLen = 5 + payloadLen;
+    } else if (strncmp(payload, "BEGIN:VCARD", 11) == 0) {
+        const char *mimeType = "text/vcard";
+        size_t typeLen = strlen(mimeType);
+        ndefMsg[0] = 0xD2;
+        ndefMsg[1] = (uint8_t)typeLen;
+        ndefMsg[2] = (uint8_t)payloadLen;
+        memcpy(&ndefMsg[3], mimeType, typeLen);
+        memcpy(&ndefMsg[3 + typeLen], payload, payloadLen);
+        ndefMsgLen = 3 + typeLen + payloadLen;
+    } else {
+        const char *lang = "en";
+        size_t langLen = 2;
+        ndefMsg[0] = 0xD1;
+        ndefMsg[1] = 0x01;
+        ndefMsg[2] = (uint8_t)(1 + langLen + payloadLen);
+        ndefMsg[3] = 'T';
+        ndefMsg[4] = (uint8_t)langLen;
+        memcpy(&ndefMsg[5], lang, langLen);
+        memcpy(&ndefMsg[5 + langLen], payload, payloadLen);
+        ndefMsgLen = 5 + langLen + payloadLen;
+    }
+
+    memset(out_buf, 0, max_len);
+    size_t idx = 0;
+    out_buf[idx++] = 0x03; // NDEF TLV
+    if (ndefMsgLen <= 254) {
+        out_buf[idx++] = (uint8_t)ndefMsgLen;
+    } else {
+        out_buf[idx++] = 0xFF;
+        out_buf[idx++] = (uint8_t)((ndefMsgLen >> 8) & 0xFF);
+        out_buf[idx++] = (uint8_t)(ndefMsgLen & 0xFF);
+    }
+    memcpy(&out_buf[idx], ndefMsg, ndefMsgLen);
+    idx += ndefMsgLen;
+    out_buf[idx++] = 0xFE; // Terminator TLV
+
+    while (idx % 4 != 0) {
+        out_buf[idx++] = 0x00;
+    }
+    out_len = idx;
+    return true;
+}
+
+static bool ntag_write_page(uint8_t page, const uint8_t data[4]) {
+    uint8_t txBuf[6] = { 0xA2, page, data[0], data[1], data[2], data[3] };
+    uint8_t rxBuf[4];
+    uint16_t rxLen = 0;
+
+    instance.lockSPI(portMAX_DELAY);
+    ReturnCode err = NFCReader.getRfalRf()->rfalTransceiveBlockingTxRx(
+        txBuf, 6, rxBuf, sizeof(rxBuf), &rxLen,
+        RFAL_TXRX_FLAGS_DEFAULT, 100);
+    instance.unlockSPI();
+
+    delay(6);
+    return (err == ST_ERR_NONE);
+}
+
+static void on_write_tag_found(void) {
+    rfalNfcDevice *dev = nullptr;
+    NFCReader.rfalNfcGetActiveDevice(&dev);
+    if (!dev) return;
+
+    Serial.println("[NFC-WRITE] Target tag detected. Starting NDEF burn...");
+    snprintf(write_status_msg, sizeof(write_status_msg), "BURNING NTAG...");
+
+    uint8_t cc_size = (write_total_pages > 45) ? 0x3E : 0x12;
+    const uint8_t cc_page[4] = { 0xE1, 0x10, cc_size, 0x00 };
+    if (!ntag_write_page(3, cc_page)) {
+        snprintf(write_status_msg, sizeof(write_status_msg), "CC WRITE FAILED");
+        Serial.println("[NFC-WRITE] Failed to write CC page 3");
+        haptic_buzz();
+        stop_current();
+        return;
+    }
+
+    bool success = true;
+    for (uint8_t i = 0; i < write_total_pages; i++) {
+        uint8_t page = 4 + i;
+        if (!ntag_write_page(page, &write_buffer[i * 4])) {
+            success = false;
+            snprintf(write_status_msg, sizeof(write_status_msg), "FAIL AT PAGE %d", page);
+            Serial.printf("[NFC-WRITE] Failed writing page %d\n", page);
+            break;
+        }
+        write_current_page = i + 1;
+        write_progress_val = (write_current_page * 100) / write_total_pages;
+    }
+
+    if (success) {
+        snprintf(write_status_msg, sizeof(write_status_msg), "WRITE OK! (%d PAGES)", write_total_pages);
+        write_progress_val = 100;
+        Serial.printf("[NFC-WRITE] Success! Wrote %d pages.\n", write_total_pages);
+        haptic_success();
+    } else {
+        haptic_buzz();
+    }
+    stop_current();
+}
+
+static void do_write_tag(void) {
+    stop_current();
+
+    const char* text_to_write = "";
+    if (selected_tag >= 0 && selected_tag < saved_count && strlen(saved_tags[selected_tag].ndef) > 0) {
+        text_to_write = saved_tags[selected_tag].ndef;
+    } else if (strlen(last_ndef_text) > 0) {
+        text_to_write = last_ndef_text;
+    } else {
+        snprintf(write_status_msg, sizeof(write_status_msg), "NO DATA SELECTED");
+        return;
+    }
+
+    if (!build_ndef_buffer(text_to_write, write_buffer, sizeof(write_buffer), write_buffer_len)) {
+        snprintf(write_status_msg, sizeof(write_status_msg), "ENCODE FAILED");
+        return;
+    }
+
+    write_total_pages = write_buffer_len / 4;
+    write_current_page = 0;
+    write_progress_val = 0;
+    snprintf(write_status_msg, sizeof(write_status_msg), "HOLD NFC TAG NEAR...");
+
+    instance.powerControl(POWER_NFC, true);
+    pinMode(NFC_CS, OUTPUT);
+    digitalWrite(NFC_CS, HIGH);
+    delay(50);
+
+    if (beginNFC(on_write_tag_found, nullptr)) {
+        svc_mode = SVC_WRITING;
+        Serial.printf("[NFC-WRITE] Polling for blank tag to write %d pages\n", write_total_pages);
+    } else {
+        snprintf(write_status_msg, sizeof(write_status_msg), "INIT FAILED");
+        Serial.println("[NFC-WRITE] Poller init failed");
+    }
+}
+#endif
+
 void nfc_svc_request_scan(void)          { cmd_scan = true; }
 void nfc_svc_request_stop(void)          { cmd_stop = true; }
 void nfc_svc_request_save(void)          { cmd_save = true; }
@@ -692,13 +892,17 @@ void nfc_svc_request_export(void)        { cmd_export = true; }
 void nfc_svc_request_select_next(void)   { cmd_select_next = true; }
 void nfc_svc_request_emulate(void)       { cmd_emulate = true; }
 void nfc_svc_request_dict_attack(void)   { cmd_dict_attack = true; }
+void nfc_svc_request_write(void)         { cmd_write = true; }
 void nfc_svc_request_emv_read(void)      { cmd_emv_read = true; }
 void nfc_svc_request_load_from_sd(void)  { cmd_load_sd = true; }
 
 bool nfc_svc_is_scanning(void) { return svc_mode == SVC_SCANNING; }
 bool nfc_svc_is_emulating(void) { return svc_mode == SVC_EMULATING; }
+bool nfc_svc_is_writing(void) { return svc_mode == SVC_WRITING; }
 bool nfc_svc_is_dict_attacking(void) { return svc_mode == SVC_DICT_ATTACK; }
 bool nfc_svc_is_emv_reading(void) { return svc_mode == SVC_EMV_READ; }
+const char* nfc_svc_write_status_text(void) { return write_status_msg; }
+int nfc_svc_write_progress(void) { return write_progress_val; }
 const char* nfc_svc_last_uid(void) { return last_uid; }
 const char* nfc_svc_last_ndef(void) { return last_ndef_text; }
 const char* nfc_svc_last_type(void) { return last_tag_type; }

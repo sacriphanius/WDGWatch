@@ -77,10 +77,11 @@ The device utilizes the onboard SX1262 transceiver to interface with multiple de
     FSK compatibility with Bruce firmware LORA chat devices, running on selected presets (`433.920 MHz`, `868.000 MHz`, `915.000 MHz`). Supports setting custom screen chat alias names (`lora setname <name>`).
 *   **LoRa Web & Watch Terminal UI:** Includes a dynamic, 4-direction scrollable console terminal logging incoming messages across all networks in real-time, with automated session-specific logging to the SD card (`/lora/`).
 
-### 6. 🏷️ NFC Scan, Save, Emulation, Dict Attack & EMV Reader
+### 6. 🏷️ NFC Scan, Save, Emulation, Dict Attack, EMV Reader & Tag Writer
 *   **NFC Scan:** Reads ISO-14443A HF tags and NDEF payloads via the ST25R3916 chip **(Web UI)**.
 *   **NFC Save & Export:** Saves scanned tag metadata to SD card, exports tags to Flipper Zero compatible `.nfc` format, and allows downloading saved tag files as Base64 **(Web UI)**.
 *   **NFC Emulation:** Emulates saved card profiles through the ST25R3916 transceiver.
+*   **NFC Tag Writer (NTAG213 / 215 / 216 / Ultralight):** Writes compiled NDEF payloads (vCard Contact Cards, Web URLs, WiFi, Phone, SMS, Plain Text) directly to physical blank NFC stickers and cards via `0xA2` page-by-page writing commands with real-time UI progress.
 *   **Mifare Classic Dictionary Attack:** Attempts to crack and dump Mifare Classic sector data using a combination of default system keys and custom keys loaded from the SD card.
 *   **EMV Contactless Reader:** Reads contactless credit/debit cards using raw APDU transceive sequences, extracting the PAN (masked card number), expiry date, card brand (Visa, Mastercard, Troy, etc.), and cardholder name.
 *   **Stabilized RFAL Layer:** Features synchronized RFAL state discovery cycles and increased LDO/crystal oscillators startup delays (50ms) for maximum hardware stability.
@@ -280,6 +281,7 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 | 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
 | 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | `evil_twin` | Basic AP |
 | 🏷️ **NFC Scan (ISO-14443A/NDEF)** | 🟢 Yes | 🟢 Yes | `nfc_scan` | Stable |
+| 🏷️ **NFC Tag Writer (NTAG21x)** | 🟢 Yes | 🔴 No | `nfc_write` | Stable |
 | 🔑 **Mifare Classic Dict Attack** | 🟢 Yes | 🔴 No | — | Stable |
 | 💳 **EMV Contactless Card Reader** | 🟢 Yes | 🔴 No | — | Stable |
 | 🌌 **LoRa MeshCore Node ("SCRW")** | 🟢 Yes | 🟢 Yes | `lora_send` | 869.618 MHz |
@@ -572,10 +574,11 @@ Cihaz, dahili SX1262 alıcı-vericisini kullanarak çeşitli merkeziyetsiz telsi
     Bruce yazılımı kullanan cihazlarla FSK tabanlı LORA mesajlaşma uyumluluğu. En çok kullanılan frekanslar (`433.920 MHz`, `868.000 MHz`, `915.000 MHz`) arasında dinamik geçiş imkanı sağlar.
 *   **LoRa Web ve Saat Terminal Arayüzü:** Gelen mesajları anlık olarak gösteren, 4 yöne kaydırılabilir retro konsol ekranı ve her protokol oturumu için SD kartta `/lora/` dizininde otomatik dosya tabanlı kayıt (log) tutma sistemi.
 
-### 6. 🏷️ NFC Tarama, Emülasyon, Kırma (Dict Attack) ve EMV Okuyucu
+### 6. 🏷️ NFC Tarama, Emülasyon, Kırma (Dict Attack), EMV Okuyucu ve Boş Karta Yazma
 *   **NFC Tarama:** ST25R3916 entegresini kullanarak 13.56 MHz NFC etiketlerini ve NDEF mesaj içeriklerini okur **(Web Arayüzü)**.
 *   **NFC Kaydetme & Flipper Dışa Aktarma:** Okunan etiket verilerini SD karta kaydeder, Flipper Zero formatıyla uyumlu `.nfc` dosyası olarak dışa aktarır ve API ile Base64 formatında bilgisayara indirilmesini sağlar **(Web Arayüzü)**.
 *   **NFC Emülasyon:** Kayıtlı etiket verilerini ST25R3916 üzerinden taklit eder (emüle eder).
+*   **NFC Fiziksel Karta Yazma (NTAG213 / 215 / 216 / Ultralight):** Oluşturulan veya kaydedilen NDEF verilerini (Kişi Kartı vCard, Web Bağlantısı, WiFi, SMS, Telefon vb.) `0xA2` yazma komutlarıyla boş fiziksel NFC etiketlerine ve kartlarına sayfa sayfa (blok blok) yazar.
 *   **Mifare Classic Şifre Kırma (Dict Attack):** Varsayılan fabrika şifreleri ve SD karttan yüklenen özel anahtarlar ile Mifare Classic kartların sektör şifrelerini kırmayı ve veriyi dump etmeyi dener.
 *   **EMV Temassız Kart Okuyucu:** Ham APDU zincirlerini kullanarak temassız kredi/banka kartlarını tarar; kart numarasını (maskeli), son kullanma tarihini, kart markasını (Visa, Mastercard, Troy vb.) ve kart sahibi ismini ekrana getirir.
 *   **Kararlı RFAL Katmanı:** Maksimum donanımsal kararlılık için optimize edilmiş RFAL durum makineleri ve 50ms LDO/osilatör güç kararlılık gecikmeleri ile kesintisiz tarama döngüleri.
@@ -774,6 +777,7 @@ Pip-Boy estetiğine sahip, NFC derin bağlantı (deep-link) özellikli entegre Q
 | 🛜 **SSID Beacon Spoofer** | 🟢 Evet | 🔴 Hayır | — | 15 SSID'ye Kadar |
 | 😈 **Evil Twin AP Oluşturucu** | 🟢 Evet | 🟢 Evet | `evil_twin` | Temel AP |
 | 🏷️ **NFC Tarama (ISO-14443A/NDEF)** | 🟢 Evet | 🟢 Evet | `nfc_scan` | Kararlı |
+| 🏷️ **NFC Karta Yazma (NTAG21x)** | 🟢 Evet | 🔴 Hayır | `nfc_write` | Kararlı |
 | 🔑 **Mifare Classic Şifre Kırma** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
 | 💳 **EMV Temassız Kart Okuyucu** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
 | 🌌 **LoRa MeshCore Düğümü ("SCRW")** | 🟢 Evet | 🟢 Evet | `lora_send` | 869.618 MHz |
