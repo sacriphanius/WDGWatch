@@ -49,7 +49,27 @@ static char mitm_log_buf[512]   = "AWAITING TRAFFIC...\n";
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *lbl_status = nullptr;
+static lv_obj_t *cont_results = nullptr;
 static lv_obj_t *lbl_results = nullptr;
+
+static lv_obj_t *ble_radar_overlay = nullptr;
+static lv_obj_t *ble_radar_lbl_name = nullptr;
+static lv_obj_t *ble_radar_lbl_mac = nullptr;
+static lv_obj_t *ble_radar_bar_cont = nullptr;
+static lv_obj_t *ble_radar_bar_fill = nullptr;
+static lv_obj_t *ble_radar_lbl_bar_text = nullptr;
+static lv_obj_t *ble_radar_lbl_dist = nullptr;
+static lv_obj_t *ble_radar_cont_log = nullptr;
+static lv_obj_t *ble_radar_lbl_log = nullptr;
+static lv_timer_t *ble_radar_timer = nullptr;
+static char ble_radar_log_buf[1024] = "";
+
+static char ble_radar_target_mac[18] = "";
+static char ble_radar_target_name[33] = "";
+static char ble_radar_target_type[32] = "";
+static int  ble_radar_last_rssi = -80;
+
+static lv_obj_t *ble_select_modal = nullptr;
 
 #define G  lv_color_hex(PIPBOY_GREEN)
 #define D  lv_color_hex(PIPBOY_GREEN_DIM)
@@ -3714,6 +3734,374 @@ static void beacon_btn_cb(lv_event_t *e) {
     }
 }
 
+static void geiger_audio_click(void) {
+    instance.powerControl(POWER_SPEAK, true);
+    instance.player.configureTX(44100, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+    int16_t click_buf[64 * 2];
+    for (int i = 0; i < 64; i++) {
+        int16_t val = (i < 12) ? (28000 - i * 2000) : 0;
+        click_buf[i * 2]     = val;
+        click_buf[i * 2 + 1] = val;
+    }
+    instance.player.write((const uint8_t*)click_buf, sizeof(click_buf));
+}
+
+static void close_ble_radar_overlay(void) {
+    if (ble_radar_timer) {
+        lv_timer_delete(ble_radar_timer);
+        ble_radar_timer = nullptr;
+    }
+    if (ble_radar_overlay) {
+        lv_obj_delete(ble_radar_overlay);
+        ble_radar_overlay = nullptr;
+    }
+    ble_radar_bar_cont = nullptr;
+    ble_radar_bar_fill = nullptr;
+    ble_radar_lbl_bar_text = nullptr;
+    ble_radar_lbl_dist = nullptr;
+    ble_radar_cont_log = nullptr;
+    ble_radar_lbl_log = nullptr;
+    ble_radar_lbl_name = nullptr;
+    ble_radar_lbl_mac = nullptr;
+}
+
+static float calculate_ble_distance(int rssi) {
+    if (rssi >= 0) return 0.1f;
+    float path_loss_exponent = 2.2f;
+    float measured_power = -59.0f;
+    float dist = powf(10.0f, (measured_power - (float)rssi) / (10.0f * path_loss_exponent));
+    if (dist < 0.2f) dist = 0.2f;
+    if (dist > 30.0f) dist = 30.0f;
+    return dist;
+}
+
+static void update_ble_radar_ui(int rssi) {
+    if (!ble_radar_overlay || !ble_radar_bar_cont) return;
+
+    ble_radar_last_rssi = rssi;
+
+    int bar_val = (rssi + 100) * 100 / 70;
+    if (bar_val < 5) bar_val = 5;
+    if (bar_val > 100) bar_val = 100;
+
+    int fill_w = (350 * bar_val) / 100;
+    if (ble_radar_bar_fill) {
+        lv_obj_set_width(ble_radar_bar_fill, fill_w);
+        if (bar_val > 70) {
+            lv_obj_set_style_bg_color(ble_radar_bar_fill, G, 0);
+        } else if (bar_val > 40) {
+            lv_obj_set_style_bg_color(ble_radar_bar_fill, D, 0);
+        } else {
+            lv_obj_set_style_bg_color(ble_radar_bar_fill, lv_color_hex(PIPBOY_GREEN_DARK), 0);
+        }
+    }
+
+    char bar_txt[48];
+    snprintf(bar_txt, sizeof(bar_txt), "RSSI: %d dBm  [%d%%]", rssi, bar_val);
+    if (ble_radar_lbl_bar_text) {
+        lv_label_set_text(ble_radar_lbl_bar_text, bar_txt);
+    }
+
+    float dist_m = calculate_ble_distance(rssi);
+    char dist_str[64];
+    if (dist_m < 1.0f) {
+        snprintf(dist_str, sizeof(dist_str), "DISTANCE: ~%.1f m  %s(VERY CLOSE)#", dist_m, RC_G);
+    } else if (dist_m < 4.0f) {
+        snprintf(dist_str, sizeof(dist_str), "DISTANCE: ~%.1f m  %s(NEARBY)#", dist_m, RC_D);
+    } else {
+        snprintf(dist_str, sizeof(dist_str), "DISTANCE: ~%.1f m  %s(FAR)#", dist_m, RC_D);
+    }
+    if (ble_radar_lbl_dist) {
+        lv_label_set_text(ble_radar_lbl_dist, dist_str);
+    }
+
+    char time_str[16];
+    struct tm timeinfo;
+    time_t now = time(nullptr);
+    localtime_r(&now, &timeinfo);
+    snprintf(time_str, sizeof(time_str), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+
+    char log_entry[128];
+    snprintf(log_entry, sizeof(log_entry), "[%s] SGN:%ddBm DIST:~%.1fm | %s\n",
+             time_str, rssi, dist_m, (dist_m < 1.0f) ? "VERY CLOSE" : ((dist_m < 4.0f) ? "NEARBY" : "FAR"));
+
+    size_t cur_len = strlen(ble_radar_log_buf);
+    size_t entry_len = strlen(log_entry);
+    if (cur_len + entry_len < sizeof(ble_radar_log_buf) - 1) {
+        strcat(ble_radar_log_buf, log_entry);
+    } else {
+        char *nl = strchr(ble_radar_log_buf, '\n');
+        if (nl) {
+            memmove(ble_radar_log_buf, nl + 1, strlen(nl + 1) + 1);
+        } else {
+            ble_radar_log_buf[0] = '\0';
+        }
+        strncat(ble_radar_log_buf, log_entry, sizeof(ble_radar_log_buf) - strlen(ble_radar_log_buf) - 1);
+    }
+
+    if (ble_radar_lbl_log) {
+        lv_label_set_text(ble_radar_lbl_log, ble_radar_log_buf);
+    }
+    if (ble_radar_cont_log) {
+        lv_obj_scroll_to_y(ble_radar_cont_log, LV_COORD_MAX, LV_ANIM_ON);
+    }
+
+    if (rssi > -75) {
+        geiger_audio_click();
+    }
+}
+
+static void ble_radar_timer_cb(lv_timer_t* t) {
+    if (!ble_radar_overlay) return;
+
+    int count = recon_ble_count();
+    for (int i = 0; i < count; i++) {
+        const BleDevice* d = recon_get_ble(i);
+        if (d && strcmp(d->mac, ble_radar_target_mac) == 0) {
+            update_ble_radar_ui(d->rssi);
+            break;
+        }
+    }
+
+    if (!recon_is_scanning()) {
+        recon_request_ble_scan(2);
+    }
+}
+
+static void open_ble_radar_overlay(const BleDevice* dev) {
+    if (!dev) return;
+
+    close_ble_radar_overlay();
+
+    strncpy(ble_radar_target_mac, dev->mac, sizeof(ble_radar_target_mac) - 1);
+    strncpy(ble_radar_target_name, dev->name[0] ? dev->name : "UNKNOWN DEVICE", sizeof(ble_radar_target_name) - 1);
+    
+    if (dev->is_meshtastic) strncpy(ble_radar_target_type, "[MESHTASTIC]", sizeof(ble_radar_target_type)-1);
+    else if (dev->is_meshcore) strncpy(ble_radar_target_type, "[MESHCORE]", sizeof(ble_radar_target_type)-1);
+    else if (dev->is_flipper) strncpy(ble_radar_target_type, "[FLIPPER]", sizeof(ble_radar_target_type)-1);
+    else if (dev->is_camera) strncpy(ble_radar_target_type, dev->camera_type[0] ? dev->camera_type : "[CAMERA]", sizeof(ble_radar_target_type)-1);
+    else if (dev->is_smarttag) strncpy(ble_radar_target_type, "[SMARTTAG]", sizeof(ble_radar_target_type)-1);
+    else if (dev->is_airtag) strncpy(ble_radar_target_type, "[AIRTAG]", sizeof(ble_radar_target_type)-1);
+    else strncpy(ble_radar_target_type, "[BLE DEVICE]", sizeof(ble_radar_target_type)-1);
+
+    snprintf(ble_radar_log_buf, sizeof(ble_radar_log_buf),
+             "[SYS] RADAR LOCK INITIATED\n[SYS] TARGET: %s %s\n[SYS] TRACKING ACTIVE...\n",
+             ble_radar_target_mac, ble_radar_target_type);
+
+    ble_radar_overlay = lv_obj_create(scr);
+    lv_obj_remove_style_all(ble_radar_overlay);
+    lv_obj_set_size(ble_radar_overlay, 410, 502);
+    lv_obj_set_style_bg_color(ble_radar_overlay, BG, 0);
+    lv_obj_set_style_bg_opa(ble_radar_overlay, LV_OPA_COVER, 0);
+    lv_obj_center(ble_radar_overlay);
+
+    int y = SAFE_TOP + 5;
+
+    lv_obj_t* title = lv_label_create(ble_radar_overlay);
+    lv_label_set_text(title, "[ BLE SIGNAL RADAR ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, y);
+
+    y += 30;
+
+    lv_obj_t* info_box = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(info_box, SAFE_LEFT + 5, y);
+    lv_obj_set_size(info_box, 350, 58);
+    lv_obj_set_style_bg_color(info_box, BG, 0);
+    lv_obj_set_style_border_color(info_box, D, 0);
+    lv_obj_set_style_border_width(info_box, 1, 0);
+    lv_obj_set_style_radius(info_box, 0, 0);
+    lv_obj_set_style_pad_all(info_box, 4, 0);
+
+    ble_radar_lbl_name = lv_label_create(info_box);
+    char name_line[64];
+    snprintf(name_line, sizeof(name_line), "TARGET: %s", ble_radar_target_name);
+    lv_label_set_text(ble_radar_lbl_name, name_line);
+    lv_obj_set_style_text_color(ble_radar_lbl_name, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_name, &lv_font_montserrat_16, 0);
+    lv_obj_align(ble_radar_lbl_name, LV_ALIGN_TOP_LEFT, 2, 2);
+
+    ble_radar_lbl_mac = lv_label_create(info_box);
+    char mac_line[64];
+    snprintf(mac_line, sizeof(mac_line), "%s  %s", ble_radar_target_mac, ble_radar_target_type);
+    lv_label_set_text(ble_radar_lbl_mac, mac_line);
+    lv_obj_set_style_text_color(ble_radar_lbl_mac, D, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_mac, &lv_font_montserrat_14, 0);
+    lv_obj_align(ble_radar_lbl_mac, LV_ALIGN_BOTTOM_LEFT, 2, -2);
+
+    y += 64;
+
+    ble_radar_lbl_dist = lv_label_create(ble_radar_overlay);
+    lv_label_set_recolor(ble_radar_lbl_dist, true);
+    lv_obj_set_style_text_font(ble_radar_lbl_dist, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(ble_radar_lbl_dist, G, 0);
+    lv_obj_set_pos(ble_radar_lbl_dist, SAFE_LEFT + 5, y);
+
+    y += 24;
+
+    ble_radar_bar_cont = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(ble_radar_bar_cont, SAFE_LEFT + 5, y);
+    lv_obj_set_size(ble_radar_bar_cont, 350, 32);
+    lv_obj_set_style_bg_color(ble_radar_bar_cont, BG, 0);
+    lv_obj_set_style_border_color(ble_radar_bar_cont, D, 0);
+    lv_obj_set_style_border_width(ble_radar_bar_cont, 1, 0);
+    lv_obj_set_style_radius(ble_radar_bar_cont, 0, 0);
+    lv_obj_set_style_pad_all(ble_radar_bar_cont, 0, 0);
+
+    ble_radar_bar_fill = lv_obj_create(ble_radar_bar_cont);
+    lv_obj_set_pos(ble_radar_bar_fill, 0, 0);
+    lv_obj_set_size(ble_radar_bar_fill, 10, 30);
+    lv_obj_set_style_bg_color(ble_radar_bar_fill, lv_color_hex(PIPBOY_GREEN_DARK), 0);
+    lv_obj_set_style_border_width(ble_radar_bar_fill, 0, 0);
+    lv_obj_set_style_radius(ble_radar_bar_fill, 0, 0);
+
+    ble_radar_lbl_bar_text = lv_label_create(ble_radar_bar_cont);
+    lv_label_set_text(ble_radar_lbl_bar_text, "RSSI: -- dBm");
+    lv_obj_set_style_text_color(ble_radar_lbl_bar_text, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_bar_text, &lv_font_montserrat_16, 0);
+    lv_obj_align(ble_radar_lbl_bar_text, LV_ALIGN_LEFT_MID, 10, 0);
+
+    y += 38;
+
+    ble_radar_cont_log = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(ble_radar_cont_log, SAFE_LEFT + 5, y);
+    lv_obj_set_size(ble_radar_cont_log, 350, 185);
+    lv_obj_set_style_bg_color(ble_radar_cont_log, BG, 0);
+    lv_obj_set_style_border_color(ble_radar_cont_log, D, 0);
+    lv_obj_set_style_border_width(ble_radar_cont_log, 1, 0);
+    lv_obj_set_style_radius(ble_radar_cont_log, 0, 0);
+    lv_obj_set_style_pad_all(ble_radar_cont_log, 4, 0);
+    lv_obj_set_scroll_dir(ble_radar_cont_log, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(ble_radar_cont_log, LV_SCROLLBAR_MODE_AUTO);
+
+    ble_radar_lbl_log = lv_label_create(ble_radar_cont_log);
+    lv_label_set_recolor(ble_radar_lbl_log, true);
+    lv_label_set_text(ble_radar_lbl_log, ble_radar_log_buf);
+    lv_obj_set_style_text_color(ble_radar_lbl_log, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_log, &lv_font_montserrat_14, 0);
+    lv_obj_set_width(ble_radar_lbl_log, 330);
+    lv_label_set_long_mode(ble_radar_lbl_log, LV_LABEL_LONG_WRAP);
+
+    y += 192;
+
+    lv_obj_t* btn_close = lv_button_create(ble_radar_overlay);
+    lv_obj_set_size(btn_close, 180, 40);
+    lv_obj_align(btn_close, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_set_style_bg_color(btn_close, BG, 0);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_radius(btn_close, 0, 0);
+    lv_obj_add_event_cb(btn_close, [](lv_event_t* e){
+        close_ble_radar_overlay();
+    }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* lbl_close = lv_label_create(btn_close);
+    lv_label_set_text(lbl_close, LV_SYMBOL_LEFT " [ BACK ]");
+    lv_obj_set_style_text_color(lbl_close, G, 0);
+    lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_16, 0);
+    lv_obj_center(lbl_close);
+
+    update_ble_radar_ui(dev->rssi);
+
+    ble_radar_timer = lv_timer_create(ble_radar_timer_cb, 1000, nullptr);
+}
+
+static void show_ble_device_select_modal(void) {
+    int bc = recon_ble_count();
+    if (bc == 0) return;
+
+    if (bc == 1) {
+        open_ble_radar_overlay(recon_get_ble(0));
+        return;
+    }
+
+    if (ble_select_modal) {
+        lv_obj_delete(ble_select_modal);
+        ble_select_modal = nullptr;
+    }
+
+    ble_select_modal = lv_obj_create(scr);
+    lv_obj_set_size(ble_select_modal, 360, 410);
+    lv_obj_center(ble_select_modal);
+    lv_obj_set_style_bg_color(ble_select_modal, BG, 0);
+    lv_obj_set_style_border_color(ble_select_modal, G, 0);
+    lv_obj_set_style_border_width(ble_select_modal, 1, 0);
+    lv_obj_set_style_radius(ble_select_modal, 0, 0);
+
+    lv_obj_t* lbl_t = lv_label_create(ble_select_modal);
+    lv_label_set_text(lbl_t, "[ SELECT TARGET DEVICE ]");
+    lv_obj_set_style_text_color(lbl_t, G, 0);
+    lv_obj_set_style_text_font(lbl_t, &lv_font_montserrat_18, 0);
+    lv_obj_align(lbl_t, LV_ALIGN_TOP_MID, 0, 8);
+
+    lv_obj_t* list = lv_list_create(ble_select_modal);
+    lv_obj_set_size(list, 340, 290);
+    lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 40);
+    lv_obj_set_style_bg_color(list, BG, 0);
+    lv_obj_set_style_border_color(list, D, 0);
+    lv_obj_set_style_border_width(list, 1, 0);
+    lv_obj_set_style_radius(list, 0, 0);
+
+    for (int i = 0; i < bc; i++) {
+        const BleDevice* d = recon_get_ble(i);
+        if (!d) continue;
+
+        char btn_txt[128];
+        const char* type_tag = "";
+        if (d->is_meshtastic) type_tag = "(Meshtastic)";
+        else if (d->is_meshcore) type_tag = "(MeshCore)";
+        else if (d->is_flipper) type_tag = "(Flipper)";
+        else if (d->is_camera) type_tag = d->camera_type[0] ? d->camera_type : "(Camera)";
+        else if (d->is_smarttag) type_tag = "(SmartTag)";
+        else if (d->is_airtag) type_tag = "(AirTag)";
+
+        snprintf(btn_txt, sizeof(btn_txt), "%02d. %s [%ddBm] %s",
+            i + 1, d->name[0] ? d->name : d->mac, d->rssi, type_tag);
+
+        lv_obj_t* btn = lv_list_add_button(list, LV_SYMBOL_BLUETOOTH, btn_txt);
+        lv_obj_set_user_data(btn, (void*)(intptr_t)i);
+        lv_obj_set_style_bg_color(btn, BG, 0);
+        lv_obj_set_style_border_color(btn, D, 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_radius(btn, 0, 0);
+        lv_obj_set_style_text_color(btn, G, 0);
+        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+        lv_obj_add_event_cb(btn, [](lv_event_t* e){
+            lv_obj_t* target = lv_event_get_target_obj(e);
+            int idx = (int)(intptr_t)lv_obj_get_user_data(target);
+            if (ble_select_modal) {
+                lv_obj_delete(ble_select_modal);
+                ble_select_modal = nullptr;
+            }
+            const BleDevice* selected_dev = recon_get_ble(idx);
+            if (selected_dev) {
+                open_ble_radar_overlay(selected_dev);
+            }
+        }, LV_EVENT_CLICKED, nullptr);
+    }
+
+    lv_obj_t* btn_cancel = lv_button_create(ble_select_modal);
+    lv_obj_set_size(btn_cancel, 140, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t* e){
+        if (ble_select_modal) {
+            lv_obj_delete(ble_select_modal);
+            ble_select_modal = nullptr;
+        }
+    }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* lbl_c = lv_label_create(btn_cancel);
+    lv_label_set_text(lbl_c, "[ CANCEL ]");
+    lv_obj_set_style_text_color(lbl_c, G, 0);
+    lv_obj_set_style_text_font(lbl_c, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_c);
+}
+
 void recon_app_create(lv_obj_t *parent) {
     load_custom_coords();
     scr = lv_obj_create(parent);
@@ -3765,19 +4153,40 @@ void recon_app_create(lv_obj_t *parent) {
     make_btn(scr, x+120, y, 115, bh, LV_SYMBOL_KEYBOARD " LED CTRL", led_ctrl_btn_cb);
     make_btn(scr, x+240, y, 113, bh, LV_SYMBOL_WARNING " IP TRC", ip_trc_btn_cb);
 
-    y += bh + 15;
-    lbl_results = lv_label_create(scr);
+    y += bh + 10;
+    cont_results = lv_obj_create(scr);
+    lv_obj_set_pos(cont_results, x, y);
+    lv_obj_set_size(cont_results, 360, 160);
+    lv_obj_set_style_bg_color(cont_results, BG, 0);
+    lv_obj_set_style_border_color(cont_results, D, 0);
+    lv_obj_set_style_border_width(cont_results, 1, 0);
+    lv_obj_set_style_pad_all(cont_results, 4, 0);
+    lv_obj_set_scroll_dir(cont_results, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(cont_results, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(cont_results, LV_OBJ_FLAG_CLICKABLE);
+
+    lbl_results = lv_label_create(cont_results);
     lv_label_set_recolor(lbl_results, true);
-    lv_label_set_text(lbl_results, "Tap WiFi or BLE to scan\n\nConfigure attacks via bottom row");
+    lv_label_set_text(lbl_results, "Tap WiFi or BLE to scan\n\nTap terminal to select BLE device for Signal Radar!");
     lv_obj_set_style_text_color(lbl_results, D, 0);
     lv_obj_set_style_text_font(lbl_results, &lv_font_montserrat_16, 0);
-    lv_obj_set_pos(lbl_results, x, y);
-    lv_obj_set_width(lbl_results, 360);
+    lv_obj_set_width(lbl_results, 335);
     lv_label_set_long_mode(lbl_results, LV_LABEL_LONG_WRAP);
+    lv_obj_add_flag(lbl_results, LV_OBJ_FLAG_CLICKABLE);
+
+    auto result_click_handler = [](lv_event_t* e){
+        if (recon_ble_count() > 0) {
+            show_ble_device_select_modal();
+        }
+    };
+    lv_obj_add_event_cb(cont_results, result_click_handler, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(lbl_results, result_click_handler, LV_EVENT_CLICKED, nullptr);
 }
 
 void recon_app_update(void) {
     if (!scr || !lbl_status || !lbl_results) return;
+
+    if (ble_radar_overlay) return;
 
     if (deauth_radar_overlay) {
         deauth_radar_update_overlay();
@@ -3968,6 +4377,13 @@ void recon_app_update(void) {
 }
 
 void recon_app_destroy(void) {
+    close_ble_radar_overlay();
+    if (ble_select_modal) {
+        lv_obj_delete(ble_select_modal);
+        ble_select_modal = nullptr;
+    }
+    cont_results = nullptr;
+
     ip_trc_cleanup();
     adsb_destroy_overlay();
     deauth_radar_destroy_overlay();

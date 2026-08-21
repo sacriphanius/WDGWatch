@@ -605,16 +605,22 @@ static bool check_is_airtag(const NimBLEAdvertisedDevice* dev) {
         std::string nm = dev->getName();
         std::string lower = nm;
         for (auto &c : lower) c = tolower(c);
+        if (lower.find("mesh") != std::string::npos ||
+            lower.find("flipper") != std::string::npos ||
+            lower.find("gopro") != std::string::npos ||
+            lower.find("insta") != std::string::npos ||
+            lower.find("dji") != std::string::npos) {
+            return false;
+        }
         if (lower.find("airtag") != std::string::npos || lower.find("air tag") != std::string::npos || lower.find("findmy") != std::string::npos) {
             return true;
         }
     }
     if (dev->haveManufacturerData()) {
         auto mfg = dev->getManufacturerData();
-        if (mfg.size() >= 3) {
-            if ((uint8_t)mfg[0] == 0x4C && (uint8_t)mfg[1] == 0x00) {
-                uint8_t type = (uint8_t)mfg[2];
-                if (type == 0x12 || type == 0x07 || type == 0x10) return true;
+        if (mfg.size() >= 27) {
+            if ((uint8_t)mfg[0] == 0x4C && (uint8_t)mfg[1] == 0x00 && (uint8_t)mfg[2] == 0x12) {
+                return true;
             }
         }
     }
@@ -865,12 +871,17 @@ class ReconBLECallbacks : public NimBLEScanCallbacks {
         }
 
         d.rssi = dev->getRSSI();
-        d.is_airtag = check_is_airtag(dev);
-        d.is_smarttag = check_is_smarttag(dev);
-        d.is_flipper = check_is_flipper(dev);
         d.is_meshtastic = check_is_meshtastic(dev);
         d.is_meshcore = check_is_meshcore(dev);
+        d.is_flipper = check_is_flipper(dev);
         d.is_camera = check_is_camera(dev, d.camera_type, sizeof(d.camera_type));
+        d.is_smarttag = check_is_smarttag(dev);
+
+        if (d.is_meshtastic || d.is_meshcore || d.is_flipper || d.is_camera) {
+            d.is_airtag = false;
+        } else {
+            d.is_airtag = check_is_airtag(dev);
+        }
 
         ble_count++;
 
