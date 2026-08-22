@@ -10,6 +10,7 @@
 #include "hid_service.h"
 #include "../ui/watchface.h"
 #include "recon_service.h"
+#include "anti_thief_service.h"
 
 static uint32_t last_activity_ms = 0;
 static uint32_t sleep_timeout_ms = SLEEP_TIMEOUT_MS;
@@ -32,6 +33,11 @@ void power_hal_init(void) {
 
 void power_hal_check_sleep(void) {
     if (screen_off) return;
+
+    if (anti_thief_is_armed() || anti_thief_is_countdown()) {
+        power_hal_reset_activity();
+        return;
+    }
 
     if (app_manager_current() == APP_HID) {
         if (hid_svc_is_active() || hid_airmouse_is_active() || hid_svc_is_running_script()) {

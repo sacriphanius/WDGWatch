@@ -16,6 +16,7 @@
 #include "../app_manager.h"
 #include "../hal/audio_record.h"
 #include "../hal/sound_settings.h"
+#include "../hal/anti_thief_service.h"
 #include "../apps/app_common.h"
 
 #define LV_SYMBOL_SMILE "\xEF\x84\x98"
@@ -1390,9 +1391,19 @@ void watchface_set_battery(uint8_t pct, bool charging) {
 
 void watchface_set_steps(uint32_t steps, uint32_t goal) {
     c_steps = steps; c_step_goal = goal;
+    bool at_active = anti_thief_is_armed();
+
     if (lbl_steps_v) {
-        char b[20]; snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
+        char b[32];
+        if (at_active) {
+            snprintf(b, sizeof(b), "STEPS: %lu  ACTIVE", (unsigned long)steps);
+        } else {
+            snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
+        }
         lv_label_set_text(lbl_steps_v, b);
+        if (at_active) {
+            lv_obj_set_style_text_color(lbl_steps_v, G, 0);
+        }
     }
     if (arc_striker_steps) {
         uint32_t val = (goal > 0) ? (steps * 100 / goal) : 0;
@@ -1400,11 +1411,21 @@ void watchface_set_steps(uint32_t steps, uint32_t goal) {
         lv_arc_set_value(arc_striker_steps, val);
     }
     if (lbl_striker_steps) {
-        char b[32]; snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
+        char b[32];
+        if (at_active) {
+            snprintf(b, sizeof(b), "%lu\nSTEPS (ACT)", (unsigned long)steps);
+        } else {
+            snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
+        }
         lv_label_set_text(lbl_striker_steps, b);
     }
     if (lbl_analog_steps) {
-        char b[16]; snprintf(b, sizeof(b), "%lu", (unsigned long)steps);
+        char b[32];
+        if (at_active) {
+            snprintf(b, sizeof(b), "%lu  ACTIVE", (unsigned long)steps);
+        } else {
+            snprintf(b, sizeof(b), "%lu", (unsigned long)steps);
+        }
         lv_label_set_text(lbl_analog_steps, b);
     }
 }

@@ -6,6 +6,7 @@
 #include "../app_manager.h"
 #include "../hal/haptic.h"
 #include "../hal/sound_settings.h"
+#include "../hal/anti_thief_service.h"
 #include "app_common.h"
 
 static lv_obj_t *scr = nullptr;
@@ -369,14 +370,34 @@ void tools_app_create(lv_obj_t *parent) {
     y += 94;
 
     
-    lv_obj_t *qr_sec = make_section_label(scr, "QR TRANSMITTER");
+    lv_obj_t *qr_sec = make_section_label(scr, "SECURITY & TRANSMITTER");
     lv_obj_set_pos(qr_sec, 0, y);
-    lv_obj_t *qr_btn = make_btn(scr, 0, y + 20, CW, 36, "LAUNCH QR GENERATOR", [](lv_event_t *e) {
+
+    lv_obj_t *qr_btn = make_btn(scr, 0, y + 20, CW / 2 - 5, 36, "QR CODE", [](lv_event_t *e) {
         (void)e;
         app_manager_show(APP_QR);
     });
     lv_obj_t *qr_btn_lbl = lv_obj_get_child(qr_btn, 0);
-    lv_obj_set_style_text_font(qr_btn_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(qr_btn_lbl, &lv_font_montserrat_12, 0);
+
+    bool at_active = anti_thief_is_armed() || anti_thief_is_countdown();
+    const char *at_txt = at_active ? "ANTI-THIEF: ON" : "ANTI-THIEF: OFF";
+
+    lv_obj_t *at_btn = make_btn(scr, CW / 2 + 5, y + 20, CW / 2 - 5, 36, at_txt, [](lv_event_t *e) {
+        (void)e;
+        if (anti_thief_is_armed() || anti_thief_is_countdown() || anti_thief_is_triggered()) {
+            anti_thief_disarm();
+        } else {
+            anti_thief_start_countdown();
+        }
+    });
+    lv_obj_t *at_btn_lbl = lv_obj_get_child(at_btn, 0);
+    lv_obj_set_style_text_font(at_btn_lbl, &lv_font_montserrat_12, 0);
+    if (at_active) {
+        lv_obj_set_style_bg_color(at_btn, G, 0);
+        lv_obj_set_style_bg_opa(at_btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_color(at_btn_lbl, BG, 0);
+    }
 
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);

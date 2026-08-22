@@ -19,6 +19,7 @@
 #include "hal/hid_service.h"
 #include "apps/gps_app.h"
 #include "hal/sound_settings.h"
+#include "hal/anti_thief_service.h"
 
 #include <bosch/BoschSensorDataHelper.hpp>
 
@@ -124,6 +125,7 @@ void setup() {
 
     haptic_init();
     sound_settings_init();
+    anti_thief_init();
     boot_screen_update_progress("System ready", 100);
     delay(600);
 
@@ -164,7 +166,9 @@ void loop() {
         gps_app_background_update();
     }
 
-    if (watchface_alarm_is_ringing()) {
+    anti_thief_loop();
+
+    if (watchface_alarm_is_ringing() || anti_thief_is_triggered() || anti_thief_is_countdown()) {
         power_hal_reset_activity();
     }
 
