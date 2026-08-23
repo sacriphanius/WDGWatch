@@ -1284,8 +1284,41 @@ void watchface_set_time(uint8_t hour, uint8_t min) {
     }
 }
 
+static lv_obj_t *lbl_at_status = nullptr;
+
+static void update_at_indicator(void) {
+    if (!scr) return;
+
+    bool at_active = anti_thief_is_armed();
+    if (at_active) {
+        if (!lbl_at_status) {
+            lbl_at_status = lv_label_create(scr);
+            lv_label_set_text(lbl_at_status, "[AT-ARMED]");
+            lv_obj_set_style_text_color(lbl_at_status, lv_color_hex(0xEE0000), 0);
+            lv_obj_set_style_text_font(lbl_at_status, &lv_font_montserrat_12, 0);
+        }
+        if (lbl_at_status) {
+            lv_obj_clear_flag(lbl_at_status, LV_OBJ_FLAG_HIDDEN);
+            if (current_style == WF_PIPBOY) {
+                lv_obj_align(lbl_at_status, LV_ALIGN_CENTER, 0, 32);
+            } else if (current_style == WF_MINIMAL) {
+                lv_obj_align(lbl_at_status, LV_ALIGN_CENTER, 0, 0);
+            } else if (current_style == WF_ANALOG) {
+                lv_obj_align(lbl_at_status, LV_ALIGN_CENTER, 0, 75);
+            } else if (current_style == WF_STRIKER) {
+                lv_obj_align(lbl_at_status, LV_ALIGN_CENTER, 0, 45);
+            }
+        }
+    } else {
+        if (lbl_at_status) {
+            lv_obj_add_flag(lbl_at_status, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
 void watchface_set_seconds(uint8_t sec) {
     c_sec = sec;
+    update_at_indicator();
     if (lbl_seconds) {
         char b[8];
         if (current_style == WF_STRIKER) {
@@ -1604,6 +1637,7 @@ void watchface_destroy(void) {
         lv_obj_delete(scr);
         scr = nullptr;
     }
+    lbl_at_status = nullptr;
     lbl_time = lbl_seconds = lbl_temp = lbl_month = lbl_date = lbl_sync = nullptr;
     bar_battery = lbl_battery = lbl_steps_v = lbl_gps = nullptr;
     m_time = m_date = m_bat = m_sync = nullptr;
