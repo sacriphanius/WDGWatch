@@ -150,6 +150,7 @@ static void play_alarm_sound(int duration_ms, int freq_start, int freq_end = -1)
 
 static void dismiss_alarm_cb(lv_event_t *e) {
     alarm_active_ringing = false;
+    instance.rtc.hwClockRead();
     if (alarm_ring_win) {
         lv_obj_delete(alarm_ring_win);
         alarm_ring_win = nullptr;

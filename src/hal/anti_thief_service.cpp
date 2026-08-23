@@ -125,6 +125,7 @@ static void destroy_countdown_ui(void) {
 }
 
 static void destroy_alarm_ui(void) {
+    instance.rtc.hwClockRead();
     if (alarm_flash_timer) {
         lv_timer_delete(alarm_flash_timer);
         alarm_flash_timer = nullptr;

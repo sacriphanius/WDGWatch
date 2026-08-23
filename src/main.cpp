@@ -208,6 +208,13 @@ void loop() {
 
 static void update_watchface_data(void) {
 
+    static uint32_t last_hw_rtc_read = 0;
+    uint32_t now_ms = millis();
+    if (now_ms - last_hw_rtc_read >= 30000UL) {
+        last_hw_rtc_read = now_ms;
+        instance.rtc.hwClockRead();
+    }
+
     struct tm timeinfo;
     if (getLocalTime(&timeinfo, 0)) {
 
