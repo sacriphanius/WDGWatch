@@ -33,9 +33,11 @@ static int countdown_secs = 5;
 
 static lv_obj_t *alarm_win = nullptr;
 static lv_obj_t *lbl_alarm_msg = nullptr;
-static lv_obj_t *lbl_disarm_hint = nullptr;
 static lv_timer_t *alarm_flash_timer = nullptr;
 static bool flash_state = false;
+
+static lv_obj_t *taunt_win = nullptr;
+static lv_timer_t *taunt_timer = nullptr;
 
 static void imu_callback(uint8_t sensor_id, uint8_t *data_ptr, uint32_t len, uint64_t *timestamp, void *user_data) {
     (void)sensor_id; (void)len; (void)timestamp; (void)user_data;
@@ -132,7 +134,49 @@ static void destroy_alarm_ui(void) {
         alarm_win = nullptr;
     }
     lbl_alarm_msg = nullptr;
-    lbl_disarm_hint = nullptr;
+}
+
+static void destroy_taunt_ui(void) {
+    if (taunt_timer) {
+        lv_timer_delete(taunt_timer);
+        taunt_timer = nullptr;
+    }
+    if (taunt_win) {
+        lv_obj_delete(taunt_win);
+        taunt_win = nullptr;
+    }
+}
+
+static void show_taunt_ui(void) {
+    destroy_taunt_ui();
+
+    taunt_win = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(taunt_win);
+    lv_obj_set_size(taunt_win, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_center(taunt_win);
+    lv_obj_set_style_bg_color(taunt_win, lv_color_hex(PIPBOY_BG), 0);
+    lv_obj_set_style_bg_opa(taunt_win, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(taunt_win, lv_color_hex(PIPBOY_GREEN), 0);
+    lv_obj_set_style_border_width(taunt_win, 4, 0);
+    lv_obj_clear_flag(taunt_win, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *lbl_hdr = lv_label_create(taunt_win);
+    lv_label_set_text(lbl_hdr, "[ SECURITY SYSTEM ]");
+    lv_obj_set_style_text_color(lbl_hdr, lv_color_hex(PIPBOY_GREEN_DIM), 0);
+    lv_obj_set_style_text_font(lbl_hdr, &lv_font_montserrat_16, 0);
+    lv_obj_align(lbl_hdr, LV_ALIGN_TOP_MID, 0, 45);
+
+    lv_obj_t *lbl_t = lv_label_create(taunt_win);
+    lv_label_set_text(lbl_t, "NOW GET OUT!!");
+    lv_obj_set_style_text_color(lbl_t, lv_color_hex(PIPBOY_GREEN), 0);
+    lv_obj_set_style_text_font(lbl_t, &lv_font_montserrat_28, 0);
+    lv_obj_align(lbl_t, LV_ALIGN_CENTER, 0, 0);
+
+    taunt_timer = lv_timer_create([](lv_timer_t *t) {
+        (void)t;
+        destroy_taunt_ui();
+    }, 3000, nullptr);
+    lv_timer_set_repeat_count(taunt_timer, 1);
 }
 
 static void countdown_timer_cb(lv_timer_t *t) {
@@ -168,13 +212,16 @@ static void alarm_flash_timer_cb(lv_timer_t *t) {
     power_hal_reset_activity();
 
     if (alarm_win) {
-        lv_color_t bg = flash_state ? lv_color_hex(0xCC0000) : lv_color_hex(0x220000);
-        lv_obj_set_style_bg_color(alarm_win, bg, 0);
-    }
+        lv_color_t bg = flash_state ? lv_color_hex(0xEE0000) : lv_color_hex(0x000000);
+        lv_color_t txt_c = flash_state ? lv_color_hex(0x000000) : lv_color_hex(0xEE0000);
+        lv_color_t border_c = flash_state ? lv_color_hex(0x000000) : lv_color_hex(0xEE0000);
 
-    if (lbl_alarm_msg) {
-        lv_color_t txt_c = flash_state ? lv_color_hex(0xFFFF00) : lv_color_hex(0xFFFFFF);
-        lv_obj_set_style_text_color(lbl_alarm_msg, txt_c, 0);
+        lv_obj_set_style_bg_color(alarm_win, bg, 0);
+        lv_obj_set_style_border_color(alarm_win, border_c, 0);
+
+        if (lbl_alarm_msg) {
+            lv_obj_set_style_text_color(lbl_alarm_msg, txt_c, 0);
+        }
     }
 
     haptic_alarm();
@@ -190,6 +237,8 @@ static void alarm_flash_timer_cb(lv_timer_t *t) {
 static void create_alarm_ui(void) {
     if (alarm_win) return;
 
+    destroy_taunt_ui();
+
     if (power_hal_screen_is_off()) {
         power_hal_screen_toggle();
     }
@@ -200,29 +249,18 @@ static void create_alarm_ui(void) {
     lv_obj_remove_style_all(alarm_win);
     lv_obj_set_size(alarm_win, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_center(alarm_win);
-    lv_obj_set_style_bg_color(alarm_win, lv_color_hex(0xCC0000), 0);
+    lv_obj_set_style_bg_color(alarm_win, lv_color_hex(0xEE0000), 0);
     lv_obj_set_style_bg_opa(alarm_win, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(alarm_win, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_width(alarm_win, 6, 0);
     lv_obj_clear_flag(alarm_win, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(alarm_win, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t *lbl_icon = lv_label_create(alarm_win);
-    lv_label_set_text(lbl_icon, LV_SYMBOL_BELL);
-    lv_obj_set_style_text_color(lbl_icon, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(lbl_icon, &lv_font_montserrat_48, 0);
-    lv_obj_align(lbl_icon, LV_ALIGN_CENTER, 0, -60);
-
     lbl_alarm_msg = lv_label_create(alarm_win);
     lv_label_set_text(lbl_alarm_msg, "DROP THE WATCH!!");
-    lv_obj_set_style_text_color(lbl_alarm_msg, lv_color_hex(0xFFFF00), 0);
+    lv_obj_set_style_text_color(lbl_alarm_msg, lv_color_hex(0x000000), 0);
     lv_obj_set_style_text_font(lbl_alarm_msg, &lv_font_montserrat_28, 0);
-    lv_obj_align(lbl_alarm_msg, LV_ALIGN_CENTER, 0, 10);
-
-    lbl_disarm_hint = lv_label_create(alarm_win);
-    lv_label_set_text(lbl_disarm_hint, "< SWIPE LEFT TO DISARM >\nOR PLACE BACK ON SURFACE");
-    lv_obj_set_style_text_color(lbl_disarm_hint, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(lbl_disarm_hint, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_align(lbl_disarm_hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(lbl_disarm_hint, LV_ALIGN_CENTER, 0, 75);
+    lv_obj_align(lbl_alarm_msg, LV_ALIGN_CENTER, 0, 0);
 
     lv_obj_add_event_cb(alarm_win, [](lv_event_t *e) {
         (void)e;
@@ -240,6 +278,7 @@ void anti_thief_init(void) {
     current_state = ANTI_THIEF_STATE_IDLE;
     destroy_countdown_ui();
     destroy_alarm_ui();
+    destroy_taunt_ui();
 }
 
 void anti_thief_start_countdown(void) {
@@ -258,6 +297,8 @@ void anti_thief_start_countdown(void) {
     lv_obj_center(countdown_win);
     lv_obj_set_style_bg_color(countdown_win, lv_color_hex(PIPBOY_BG), 0);
     lv_obj_set_style_bg_opa(countdown_win, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(countdown_win, lv_color_hex(PIPBOY_GREEN), 0);
+    lv_obj_set_style_border_width(countdown_win, 2, 0);
     lv_obj_clear_flag(countdown_win, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(countdown_win);
@@ -318,6 +359,7 @@ void anti_thief_disarm(void) {
     current_state = ANTI_THIEF_STATE_IDLE;
     destroy_countdown_ui();
     destroy_alarm_ui();
+    destroy_taunt_ui();
     stop_imu_sensor();
     instance.setBrightness(PIPBOY_DEFAULT_BRIGHTNESS);
     haptic_click();
@@ -361,6 +403,7 @@ void anti_thief_loop(void) {
             destroy_alarm_ui();
             current_state = ANTI_THIEF_STATE_ARMED;
             instance.setBrightness(ANTI_THIEF_DIM_BRIGHTNESS);
+            show_taunt_ui();
         }
     }
 }
