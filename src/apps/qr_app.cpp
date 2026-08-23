@@ -51,7 +51,7 @@ static lv_obj_t* create_bracket(lv_obj_t *parent, int x, int y, int w, int h, in
 // -----------------------------------------------------------------------------
 // SD Card Storage Helpers
 // -----------------------------------------------------------------------------
-static void save_qr_to_sd(void) {
+static void save_qr_file_by_name(const char* raw_filename) {
     if (SD.cardType() == CARD_NONE) {
         if (lbl_status) lv_label_set_text(lbl_status, "ERROR: NO SD CARD");
         haptic_buzz();
@@ -64,15 +64,20 @@ static void save_qr_to_sd(void) {
             return;
         }
     }
-    int idx = 0;
-    char path[32];
-    while (idx < 1000) {
-        snprintf(path, sizeof(path), "/qr/qr_%d.txt", idx);
-        if (!SD.exists(path)) {
-            break;
-        }
-        idx++;
+
+    String fn = raw_filename ? String(raw_filename) : "";
+    fn.trim();
+    if (fn.length() == 0) {
+        fn = "qr_saved";
     }
+
+    if (!fn.endsWith(".txt") && !fn.endsWith(".TXT")) {
+        fn += ".txt";
+    }
+
+    char path[96];
+    snprintf(path, sizeof(path), "/qr/%s", fn.c_str());
+
     File f = SD.open(path, FILE_WRITE);
     if (!f) {
         if (lbl_status) lv_label_set_text(lbl_status, "ERROR: WRITE FAILED");
@@ -82,8 +87,8 @@ static void save_qr_to_sd(void) {
     f.print(current_text.c_str());
     f.close();
     if (lbl_status) {
-        char msg[48];
-        snprintf(msg, sizeof(msg), "SAVED AS qr_%d.txt", idx);
+        char msg[80];
+        snprintf(msg, sizeof(msg), "SAVED AS %s", fn.c_str());
         lv_label_set_text(lbl_status, msg);
     }
     haptic_success();
@@ -117,6 +122,99 @@ static lv_obj_t* create_base_modal(const char* title_text) {
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 5);
 
     return modal_builder;
+}
+
+static void show_save_modal(void) {
+    if (current_text.length() == 0) {
+        if (lbl_status) lv_label_set_text(lbl_status, "ERROR: NO DATA TO SAVE");
+        haptic_buzz();
+        return;
+    }
+
+    lv_obj_t *mod = create_base_modal("[ SAVE QR CODE ]");
+
+    lv_obj_t *ta_name = lv_textarea_create(mod);
+    lv_textarea_set_one_line(ta_name, true);
+    lv_textarea_set_placeholder_text(ta_name, "Filename (e.g. wifi_home)");
+    lv_obj_set_size(ta_name, SCREEN_WIDTH - 40, 44);
+    lv_obj_align(ta_name, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 40);
+    style_pipboy_textarea(ta_name);
+
+    String suggested = "qr_code";
+    if (current_text.startsWith("WIFI:")) {
+        int s_idx = current_text.indexOf("S:");
+        if (s_idx != -1) {
+            int semi = current_text.indexOf(';', s_idx);
+            if (semi != -1) {
+                suggested = "wifi_" + current_text.substring(s_idx + 2, semi);
+            }
+        }
+    } else if (current_text.startsWith("BEGIN:VCARD")) {
+        int n_idx = current_text.indexOf("FN:");
+        if (n_idx != -1) {
+            int nl = current_text.indexOf('\n', n_idx);
+            if (nl != -1) {
+                suggested = "vcard_" + current_text.substring(n_idx + 3, nl);
+            }
+        }
+    } else if (current_text.startsWith("SMSTO:")) {
+        suggested = "sms_qr";
+    } else if (current_text.startsWith("tel:")) {
+        suggested = "tel_qr";
+    } else if (current_text.startsWith("geo:")) {
+        suggested = "geo_qr";
+    } else if (current_text.startsWith("http://") || current_text.startsWith("https://")) {
+        suggested = "web_link";
+    }
+    suggested.replace(" ", "_");
+    suggested.replace("/", "_");
+    suggested.replace(":", "_");
+    suggested.replace(";", "_");
+    suggested.replace("\r", "");
+    suggested.replace("\n", "");
+    lv_textarea_set_text(ta_name, suggested.c_str());
+
+    lv_obj_t *kb = lv_keyboard_create(mod);
+    lv_keyboard_set_textarea(kb, ta_name);
+    lv_obj_set_size(kb, SCREEN_WIDTH - 20, 235);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -45);
+    style_pipboy_keyboard(kb, ta_name);
+
+    lv_obj_t *btn_cancel = lv_button_create(mod);
+    lv_obj_set_size(btn_cancel, 170, 36);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_cancel, BG, 0);
+    lv_obj_set_style_border_color(btn_cancel, D, 0);
+    lv_obj_set_style_border_width(btn_cancel, 1, 0);
+    lv_obj_set_style_radius(btn_cancel, 0, 0);
+    lv_obj_add_event_cb(btn_cancel, [](lv_event_t *e) {
+        (void)e; haptic_click(); close_builder_modal();
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l_c = lv_label_create(btn_cancel);
+    lv_label_set_text(l_c, "CANCEL");
+    lv_obj_set_style_text_color(l_c, D, 0);
+    lv_obj_center(l_c);
+
+    lv_obj_t *btn_save = lv_button_create(mod);
+    lv_obj_set_size(btn_save, 170, 36);
+    lv_obj_align(btn_save, LV_ALIGN_BOTTOM_RIGHT, -15, -SAFE_BOTTOM);
+    lv_obj_set_style_bg_color(btn_save, BG, 0);
+    lv_obj_set_style_border_color(btn_save, G, 0);
+    lv_obj_set_style_border_width(btn_save, 1, 0);
+    lv_obj_set_style_radius(btn_save, 0, 0);
+
+    lv_obj_add_event_cb(btn_save, [](lv_event_t *e) {
+        haptic_click();
+        lv_obj_t *ta = (lv_obj_t*)lv_event_get_user_data(e);
+        const char *fname = ta ? lv_textarea_get_text(ta) : "";
+        save_qr_file_by_name(fname);
+        close_builder_modal();
+    }, LV_EVENT_CLICKED, ta_name);
+
+    lv_obj_t *l_s = lv_label_create(btn_save);
+    lv_label_set_text(l_s, "SAVE");
+    lv_obj_set_style_text_color(l_s, G, 0);
+    lv_obj_center(l_s);
 }
 
 // 1. vCard Builder
@@ -743,7 +841,7 @@ static void show_qr_view(void) {
         (void)e; haptic_click(); show_input_view();
     });
     make_action_btn(view_qr, btn_w + gap, y_btn, btn_w, btn_h, "SAVE", [](lv_event_t *e) {
-        (void)e; save_qr_to_sd();
+        (void)e; haptic_click(); show_save_modal();
     });
     make_action_btn(view_qr, 2 * (btn_w + gap), y_btn, btn_w, btn_h, "NFC", [](lv_event_t *e) {
         (void)e; haptic_click();
@@ -834,8 +932,8 @@ static void show_history_view(void) {
                     const char* slash = strrchr(fname, '/');
                     const char* displayName = slash ? slash + 1 : fname;
 
-                    if (strstr(displayName, ".txt") != nullptr) {
-                        char full_path[64];
+                    if (displayName[0] != '.' && displayName[0] != '\0') {
+                        char full_path[96];
                         snprintf(full_path, sizeof(full_path), "/qr/%s", displayName);
                         String preview = "";
                         File f_read = SD.open(full_path, FILE_READ);
@@ -848,7 +946,7 @@ static void show_history_view(void) {
                             f_read.close();
                         }
 
-                        char item_text[64];
+                        char item_text[96];
                         snprintf(item_text, sizeof(item_text), "%s: %s", displayName, preview.c_str());
 
                         lv_obj_t *btn = lv_list_add_button(list_history, LV_SYMBOL_FILE, item_text);
@@ -861,7 +959,7 @@ static void show_history_view(void) {
                             char *fn = (char*)lv_event_get_user_data(e);
                             if (!fn) return;
                             haptic_click();
-                            char p[64]; snprintf(p, sizeof(p), "/qr/%s", fn);
+                            char p[96]; snprintf(p, sizeof(p), "/qr/%s", fn);
                             File f = SD.open(p, FILE_READ);
                             if (f) {
                                 String s = "";
