@@ -705,10 +705,35 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
     return false;
 }
 
-static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev) {
-    if (dev->haveName()) {
-        std::string nm = dev->getName();
-        std::string lower = nm;
+static bool is_meshtastic_mac_name_match(const char* mac, const char* name) {
+    if (!mac || !name) return false;
+    int name_len = strlen(name);
+    if (name_len < 5) return false;
+    const char* underscore = strrchr(name, '_');
+    if (!underscore) return false;
+    if (strlen(underscore + 1) != 4) return false;
+    const char* hex4 = underscore + 1;
+    for (int i = 0; i < 4; i++) {
+        if (!isxdigit((unsigned char)hex4[i])) return false;
+    }
+    int mac_len = strlen(mac);
+    if (mac_len < 17) return false;
+    char mac_hex4[5];
+    mac_hex4[0] = mac[12];
+    mac_hex4[1] = mac[13];
+    mac_hex4[2] = mac[15];
+    mac_hex4[3] = mac[16];
+    mac_hex4[4] = '\0';
+    return strcasecmp(hex4, mac_hex4) == 0;
+}
+
+static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev, const char* mac = nullptr, const char* name = nullptr) {
+    std::string nm_str = "";
+    if (name && strlen(name) > 0) nm_str = name;
+    else if (dev->haveName()) nm_str = dev->getName();
+
+    if (!nm_str.empty()) {
+        std::string lower = nm_str;
         for (auto &c : lower) c = tolower(c);
         if (lower.find("meshtastic") != std::string::npos || 
             lower.find("meshtstc") != std::string::npos ||
@@ -724,6 +749,17 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev) {
             return true;
         }
     }
+
+    const char* mac_str = mac;
+    std::string dev_mac_str = "";
+    if (!mac_str) {
+        dev_mac_str = dev->getAddress().toString();
+        mac_str = dev_mac_str.c_str();
+    }
+    if (is_meshtastic_mac_name_match(mac_str, nm_str.c_str())) {
+        return true;
+    }
+
     // Meshtastic BLE Service UUID: cb0b6117-4b99-4d6d-b873-98282b8f4e2f (0x6117)
     if (dev->haveServiceUUID()) {
         size_t count = dev->getServiceUUIDCount();
@@ -889,41 +925,49 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
 
 class ReconBLECallbacks : public NimBLEScanCallbacks {
     void onResult(const NimBLEAdvertisedDevice* dev) override {
-        if (ble_count >= MAX_BLE_RESULTS) return;
+        if (!dev) return;
 
         std::string addr_str = dev->getAddress().toString();
         const char* addr = addr_str.c_str();
 
+        int idx = -1;
         for (int i = 0; i < ble_count; i++) {
-            if (strcmp(ble_results[i].mac, addr) == 0) return;
+            if (strcmp(ble_results[i].mac, addr) == 0) {
+                idx = i;
+                break;
+            }
         }
 
-        BleDevice& d = ble_results[ble_count];
-        strncpy(d.mac, addr, sizeof(d.mac) - 1);
-        d.mac[sizeof(d.mac) - 1] = '\0';
+        if (idx < 0) {
+            if (ble_count >= MAX_BLE_RESULTS) return;
+            idx = ble_count;
+            BleDevice& new_dev = ble_results[idx];
+            memset(&new_dev, 0, sizeof(BleDevice));
+            strncpy(new_dev.mac, addr, sizeof(new_dev.mac) - 1);
+            new_dev.mac[sizeof(new_dev.mac) - 1] = '\0';
+            ble_count++;
+        }
 
-        if (dev->haveName()) {
+        BleDevice& d = ble_results[idx];
+        d.rssi = dev->getRSSI();
+
+        if (dev->haveName() && strlen(dev->getName().c_str()) > 0) {
             std::string nm = dev->getName();
             strncpy(d.name, nm.c_str(), sizeof(d.name) - 1);
             d.name[sizeof(d.name) - 1] = '\0';
-        } else {
-            d.name[0] = '\0';
         }
 
-        d.rssi = dev->getRSSI();
-        d.is_meshtastic = check_is_meshtastic(dev);
-        d.is_meshcore = check_is_meshcore(dev);
-        d.is_flipper = check_is_flipper(dev);
-        d.is_camera = check_is_camera(dev, d.camera_type, sizeof(d.camera_type));
-        d.is_smarttag = check_is_smarttag(dev);
+        if (!d.is_meshtastic) d.is_meshtastic = check_is_meshtastic(dev, d.mac, d.name);
+        if (!d.is_meshcore)   d.is_meshcore   = check_is_meshcore(dev);
+        if (!d.is_flipper)    d.is_flipper    = check_is_flipper(dev);
+        if (!d.is_camera)     d.is_camera     = check_is_camera(dev, d.camera_type, sizeof(d.camera_type));
+        if (!d.is_smarttag)   d.is_smarttag   = check_is_smarttag(dev);
 
         if (d.is_meshtastic || d.is_meshcore || d.is_flipper || d.is_camera) {
             d.is_airtag = false;
-        } else {
+        } else if (!d.is_airtag) {
             d.is_airtag = check_is_airtag(dev);
         }
-
-        ble_count++;
 
         Serial.printf("[RECON] BLE: %s \"%s\" RSSI:%d %s %s %s %s %s %s\n",
                       d.mac, d.name, d.rssi,
