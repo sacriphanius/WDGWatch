@@ -600,6 +600,18 @@ static const char* auth_type_str(wifi_auth_mode_t auth) {
     }
 }
 
+static bool payload_has_pattern(const NimBLEAdvertisedDevice* dev, const uint8_t* pattern, size_t pat_len) {
+    if (!dev || !pattern || pat_len == 0) return false;
+    const auto& payload = dev->getPayload();
+    size_t payload_len = payload.size();
+    if (payload_len < pat_len) return false;
+    const uint8_t* pdata = payload.data();
+    for (size_t i = 0; i <= payload_len - pat_len; i++) {
+        if (memcmp(pdata + i, pattern, pat_len) == 0) return true;
+    }
+    return false;
+}
+
 static bool check_is_airtag(const NimBLEAdvertisedDevice* dev) {
     if (dev->haveName()) {
         std::string nm = dev->getName();
@@ -640,11 +652,13 @@ static bool check_is_smarttag(const NimBLEAdvertisedDevice* dev) {
         }
     }
     if (dev->haveServiceUUID()) {
-        NimBLEUUID serviceUUID = dev->getServiceUUID();
-        std::string uuidStr = serviceUUID.toString();
-        for (auto &c : uuidStr) c = tolower(c);
-        if (uuidStr.find("fd5a") != std::string::npos || uuidStr.find("fd6f") != std::string::npos) {
-            return true;
+        size_t count = dev->getServiceUUIDCount();
+        for (size_t i = 0; i < count; i++) {
+            std::string uStr = dev->getServiceUUID(i).toString();
+            for (auto &c : uStr) c = tolower(c);
+            if (uStr.find("fd5a") != std::string::npos || uStr.find("fd6f") != std::string::npos) {
+                return true;
+            }
         }
     }
     if (dev->haveManufacturerData()) {
@@ -665,7 +679,9 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
         for (auto &c : name_lower) c = tolower(c);
         if (name_lower.find("flipper") != std::string::npos ||
             name_lower.find("fzp_") != std::string::npos ||
-            name_lower.find("flip_") != std::string::npos) {
+            name_lower.find("flip_") != std::string::npos ||
+            name_lower.find("fz_") != std::string::npos ||
+            name_lower.find("flip") != std::string::npos) {
             return true;
         }
     }
@@ -675,10 +691,16 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
         for (size_t i = 0; i < count; i++) {
             std::string uStr = dev->getServiceUUID(i).toString();
             for (auto &c : uStr) c = tolower(c);
-            if (uStr.find("30820001") != std::string::npos || uStr.find("3082") == 0) {
+            if (uStr.find("30820001") != std::string::npos || uStr.find("3082") != std::string::npos) {
                 return true;
             }
         }
+    }
+    // Raw payload pattern match for Flipper Zero BLE UUID (0x3082)
+    static const uint8_t flip_uuid16_1[] = {0x82, 0x30};
+    static const uint8_t flip_uuid16_2[] = {0x30, 0x82};
+    if (payload_has_pattern(dev, flip_uuid16_1, 2) || payload_has_pattern(dev, flip_uuid16_2, 2)) {
+        return true;
     }
     return false;
 }
@@ -690,7 +712,15 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev) {
         for (auto &c : lower) c = tolower(c);
         if (lower.find("meshtastic") != std::string::npos || 
             lower.find("meshtstc") != std::string::npos ||
-            lower.find("mesh_") != std::string::npos) {
+            lower.find("mesh_") != std::string::npos ||
+            lower.find("mesh-") != std::string::npos ||
+            lower.find("mesh") != std::string::npos ||
+            lower.find("t-beam") != std::string::npos ||
+            lower.find("heltec") != std::string::npos ||
+            lower.find("wisblock") != std::string::npos ||
+            lower.find("rak4631") != std::string::npos ||
+            lower.find("t-deck") != std::string::npos ||
+            lower.find("t-echo") != std::string::npos) {
             return true;
         }
     }
@@ -704,6 +734,12 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev) {
                 return true;
             }
         }
+    }
+    // Raw payload pattern match for Meshtastic BLE UUID (0x6117)
+    static const uint8_t mesh_uuid16_1[] = {0x17, 0x61};
+    static const uint8_t mesh_uuid16_2[] = {0x61, 0x17};
+    if (payload_has_pattern(dev, mesh_uuid16_1, 2) || payload_has_pattern(dev, mesh_uuid16_2, 2)) {
+        return true;
     }
     return false;
 }
@@ -729,6 +765,10 @@ static bool check_is_meshcore(const NimBLEAdvertisedDevice* dev) {
                 return true;
             }
         }
+    }
+    static const uint8_t mc_pattern[] = {'M', 'E', 'S', 'H'};
+    if (payload_has_pattern(dev, mc_pattern, 4)) {
+        return true;
     }
     return false;
 }
@@ -1169,6 +1209,27 @@ static void start_ble_scan(void) {
     state = RECON_BLE_SCANNING;
 }
 
+static void sort_ble_results(void) {
+    if (ble_count <= 1) return;
+    for (int i = 0; i < ble_count - 1; i++) {
+        for (int j = i + 1; j < ble_count; j++) {
+            bool target_i = ble_results[i].is_meshtastic || ble_results[i].is_meshcore || 
+                             ble_results[i].is_flipper || ble_results[i].is_camera || 
+                             ble_results[i].is_smarttag || ble_results[i].is_airtag;
+            bool target_j = ble_results[j].is_meshtastic || ble_results[j].is_meshcore || 
+                             ble_results[j].is_flipper || ble_results[j].is_camera || 
+                             ble_results[j].is_smarttag || ble_results[j].is_airtag;
+            
+            if ((target_j && !target_i) || 
+                (target_j == target_i && ble_results[j].rssi > ble_results[i].rssi)) {
+                BleDevice tmp = ble_results[i];
+                ble_results[i] = ble_results[j];
+                ble_results[j] = tmp;
+            }
+        }
+    }
+}
+
 static void poll_ble_scan(void) {
     if (!pBLEScan) {
         state = RECON_IDLE;
@@ -1176,8 +1237,9 @@ static void poll_ble_scan(void) {
     }
     if (!pBLEScan->isScanning()) {
         stop_ble_scan();
+        sort_ble_results();
         state = RECON_IDLE;
-        Serial.printf("[RECON] BLE scan complete: %d devices\n", ble_count);
+        Serial.printf("[RECON] BLE scan complete: %d devices (sorted)\n", ble_count);
     }
 }
 
