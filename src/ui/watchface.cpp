@@ -1395,15 +1395,9 @@ void watchface_set_steps(uint32_t steps, uint32_t goal) {
 
     if (lbl_steps_v) {
         char b[32];
-        if (at_active) {
-            snprintf(b, sizeof(b), "STEPS: %lu  ACTIVE", (unsigned long)steps);
-        } else {
-            snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
-        }
+        snprintf(b, sizeof(b), "STEPS: %lu", (unsigned long)steps);
         lv_label_set_text(lbl_steps_v, b);
-        if (at_active) {
-            lv_obj_set_style_text_color(lbl_steps_v, G, 0);
-        }
+        lv_obj_set_style_text_color(lbl_steps_v, D, 0);
     }
     if (arc_striker_steps) {
         uint32_t val = (goal > 0) ? (steps * 100 / goal) : 0;
@@ -1412,21 +1406,26 @@ void watchface_set_steps(uint32_t steps, uint32_t goal) {
     }
     if (lbl_striker_steps) {
         char b[32];
-        if (at_active) {
-            snprintf(b, sizeof(b), "%lu\nSTEPS (ACT)", (unsigned long)steps);
-        } else {
-            snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
-        }
+        snprintf(b, sizeof(b), "%lu\nSTEPS", (unsigned long)steps);
         lv_label_set_text(lbl_striker_steps, b);
     }
     if (lbl_analog_steps) {
         char b[32];
-        if (at_active) {
-            snprintf(b, sizeof(b), "%lu  ACTIVE", (unsigned long)steps);
-        } else {
-            snprintf(b, sizeof(b), "%lu", (unsigned long)steps);
-        }
+        snprintf(b, sizeof(b), "%lu", (unsigned long)steps);
         lv_label_set_text(lbl_analog_steps, b);
+    }
+
+    if (lbl_sync) {
+        if (at_active) {
+            lv_label_set_text(lbl_sync, "[ ANTI-THIEF: ACTIVE ]");
+            lv_obj_set_style_text_color(lbl_sync, lv_color_hex(0xEE0000), 0);
+        }
+    }
+    if (m_sync) {
+        if (at_active) {
+            lv_label_set_text(m_sync, "[ ANTI-THIEF: ACTIVE ]");
+            lv_obj_set_style_text_color(m_sync, lv_color_hex(0xEE0000), 0);
+        }
     }
 }
 

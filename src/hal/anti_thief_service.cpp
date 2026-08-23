@@ -150,6 +150,8 @@ static void destroy_taunt_ui(void) {
 static void show_taunt_ui(void) {
     destroy_taunt_ui();
 
+    instance.setBrightness(PIPBOY_DEFAULT_BRIGHTNESS);
+
     taunt_win = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(taunt_win);
     lv_obj_set_size(taunt_win, SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -175,6 +177,9 @@ static void show_taunt_ui(void) {
     taunt_timer = lv_timer_create([](lv_timer_t *t) {
         (void)t;
         destroy_taunt_ui();
+        if (current_state == ANTI_THIEF_STATE_ARMED) {
+            instance.setBrightness(ANTI_THIEF_DIM_BRIGHTNESS);
+        }
     }, 3000, nullptr);
     lv_timer_set_repeat_count(taunt_timer, 1);
 }
@@ -402,7 +407,6 @@ void anti_thief_loop(void) {
         if (delta_r <= 10.0f && delta_p <= 10.0f && delta_y <= 12.0f) {
             destroy_alarm_ui();
             current_state = ANTI_THIEF_STATE_ARMED;
-            instance.setBrightness(ANTI_THIEF_DIM_BRIGHTNESS);
             show_taunt_ui();
         }
     }
