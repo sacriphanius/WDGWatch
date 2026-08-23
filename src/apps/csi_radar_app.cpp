@@ -77,8 +77,8 @@ static bool             rescan_on_unlock  = false;
 static volatile bool passive_scan_active = false;
 static uint32_t passive_scan_start_ms = 0;
 static int passive_scan_channel_idx = 0;
-static const int passive_scan_channels[] = {1, 6, 11};
-#define NUM_PASSIVE_CHANNELS 3
+static const int passive_scan_channels[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
+#define NUM_PASSIVE_CHANNELS 13
 
 struct MacTrack {
     uint8_t mac[6];
@@ -389,7 +389,7 @@ static void update_loop(lv_timer_t *timer) {
 
     if (passive_scan_active) {
         uint32_t elapsed = millis() - passive_scan_start_ms;
-        if (elapsed > 1200) {
+        if (elapsed > 400) {
             passive_scan_channel_idx++;
             if (passive_scan_channel_idx < NUM_PASSIVE_CHANNELS) {
                 int next_ch = passive_scan_channels[passive_scan_channel_idx];
@@ -412,7 +412,7 @@ static void update_loop(lv_timer_t *timer) {
                     }
                 }
 
-                if (best_idx >= 0 && max_count >= 5) {
+                if (best_idx >= 0 && max_count >= 3) {
                     memcpy(locked_ap.mac, tracked_macs[best_idx].mac, 6);
                     locked_ap.channel = tracked_macs[best_idx].channel;
                     locked_ap.rssi = tracked_macs[best_idx].rssi;
@@ -794,10 +794,13 @@ void csi_radar_app_create(lv_obj_t *parent) {
     imu_active = true;
 
     was_wifi_on = (WiFi.getMode() != WIFI_OFF);
-    if (!was_wifi_on) {
-        WiFi.mode(WIFI_STA);
-        delay(100);
-    }
+    esp_wifi_set_csi(false);
+    esp_wifi_set_csi_rx_cb(nullptr, nullptr);
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_STA);
+    delay(100);
 
     compass_load_cal();
     if (compass_is_calibrated()) {
@@ -808,7 +811,6 @@ void csi_radar_app_create(lv_obj_t *parent) {
 
     console_log("[+] SCANNING FOR BEST AP...");
 
-    WiFi.disconnect(false);
     int n = WiFi.scanNetworks(false, true);
     if (n > 0) {
         int best_idx = -1;
@@ -823,17 +825,23 @@ void csi_radar_app_create(lv_obj_t *parent) {
                 best_idx  = i;
             }
         }
-        WiFi.BSSID(best_idx, locked_ap.mac);
-        strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(), sizeof(locked_ap.ssid) - 1);
-        locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
-        locked_ap.rssi    = (int8_t)best_rssi;
-        locked_ap.channel = WiFi.channel(best_idx);
-        ap_locked = true;
-        last_packet_time  = millis();
-        live_rssi         = (int8_t)best_rssi;
-        console_log("[+] LOCK: %s CH%d %ddBm", locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
+        if (best_idx >= 0) {
+            WiFi.BSSID(best_idx, locked_ap.mac);
+            strncpy(locked_ap.ssid, WiFi.SSID(best_idx).c_str(), sizeof(locked_ap.ssid) - 1);
+            locked_ap.ssid[sizeof(locked_ap.ssid) - 1] = '\0';
+            locked_ap.rssi    = (int8_t)best_rssi;
+            locked_ap.channel = WiFi.channel(best_idx);
+            ap_locked = true;
+            last_packet_time  = millis();
+            live_rssi         = (int8_t)best_rssi;
+            console_log("[+] LOCK: %s CH%d %ddBm", locked_ap.ssid, locked_ap.channel, locked_ap.rssi);
+        } else {
+            console_log("[!] No suitable AP found. Hopping...");
+            start_rescan();
+        }
     } else {
         console_log("[!] No AP found. Hopping...");
+        start_rescan();
     }
     WiFi.scanDelete();
 
