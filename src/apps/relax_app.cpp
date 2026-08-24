@@ -20,7 +20,7 @@ enum BreathingMode {
 
 struct PhaseConfig {
     BreathingPhase phase;
-    uint8_t duration; 
+    uint8_t duration;
 };
 
 static const PhaseConfig box_steps[] = {
@@ -83,7 +83,6 @@ static void start_step(int step_idx) {
 
     secs_remaining = step.duration;
 
-    
     char buf[16];
     snprintf(buf, sizeof(buf), "%ds", secs_remaining);
     lv_label_set_text(lbl_secs, buf);
@@ -118,7 +117,6 @@ static void start_step(int step_idx) {
             break;
     }
 
-    
     lv_anim_delete(dot, (lv_anim_exec_xcb_t)set_dot_size_cb);
 
     lv_anim_t a;
@@ -153,7 +151,6 @@ static void mode_btn_cb(lv_event_t *e) {
     current_mode = (BreathingMode)((current_mode + 1) % MODE_COUNT);
     current_step = 0;
 
-    
     char buf[64];
     snprintf(buf, sizeof(buf), "MODE: %s", modes[current_mode].name);
     lv_label_set_text(lbl_mode, buf);
@@ -170,39 +167,32 @@ void relax_app_create(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    
     app_add_back_button(scr);
 
-    
     dot = lv_obj_create(scr);
     lv_obj_remove_style_all(dot);
     lv_obj_set_size(dot, MIN_DOT_SIZE, MIN_DOT_SIZE);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    
-    
+
     lv_obj_set_style_bg_color(dot, PIPBOY_GREEN_16, 0);
     lv_obj_set_style_bg_grad_color(dot, PIPBOY_GREEN_DIM_16, 0);
     lv_obj_set_style_bg_grad_dir(dot, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-    
-    
+
     lv_obj_align(dot, LV_ALIGN_CENTER, 0, -40);
 
-    
     lbl_instruction = lv_label_create(scr);
     lv_label_set_text(lbl_instruction, "BREATHE IN");
     lv_obj_set_style_text_color(lbl_instruction, PIPBOY_GREEN_16, 0);
     lv_obj_set_style_text_font(lbl_instruction, &lv_font_montserrat_22, 0);
     lv_obj_align(lbl_instruction, LV_ALIGN_CENTER, 0, 100);
 
-    
     lbl_secs = lv_label_create(scr);
     lv_label_set_text(lbl_secs, "4s");
     lv_obj_set_style_text_color(lbl_secs, PIPBOY_GREEN_DIM_16, 0);
     lv_obj_set_style_text_font(lbl_secs, &lv_font_montserrat_28, 0);
     lv_obj_align(lbl_secs, LV_ALIGN_CENTER, 0, 135);
 
-    
     btn_mode = lv_button_create(scr);
     lv_obj_set_size(btn_mode, 280, 44);
     lv_obj_align(btn_mode, LV_ALIGN_BOTTOM_MID, 0, -10);
@@ -220,11 +210,9 @@ void relax_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_mode, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_mode);
 
-    
     current_step = 0;
     start_step(current_step);
 
-    
     phase_timer = lv_timer_create(phase_timer_cb, 1000, nullptr);
 }
 

@@ -16,7 +16,7 @@ def main():
     print("========================================================")
     print("      MOTOROLA SCRCPY OTOMATİK BAĞLANTI YARDIMCISI     ")
     print("========================================================\n")
-    
+
     devices = scan_adb_devices()
     if devices:
         print(f"[+] Cihaz Bulundu: {devices[0]}")
@@ -28,18 +28,17 @@ def main():
     print("Lütfen şu iki kolay adımdan birini yapın:")
     print("1) Telefonu USB ile 1 defa bilgisayara bağlayın.")
     print("2) Telefondan 'USB Hata Ayıklamaya İzin Ver' basın.\n")
-    
+
     input("USB kablosunu taktıktan sonra ENTER tuşuna basın...")
-    
-    # Switch to Wireless TCP/IP mode automatically
+
     print("[*] ADB Kablosuz Moda geçiriliyor (adb tcpip 5555)...")
     subprocess.run(["adb", "tcpip", "5555"])
     time.sleep(2)
-    
+
     print("\n[+] BAŞARILI! USB Kablosunu ŞİMDİ ÇIKARABİLİRSİNİZ.")
     print("[*] Kablosuz scrcpy başlatılıyor...")
     time.sleep(1)
-    
+
     devices = scan_adb_devices()
     if devices:
         subprocess.run(["scrcpy"])

@@ -26,9 +26,8 @@ def main():
     print(f" Bilgisayar IP Adresi: {pc_ip}")
     print(f" ADB Portu: {port}\n")
 
-    # Generate QR Code string for Android Wireless ADB / Connection
     qr_data = f"adb connect {adb_target}"
-    
+
     qr = qrcode.QRCode(version=1, box_size=2, border=2)
     qr.add_data(qr_data)
     qr.make(fit=True)

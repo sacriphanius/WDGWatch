@@ -1,9 +1,6 @@
 #pragma once
 
-// ---- Firmware version (single source of truth) ----
-// Bump FW_VERSION for every release. The -m5launcher suffix is added
-// automatically when the M5Launcher build variant is compiled.
-#define FW_VERSION          "2.6.3"
+#define FW_VERSION          "2.7.0"
 #ifdef M5LAUNCHER_BUILD
   #define FW_VARIANT        "-m5launcher"
 #else

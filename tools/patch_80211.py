@@ -6,15 +6,13 @@ if TYPE_CHECKING:
     Import: Any = None
     env: Any = {}
 
-
-Import("env")  # type: ignore
+Import("env")
 
 FRAMEWORK_DIR = env.PioPlatform().get_package_dir("framework-arduinoespressif32-libs")
 board_mcu = env.BoardConfig()
 mcu = board_mcu.get("build.mcu", "")
 patchflag_path = join(FRAMEWORK_DIR,mcu, "lib", ".patched")
 
-# patch file only if we didn't do it befored
 if not isfile(join(FRAMEWORK_DIR,mcu, "lib", ".patched")):
     original_file = join(FRAMEWORK_DIR,mcu, "lib", "libnet80211.a")
     patched_file = join(
@@ -46,7 +44,6 @@ if not isfile(join(FRAMEWORK_DIR,mcu, "lib", ".patched")):
         rename(patched_file, original_file)
     else:
         print("Patch: Patched file not found")
-
 
     def _touch(path):
         with open(path, "w") as fp:

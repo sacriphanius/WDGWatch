@@ -125,8 +125,6 @@ static void ntp_cb(lv_event_t *e) {
     if (lbl_status) lv_label_set_text(lbl_status, "NTP SYNC REQUESTED...");
 }
 
-
-
 enum WifiConnectState {
     WIFI_CONN_IDLE,
     WIFI_CONN_START,

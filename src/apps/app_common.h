@@ -57,14 +57,12 @@ static inline void style_pipboy_keyboard(lv_obj_t *kb, lv_obj_t *ta = nullptr) {
 
     if (!kb) return;
 
-    // Keyboard container & grid spacing (Zero gap, 1px separator grid)
     lv_obj_set_style_bg_color(kb, APP_BG, 0);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(kb, 1, 0);
     lv_obj_set_style_pad_row(kb, 1, 0);
     lv_obj_set_style_pad_column(kb, 1, 0);
 
-    // 1. Regular keys (Seamless Grid, Black BG, 1px Dim Border, Theme Primary Text, Large 18px Font)
     lv_obj_set_style_bg_color(kb, APP_BG, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS);
     lv_obj_set_style_border_color(kb, APP_DIM, LV_PART_ITEMS);
@@ -74,7 +72,6 @@ static inline void style_pipboy_keyboard(lv_obj_t *kb, lv_obj_t *ta = nullptr) {
     lv_obj_set_style_pad_all(kb, 0, LV_PART_ITEMS);
     lv_obj_set_style_text_font(kb, &lv_font_montserrat_18, LV_PART_ITEMS);
 
-    // 2. Control / Special keys (Enter, Backspace, Shift, 123/ABC - Theme Dark BG, Theme Primary Border & Text)
     lv_style_selector_t sel_checked = (lv_style_selector_t)((uint32_t)LV_PART_ITEMS | (uint32_t)LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(kb, APP_DARK, sel_checked);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, sel_checked);
@@ -83,7 +80,6 @@ static inline void style_pipboy_keyboard(lv_obj_t *kb, lv_obj_t *ta = nullptr) {
     lv_obj_set_style_text_color(kb, APP_GREEN, sel_checked);
     lv_obj_set_style_text_font(kb, &lv_font_montserrat_18, sel_checked);
 
-    // 3. Pressed state (Visual tactile feedback on touch)
     lv_style_selector_t sel_pressed = (lv_style_selector_t)((uint32_t)LV_PART_ITEMS | (uint32_t)LV_STATE_PRESSED);
     lv_obj_set_style_bg_color(kb, APP_GREEN, sel_pressed);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, sel_pressed);

@@ -644,8 +644,8 @@ static bool check_is_smarttag(const NimBLEAdvertisedDevice* dev) {
         std::string nm = dev->getName();
         std::string lower = nm;
         for (auto &c : lower) c = tolower(c);
-        if (lower.find("smarttag") != std::string::npos || 
-            lower.find("smart tag") != std::string::npos || 
+        if (lower.find("smarttag") != std::string::npos ||
+            lower.find("smart tag") != std::string::npos ||
             lower.find("galaxy tag") != std::string::npos ||
             lower.find("samsung tag") != std::string::npos) {
             return true;
@@ -685,7 +685,7 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
             return true;
         }
     }
-    // Flipper Zero official BLE Service UUID: 30820001-7394-4da3-91b6-608765e30236
+
     if (dev->haveServiceUUID()) {
         size_t count = dev->getServiceUUIDCount();
         for (size_t i = 0; i < count; i++) {
@@ -696,7 +696,7 @@ static bool check_is_flipper(const NimBLEAdvertisedDevice* dev) {
             }
         }
     }
-    // Raw payload pattern match for Flipper Zero BLE UUID (0x3082)
+
     static const uint8_t flip_uuid16_1[] = {0x82, 0x30};
     static const uint8_t flip_uuid16_2[] = {0x30, 0x82};
     if (payload_has_pattern(dev, flip_uuid16_1, 2) || payload_has_pattern(dev, flip_uuid16_2, 2)) {
@@ -735,7 +735,7 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev, const char* m
     if (!nm_str.empty()) {
         std::string lower = nm_str;
         for (auto &c : lower) c = tolower(c);
-        if (lower.find("meshtastic") != std::string::npos || 
+        if (lower.find("meshtastic") != std::string::npos ||
             lower.find("meshtstc") != std::string::npos ||
             lower.find("mesh_") != std::string::npos ||
             lower.find("mesh-") != std::string::npos ||
@@ -760,7 +760,6 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev, const char* m
         return true;
     }
 
-    // Meshtastic BLE Service UUID: cb0b6117-4b99-4d6d-b873-98282b8f4e2f (0x6117)
     if (dev->haveServiceUUID()) {
         size_t count = dev->getServiceUUIDCount();
         for (size_t i = 0; i < count; i++) {
@@ -771,7 +770,7 @@ static bool check_is_meshtastic(const NimBLEAdvertisedDevice* dev, const char* m
             }
         }
     }
-    // Raw payload pattern match for Meshtastic BLE UUID (0x6117)
+
     static const uint8_t mesh_uuid16_1[] = {0x17, 0x61};
     static const uint8_t mesh_uuid16_2[] = {0x61, 0x17};
     if (payload_has_pattern(dev, mesh_uuid16_1, 2) || payload_has_pattern(dev, mesh_uuid16_2, 2)) {
@@ -785,7 +784,7 @@ static bool check_is_meshcore(const NimBLEAdvertisedDevice* dev) {
         std::string nm = dev->getName();
         std::string lower = nm;
         for (auto &c : lower) c = tolower(c);
-        if (lower.find("meshcore") != std::string::npos || 
+        if (lower.find("meshcore") != std::string::npos ||
             lower.find("mesh_core") != std::string::npos ||
             lower.find("mesh-core") != std::string::npos ||
             lower.find("mc_node") != std::string::npos) {
@@ -828,7 +827,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         }
     }
 
-    // 1. GoPro (Action Cam)
     if (name_lower.find("gopro") != std::string::npos ||
         name_lower.find("hero") != std::string::npos ||
         name_lower.rfind("gp", 0) == 0 ||
@@ -839,7 +837,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 2. Insta360 (Action / 360 Cam)
     if (name_lower.find("insta360") != std::string::npos ||
         name_lower.find("insta 360") != std::string::npos ||
         name_lower.find("insta_") != std::string::npos ||
@@ -849,14 +846,12 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 3. DJI (Osmo Action / Osmo Pocket)
     if (name_lower.find("osmo") != std::string::npos ||
         name_lower.find("dji") != std::string::npos) {
         if (out_type) strncpy(out_type, "DJI Cam", max_len - 1);
         return true;
     }
 
-    // 4. Sony Professional / Mirrorless Cameras
     if (name_lower.find("sony") != std::string::npos ||
         name_lower.find("ilce-") != std::string::npos ||
         name_lower.find("dsc-") != std::string::npos ||
@@ -866,7 +861,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 5. Canon Professional Cameras
     if (name_lower.find("canon") != std::string::npos ||
         name_lower.find("eos") != std::string::npos ||
         name_lower.find("powershot") != std::string::npos ||
@@ -876,7 +870,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 6. Nikon Professional Cameras
     if (name_lower.find("nikon") != std::string::npos ||
         name_lower.find("snapbridge") != std::string::npos ||
         uuids_lower.find("fe0e") != std::string::npos) {
@@ -884,7 +877,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 7. Fujifilm Professional Cameras
     if (name_lower.find("fujifilm") != std::string::npos ||
         name_lower.find("fuji") != std::string::npos ||
         uuids_lower.find("fe4a") != std::string::npos) {
@@ -892,7 +884,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 8. Smart Glasses & Wearable Cameras (Ray-Ban Meta, Spectacles)
     if (name_lower.find("ray-ban") != std::string::npos ||
         name_lower.find("meta glass") != std::string::npos ||
         name_lower.find("rayban") != std::string::npos ||
@@ -902,7 +893,6 @@ static bool check_is_camera(const NimBLEAdvertisedDevice* dev, char* out_type, s
         return true;
     }
 
-    // 9. Hidden / Mini IP Spy Cameras & Dashcams
     if (name_lower.find("tuya") != std::string::npos ||
         name_lower.find("ty_") != std::string::npos ||
         name_lower.find("smartcam") != std::string::npos ||
@@ -1136,33 +1126,28 @@ static bool check_wifi_threat(const char* ssid, const char* bssid, wifi_auth_mod
     for (int i = 0; i < 17 && bssid[i]; i++) upper_bssid[i] = toupper((unsigned char)bssid[i]);
     upper_bssid[17] = '\0';
 
-    // 1. WiFi Pineapple
     if (strstr(lower_ssid, "pineapple") || strstr(lower_ssid, "hak5") ||
         strncmp(upper_bssid, "00:C0:CA", 8) == 0 || strncmp(upper_bssid, "00:13:EF", 8) == 0) {
         if (out_threat) strncpy(out_threat, "Pineapple", max_len - 1);
         return true;
     }
 
-    // 2. ESP8266 / ESP32 Deauther
     if (strstr(lower_ssid, "pwned") || strstr(lower_ssid, "deauther") ||
         strstr(lower_ssid, "deauth_ap") || strstr(lower_ssid, "wlan_deauth")) {
         if (out_threat) strncpy(out_threat, "Deauther", max_len - 1);
         return true;
     }
 
-    // 3. Flipper Zero Marauder
     if (strstr(lower_ssid, "marauder") || strstr(lower_ssid, "blackmagic")) {
         if (out_threat) strncpy(out_threat, "Marauder", max_len - 1);
         return true;
     }
 
-    // 4. Pwnagotchi
     if (strstr(lower_ssid, "pwnagotchi") || strncmp(lower_ssid, "pwn_", 4) == 0) {
         if (out_threat) strncpy(out_threat, "Pwnagotchi", max_len - 1);
         return true;
     }
 
-    // 5. Evil Twin / Rogue AP Baits (OPEN Auth)
     if (auth == WIFI_AUTH_OPEN) {
         if (strstr(lower_ssid, "freewifi") || strstr(lower_ssid, "free_wifi") ||
             strstr(lower_ssid, "free public wifi") || strstr(lower_ssid, "coffeeshop") ||
@@ -1172,7 +1157,6 @@ static bool check_wifi_threat(const char* ssid, const char* bssid, wifi_auth_mod
         }
     }
 
-    // 6. Hidden Mini IP Cameras & Spy Cams
     if (detect_camera_by_ssid(ssid) || detect_camera_by_oui(bssid) ||
         strncmp(lower_ssid, "mv", 2) == 0 || strstr(lower_ssid, "smartlife") ||
         strstr(lower_ssid, "tuya") || strstr(lower_ssid, "lookcam") ||
@@ -1257,14 +1241,14 @@ static void sort_ble_results(void) {
     if (ble_count <= 1) return;
     for (int i = 0; i < ble_count - 1; i++) {
         for (int j = i + 1; j < ble_count; j++) {
-            bool target_i = ble_results[i].is_meshtastic || ble_results[i].is_meshcore || 
-                             ble_results[i].is_flipper || ble_results[i].is_camera || 
+            bool target_i = ble_results[i].is_meshtastic || ble_results[i].is_meshcore ||
+                             ble_results[i].is_flipper || ble_results[i].is_camera ||
                              ble_results[i].is_smarttag || ble_results[i].is_airtag;
-            bool target_j = ble_results[j].is_meshtastic || ble_results[j].is_meshcore || 
-                             ble_results[j].is_flipper || ble_results[j].is_camera || 
+            bool target_j = ble_results[j].is_meshtastic || ble_results[j].is_meshcore ||
+                             ble_results[j].is_flipper || ble_results[j].is_camera ||
                              ble_results[j].is_smarttag || ble_results[j].is_airtag;
-            
-            if ((target_j && !target_i) || 
+
+            if ((target_j && !target_i) ||
                 (target_j == target_i && ble_results[j].rssi > ble_results[i].rssi)) {
                 BleDevice tmp = ble_results[i];
                 ble_results[i] = ble_results[j];

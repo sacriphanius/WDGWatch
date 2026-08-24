@@ -175,8 +175,6 @@ static void invert_toggle_cb(lv_event_t *e) {
     refresh_popup_opts();
 }
 
-
-
 static void ric_kb_event_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_READY || code == LV_EVENT_CANCEL) {
@@ -537,8 +535,6 @@ static void toggle_other_devices_cb(lv_event_t *e) {
 
     refresh_popup_opts();
 }
-
-
 
 static void kb_msg_event_cb(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);

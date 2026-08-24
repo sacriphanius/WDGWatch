@@ -3875,7 +3875,7 @@ static void open_ble_radar_overlay(const BleDevice* dev) {
 
     strncpy(ble_radar_target_mac, dev->mac, sizeof(ble_radar_target_mac) - 1);
     strncpy(ble_radar_target_name, dev->name[0] ? dev->name : "UNKNOWN DEVICE", sizeof(ble_radar_target_name) - 1);
-    
+
     if (dev->is_meshtastic) strncpy(ble_radar_target_type, "[MESHTASTIC]", sizeof(ble_radar_target_type)-1);
     else if (dev->is_meshcore) strncpy(ble_radar_target_type, "[MESHCORE]", sizeof(ble_radar_target_type)-1);
     else if (dev->is_flipper) strncpy(ble_radar_target_type, "[FLIPPER]", sizeof(ble_radar_target_type)-1);

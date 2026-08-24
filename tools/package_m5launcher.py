@@ -18,10 +18,9 @@ if TYPE_CHECKING:
     Import: Any = None
     env: Any = {}
 
-Import("env")  # type: ignore
+Import("env")
 
 PROJECT_DIR = env.subst("$PROJECT_DIR")
-
 
 def read_fw_version() -> str:
     """Parse FW_VERSION "x.y.z" out of src/config.h (single source of truth)."""
@@ -36,8 +35,7 @@ def read_fw_version() -> str:
         pass
     return "unknown"
 
-
-def package_m5launcher(source, target, env):  # noqa: ARG001
+def package_m5launcher(source, target, env):
     version = read_fw_version()
     src_bin = env.subst(join("$BUILD_DIR", "${PROGNAME}.bin"))
     if not isfile(src_bin):
@@ -51,8 +49,6 @@ def package_m5launcher(source, target, env):  # noqa: ARG001
     shutil.copyfile(src_bin, out_path)
     print("[m5launcher] packaged app image -> firmware/%s" % out_name)
 
-
-# Run after the app .bin is produced from the ELF.
 env.AddPostAction(
     join("$BUILD_DIR", "${PROGNAME}.bin"),
     package_m5launcher,

@@ -48,9 +48,6 @@ static lv_obj_t* create_bracket(lv_obj_t *parent, int x, int y, int w, int h, in
     return b;
 }
 
-// -----------------------------------------------------------------------------
-// SD Card Storage Helpers
-// -----------------------------------------------------------------------------
 static void save_qr_file_by_name(const char* raw_filename) {
     if (SD.cardType() == CARD_NONE) {
         if (lbl_status) lv_label_set_text(lbl_status, "ERROR: NO SD CARD");
@@ -94,9 +91,6 @@ static void save_qr_file_by_name(const char* raw_filename) {
     haptic_success();
 }
 
-// -----------------------------------------------------------------------------
-// Builder Modals (vCard, WiFi, SMS, Phone, Geo)
-// -----------------------------------------------------------------------------
 static void close_builder_modal(void) {
     if (modal_builder) {
         lv_obj_delete(modal_builder);
@@ -217,7 +211,6 @@ static void show_save_modal(void) {
     lv_obj_center(l_s);
 }
 
-// 1. vCard Builder
 static void show_vcard_builder(void) {
     lv_obj_t *mod = create_base_modal("[ VCARD BUILDER ]");
 
@@ -310,7 +303,6 @@ static void show_vcard_builder(void) {
     lv_obj_center(l_g);
 }
 
-// 2. WiFi Builder
 static void show_wifi_builder(void) {
     lv_obj_t *mod = create_base_modal("[ WIFI BUILDER ]");
 
@@ -387,7 +379,6 @@ static void show_wifi_builder(void) {
     lv_obj_center(l_g);
 }
 
-// 3. SMS Builder
 static void show_sms_builder(void) {
     lv_obj_t *mod = create_base_modal("[ SMS BUILDER ]");
 
@@ -464,7 +455,6 @@ static void show_sms_builder(void) {
     lv_obj_center(l_g);
 }
 
-// 4. Phone Call Builder
 static void show_tel_builder(void) {
     lv_obj_t *mod = create_base_modal("[ PHONE CALL BUILDER ]");
 
@@ -521,7 +511,6 @@ static void show_tel_builder(void) {
     lv_obj_center(l_g);
 }
 
-// 5. GEO Location Builder (with GPS integration)
 static void show_geo_builder(void) {
     lv_obj_t *mod = create_base_modal("[ GEO LOCATION BUILDER ]");
 
@@ -626,9 +615,6 @@ static void show_geo_builder(void) {
     lv_obj_center(l_g);
 }
 
-// -----------------------------------------------------------------------------
-// Input View
-// -----------------------------------------------------------------------------
 static void show_input_view(void) {
     if (view_qr) { lv_obj_delete(view_qr); view_qr = nullptr; }
     if (view_history) { lv_obj_delete(view_history); view_history = nullptr; }
@@ -684,13 +670,11 @@ static void show_input_view(void) {
     int y_row1 = 86;
     int y_row2 = 118;
 
-    // Row 1: vCard, WiFi, SMS, Tel
     make_preset_btn(view_input, 0, y_row1, btn_w, btn_h, "VCARD", [](lv_event_t *e){ (void)e; haptic_click(); show_vcard_builder(); });
     make_preset_btn(view_input, btn_w + gap, y_row1, btn_w, btn_h, "WIFI", [](lv_event_t *e){ (void)e; haptic_click(); show_wifi_builder(); });
     make_preset_btn(view_input, 2 * (btn_w + gap), y_row1, btn_w, btn_h, "SMS", [](lv_event_t *e){ (void)e; haptic_click(); show_sms_builder(); });
     make_preset_btn(view_input, 3 * (btn_w + gap), y_row1, btn_w, btn_h, "CALL", [](lv_event_t *e){ (void)e; haptic_click(); show_tel_builder(); });
 
-    // Row 2: Geo, HTTPS, Saved, Clear
     make_preset_btn(view_input, 0, y_row2, btn_w, btn_h, "GEO/MAP", [](lv_event_t *e){ (void)e; haptic_click(); show_geo_builder(); });
     make_preset_btn(view_input, btn_w + gap, y_row2, btn_w, btn_h, "HTTPS://", [](lv_event_t *e){
         (void)e; haptic_click();
@@ -734,23 +718,20 @@ static void show_input_view(void) {
     }, LV_EVENT_ALL, nullptr);
 }
 
-// -----------------------------------------------------------------------------
-// QR View & Fullscreen Zoom Mode
-// -----------------------------------------------------------------------------
 static void toggle_fullscreen_qr(void) {
     if (!view_qr || !qr_container || !qr_code_obj) return;
     fullscreen_qr = !fullscreen_qr;
     haptic_click();
 
     if (fullscreen_qr) {
-        // Enlarge QR container to full screen
+
         lv_obj_set_size(qr_container, 320, 320);
         lv_obj_align(qr_container, LV_ALIGN_CENTER, 0, 0);
         lv_qrcode_set_size(qr_code_obj, 300);
         lv_qrcode_update(qr_code_obj, current_text.c_str(), current_text.length());
         if (lbl_status) lv_label_set_text(lbl_status, "[ FULLSCREEN - TAP TO EXIT ]");
     } else {
-        // Restore standard QR view
+
         lv_obj_set_size(qr_container, 230, 230);
         lv_obj_align(qr_container, LV_ALIGN_CENTER, 0, -25);
         lv_qrcode_set_size(qr_code_obj, 200);
@@ -766,7 +747,7 @@ static void show_qr_view(void) {
     if (view_qr) return;
 
     fullscreen_qr = false;
-    instance.setBrightness(255); // Max brightness for reliable camera scanning
+    instance.setBrightness(255);
 
     view_qr = lv_obj_create(scr);
     lv_obj_remove_style_all(view_qr);
@@ -882,9 +863,6 @@ static void show_qr_view(void) {
     });
 }
 
-// -----------------------------------------------------------------------------
-// History View (with Delete and Content Preview)
-// -----------------------------------------------------------------------------
 static void show_history_view(void) {
     if (view_input) { lv_obj_delete(view_input); view_input = nullptr; }
     if (view_qr) { lv_obj_delete(view_qr); view_qr = nullptr; }

@@ -29,4 +29,4 @@ void anti_thief_loop(void);
 }
 #endif
 
-#endif // ANTI_THIEF_SERVICE_H
+#endif

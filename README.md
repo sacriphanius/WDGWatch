@@ -55,9 +55,9 @@ Leverages the onboard SX1262 transceiver to provide RF security research tools:
 *   **Dynamic Countdown:** When active, the screen locks onto a glowing red warning status displaying a real-time countdown timer.
 *   **Tesla Port:** Sends a single-pass RF burst signal mapped to common automotive diagnostic frequencies for authorized testing **(Web UI)**.
 
-### 4. 🛜 WiFi Recon, BLE Hunting & Timezone Management
+### 4. 🛜 WiFi Recon, BLE Hunting, Target Sorting & Timezone Management
 *   **WiFi Sniffing & Deauth:** Scans 2.4GHz channels, lists active BSSIDs, displays RSSI, and allows targeting individual APs for authorized deauthentication or broad blackout tests **(Web UI)**.
-*   **BLE Tracker:** Searches for nearby Bluetooth Low Energy devices and actively checks manufacturer data payloads to flag Apple AirTags or other trackers **(Web UI)**.
+*   **BLE Tracker & Target Auto-Sorting Engine:** Searches for nearby Bluetooth Low Energy devices and checks raw payloads and MAC suffixes to detect Meshtastic nodes (`Mesh-XXXX`, `0x6117`), Flipper Zero devices, MeshCore, Apple AirTags, SmartTags, and Cameras (GoPro, Insta360, DJI, Sony, Canon, Nikon, Fuji, Ray-Ban Meta, Tuya spy cams). Automatically prioritizes and sorts target devices to the top of scan results by RSSI. **(Web UI)**.
 *   **GPS Wardriving Mode:** Automatically maps discovered Wi-Fi Access Points with real-time GPS coordinates, logging geographic location data directly to the SD card.
 *   **Dynamic Timezone Configuration:** WiFi menu includes a **CLOCK** button. When connected to WiFi, users can select from 38 global cities to configure the system timezone. Timezone is persisted in NVS and automatically triggers an NTP re-sync to apply local time offset and DST rules.
 
@@ -203,8 +203,9 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 *   **Active Interaction:** Automatically connects to selected targets, attempts characteristic discovery, and listens for unauthorized notification streams, flagging devices as `[VULNERABLE]` or `[SAFE]`.
 *   **Audit Logging:** Logs all interaction attempts and outcomes directly to the SD card under `/whisper/audit_log.json` for later analysis.
 
-### 15. 📡 Wi-Fi CSI Human Radar (Motion Detection & Active Probe Pinging)
+### 15. 📡 Wi-Fi CSI Human Radar (13-Channel Motion Detection & Active Probe Pinging)
 *   **Real-time Signal Analysis:** Sniffs Wi-Fi Channel State Information (CSI) across 64 subcarriers to analyze amplitude variations and detect human presence and movement.
+*   **13-Channel Passive Scan & State Recovery:** Automatically sweeps across all 13 2.4GHz Wi-Fi channels in passive scan mode with pre-scan promiscuous state reset & channel state recovery to prevent Wi-Fi radio locks.
 *   **Active 33Hz Probe Frame Injection:** Emits high-rate 802.11 Probe Requests to actively trigger ACK responses from surrounding APs, maintaining continuous, high-speed packet capture even in completely idle wireless environments on battery power.
 *   **Battery Power & Sensitivity Optimization:** Automatically forces maximum RF transmit power (19.5 dBm) and sets calibrated subcarrier sensitivity thresholds (0.4f) for enhanced range and battery reliability.
 *   **Centered Radar UI:** Displays a dynamically expanding/contracting multi-ring sonar wave radar aligned precisely to the round AMOLED layout.
@@ -249,6 +250,7 @@ Helps reduce stress and improve focus through guide-led deep breathing modes:
 A dedicated configuration manager for watch behavior and hardware control:
 *   **Persistent Configuration:** Commits changes to NVS flash memory using the ESP32 Preferences library (automatically loaded on boot).
 *   **System Calibrations:** Direct sliders for AMOLED brightness (10-255) and speaker volume (0-100), along with a toggle for haptic feedback.
+*   **Hardware RTC Synchronization:** Synchronizes system time with the hardware RTC chip (PCF8563) on alarm dismissals and periodically every 30 seconds to guarantee sub-second accuracy across power states.
 *   **Time & Date Calibration:** Manual timezone offset adjustments (+1/-1 Hour) to sync the system clock in real-time.
 *   **Multi-Color Palette Theme Switcher:** Instantly switches between 5 retro-cybernetic themes (Cyan, Green, Amber, Red, Blue) using LVGL styling, without requiring a device reboot.
 *   **Save & Quit Mechanism:** Touch gestures are disabled on the Settings screen to prevent accidental exits. Users must tap the dedicated "SAVE & QUIT" button to store settings to NVS and return to the main watchface.
@@ -257,7 +259,7 @@ A dedicated configuration manager for watch behavior and hardware control:
 ### 22. 📷 QR Code Generator
 A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC deep-link capability:
 *   **Instant QR Rendering:** Type any text or URL using the built-in Pip-Boy styled virtual keyboard and instantly generate a live QR code rendered directly on the AMOLED display.
-*   **SD Card Persistence:** Generated QR payloads are automatically saved to the `/qr/` directory on the SD card as sequentially numbered `.txt` files (`qr_1.txt`, `qr_2.txt`, …) for later recall.
+*   **SD Card Persistence & Custom Filename Prompt:** Prompts for custom file names when saving QR payloads to the `/qr/` directory on the SD card as `.txt` files for later recall.
 *   **QR History Browser:** A dedicated history view lists all previously saved QR entries loaded from the SD card, allowing one-tap re-generation of any past QR code without re-typing.
 *   **NFC Deep-Link (QR → NFC Emulation):** Tapping the **NFC** button on the QR view instantly injects the current QR payload as a live NDEF tag via `nfc_svc_add_ndef_tag` and deep-links directly into the NFC Emulation screen — enabling rapid contactless sharing of any QR content without additional configuration.
 *   **Theme-Aware Rendering:** QR module colors dynamically follow the active Pip-Boy theme (dark/light cell colors match the global color palette).
@@ -274,14 +276,14 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 | 🧭 **Compass (BHI260AP Vector)** | 🟢 Yes | 🔴 No | `compass` | Calibratable |
 | 📍 **GPS Location & Sats** | 🟢 Yes | 🟢 Yes | `gps_on/off` | Stable |
 | 📶 **WiFi Recon (2.4GHz Scan)** | 🟢 Yes | 🟢 Yes | `recon_wifi` | Stable |
-| 🛜 **BLE Recon + AirTag Hunt** | 🟢 Yes | 🟢 Yes | `recon_ble` | Stable |
+| 🛜 **BLE Recon + Target Auto-Sort** | 🟢 Yes | 🟢 Yes | `recon_ble` | Flipper/Mesh/AirTag |
 | ⚡ **WiFi Deauth Targeted/Blackout** | 🟢 Yes | 🟢 Yes | `recon_deauth` | Working |
 | 🛡️ **Active Deauth Shield** | 🟢 Yes | 🔴 No | — | Active Defense |
 | 🕵️ **Packet Sniffer & Detect** | 🟢 Yes | 🟢 Yes | `sniffer_start` | Passive |
 | 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
 | 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | `evil_twin` | Basic AP |
 | 🏷️ **NFC Scan (ISO-14443A/NDEF)** | 🟢 Yes | 🟢 Yes | `nfc_scan` | Stable |
-| 🏷️ **NFC Tag Writer (NTAG21x)** | 🟢 Yes | 🔴 No | `nfc_write` | Stable |
+| 🏷️ **NFC Tag Writer (NTAG21x)** | 🟢 Yes | 🔴 No | `nfc_write` | Block-by-Block |
 | 🔑 **Mifare Classic Dict Attack** | 🟢 Yes | 🔴 No | — | Stable |
 | 💳 **EMV Contactless Card Reader** | 🟢 Yes | 🔴 No | — | Stable |
 | 🌌 **LoRa MeshCore Node ("SCRW")** | 🟢 Yes | 🟢 Yes | `lora_send` | 869.618 MHz |
@@ -294,7 +296,7 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 | ⚡ **Tesla Port RF Signal** | 🟢 Yes | 🟢 Yes | `rf_tesla_send` | 1-Pass Burst |
 | ⌨️ **BadUSB/BadBLE Keyboard** | 🟢 Yes | 🟢 Yes | `hid_status` | SCR-Keyboard |
 | 🔒 **Retro Boot Sequence** | 🟢 Yes | 🔴 No | — | Gesture Locked |
-| 🕰️ **Dynamic Timezone & NTP Sync** | 🟢 Yes | 🔴 No | — | Stable |
+| 🕰️ **Dynamic Timezone & NTP Sync** | 🟢 Yes | 🔴 No | — | PCF8563 RTC Sync |
 | 🎤 **Audio Recorder (Mic to SD)** | 🟢 Yes | 🔴 No | — | 16kHz 16-bit Mono |
 | ✈️ **ADS-B Flight Radar (Live)** | 🟢 Yes | 🔴 No | — | adsb.fi API / GPS |
 | 🦋 **Bit-Gotchi Recon Agent** | 🟢 Yes | 🔴 No | — | PCAP → `/bit` on SD |
@@ -302,15 +304,15 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 | 💡 **Flashlight & Timers** | 🟢 Yes | 🔴 No | — | Haptic Alarms |
 | 🪧 **LED Sign Controller** | 🟢 Yes | 🔴 No | — | WiFi Broadcasting |
 | 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
-| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | 33Hz Motion Detect |
+| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | 13-Ch Passive Scan |
 | 🧭 **Premium Chronograph Face** | 🟢 Yes | 🔴 No | — | Analog Layout |
 | 📡 **Deauth Radar Analyzer** | 🟢 Yes | 🔴 No | — | Forensic UI |
 | ⚔️ **ARP MitM Poisoner** | 🟢 Yes | 🔴 No | — | Active Spoofing |
 | 👥 **Group Block MITM Engine** | 🟢 Yes | 🔴 No | — | Batch Client Block |
 | 🏃‍♂️ **Striker Watchface** | 🟢 Yes | 🔴 No | — | Digital Sports |
 | 🧘 **Relaxation Breathing Assistant** | 🟢 Yes | 🔴 No | — | Stable |
-| ⚙️ **System Settings & Info** | 🟢 Yes | 🟢 Yes | `brightness` / `haptic` | NVS Saved |
-| 📷 **QR Code Generator** | 🟢 Yes | 🔴 No | — | NFC Deep-Link + SD Save |
+| ⚙️ **System Settings & Info** | 🟢 Yes | 🟢 Yes | `brightness` / `haptic` | NVS + RTC Saved |
+| 📷 **QR Code Generator** | 🟢 Yes | 🔴 No | — | Custom Prompt + SD |
 
 ---
 
@@ -362,7 +364,7 @@ its own bootloader and partition table and boots the app from an OTA slot.
 
 Notes:
 * The version string (`FW_VERSION` in `src/config.h`, the single source of
-  truth) is tagged `-m5launcher` in this build, e.g. `v2.6.3-m5launcher`.
+  truth) is tagged `-m5launcher` in this build, e.g. `v2.7.0-m5launcher`.
 * This build skips LilyGoLib's internal FATFS init (`NO_INIT_FATFS`) so it boots
   reliably regardless of M5Launcher's flash layout. User data still uses the
   physical **microSD** card. If your workflow relies on an on-flash FAT data
@@ -552,9 +554,9 @@ SX1262 alıcı-vericisini kullanarak güvenlik araştırması araçları sunar:
 *   **Geri Sayım Ekranı:** Jammer aktifleştiğinde ekran kırmızı renkli uyarı moduna geçer ve canlı bir geri sayım sayacı gösterir. Süre bitince otomatik olarak durur.
 *   **Tesla Port:** Yetkili araç testleri için yaygın otomotiv teşhis frekanslarında tek geçişli bir RF Tesla sinyal patlaması gönderir **(Web Arayüzü)**.
 
-### 4. 🛜 WiFi Keşif, BLE Algılama ve Zaman Dilimi Yönetimi
+### 4. 🛜 WiFi Keşif, BLE Algılama, Hedef Sıralama ve Zaman Dilimi Yönetimi
 *   **WiFi Tarama & Deauth:** 2.4GHz kanallarını tarar, BSSID ve RSSI değerlerini listeler. Yetkili deauth veya genel sinyal karartma (blackout) testleri için hedef seçimini sağlar **(Web Arayüzü)**.
-*   **BLE Tracker:** Çevredeki Bluetooth Low Energy cihazlarını tarar ve Apple AirTag gibi takip cihazlarını tespit etmek için üretici veri paketlerini analiz eder **(Web Arayüzü)**.
+*   **BLE Tracker & Otomatik Hedef Sıralama Motoru:** Çevredeki Bluetooth Low Energy cihazlarını tarar; ham paket yapısı ve MAC soneki eşleşmeleriyle Meshtastic düğümlerini (`Mesh-XXXX`, `0x6117`), Flipper Zero cihazlarını, MeshCore, Apple AirTag, SmartTag ve Kameraları (GoPro, Insta360, DJI, Sony, Canon, Nikon, Fuji, Ray-Ban Meta, Tuya ajan kameraları) tespit eder. Tespit edilen hedef cihazları otomatik olarak tarama listesinin en üstüne RSSI değerine göre dizer. **(Web Arayüzü)**.
 *   **GPS Wardriving Modu:** Tespit edilen Wi-Fi erişim noktalarını anlık GPS koordinatlarıyla eşleştirir ve coğrafi konum verilerini doğrudan SD karta kaydeder.
 *   **Dinamik Zaman Dilimi Ayarı (Saat Dilimi):** WiFi menüsünde **CLOCK** butonu eklenmiştir. Cihaz WiFi ağına bağlandığında aktifleşen bu buton, 38 farklı dünya şehrini içeren dokunmatik ve kaydırılabilir bir liste sunar. NVS'ye kaydedilir ve otomatik NTP senkronizasyonunu tetikler.
 
@@ -699,8 +701,9 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 *   **Aktif Etkileşim:** Seçilen hedeflere otomatik olarak bağlanır, karakteristik keşfi yapar ve yetkisiz bildirim (notification) sızıntılarını dinleyerek cihazları `[VULNERABLE]` (Savunmasız) veya `[SAFE]` (Güvenli) olarak işaretler.
 *   **Denetim Günlüğü:** Tüm etkileşim denemelerini ve sonuçlarını daha sonra analiz edilmek üzere SD karttaki `/whisper/audit_log.json` dosyasına kaydeder.
 
-### 15. 📡 Wi-Fi CSI İnsan Radarı (Hareket Algılama & Aktif Probe Ping)
+### 15. 📡 Wi-Fi CSI İnsan Radarı (13 Kanallı Hareket Algılama & Aktif Probe Ping)
 *   **Gerçek Zamanlı Sinyal Analizi:** 64 alt taşıyıcı (subcarrier) üzerindeki Wi-Fi Kanal Durum Bilgilerini (CSI) koklayarak genlik değişimlerini analiz eder ve çevredeki insan hareketlerini tespit eder.
+*   **13 Kanallı Pasif Tarama & Durum Kurtarma:** Otomatik promiscuous mod resetleme ve kanal durum kurtarma ile 2.4GHz bandındaki 13 kanalın tamamını pasif modda otomatik tarar.
 *   **Aktif 33Hz Probe Frame Enjeksiyonu:** Çevredeki AP'lerden zorunlu ACK yanıtı almak için saniyede ~33 kez 802.11 Probe Request paketi yayar. Bu sayede kablosuz ağda hiçbir harici veri akışı olmasa bile pil gücünde sürekli ve yüksek hızlı paket yakalama sağlanır.
 *   **Pil Gücü ve Hassasiyet Optimizasyonu:** Maksimum RF çıkış gücü (19.5 dBm) ve optimize edilmiş alt taşıyıcı gürültü eşiği (0.4f) sayesinde pilde çalışırken de maksimum tespit menzili ve kararlılık sunar.
 *   **Ortalanmış Radar Arayüzü:** AMOLED ekranın dairesel yerleşimine mükemmel uyum sağlayan, dinamik olarak genişleyen ve daralan çok halkalı bir sonar dalga radarı görüntüler.
@@ -745,6 +748,7 @@ Stresi azaltmak ve odaklanmayı artırmak için kılavuzlu derin nefes egzersizl
 Saat davranışı ve donanım kontrolü için özel bir yapılandırma yöneticisidir:
 *   **Kalıcı Yapılandırma:** Yapılan değişiklikler NVS flaş belleğe ESP32 Preferences kütüphanesi ile kaydedilir (açılışta otomatik yüklenir).
 *   **Sistem Kalibrasyonları:** AMOLED ekran parlaklığı (10-255) ve hoparlör ses seviyesi (0-100) için kaydırıcılar (sliders) ile haptik titreşim geri bildirimi açma/kapama anahtarı.
+*   **Donanımsal RTC Senkronizasyonu:** Alarm kapatıldığında ve her 30 saniyede bir sistem saatini dahili donanımsal RTC çipi (PCF8563) ile otomatik senkronize ederek güç durumları arasında hassas zaman takibi sağlar.
 *   **Zaman ve Tarih Kalibrasyonu:** Sistem saatini gerçek zamanlı senkronize etmek için manuel saat dilimi kaydırma (+1/-1 Saat) ayarı.
 *   **Çoklu Renk Paleti Tema Değiştirici:** Cihazı yeniden başlatmaya gerek kalmadan 5 retro-siberbiyotik tema (Camgöbeği, Yeşil, Kehribar, Kırmızı, Mavi) arasında anında geçiş sağlar.
 *   **Kaydet ve Çık Mekanizması:** Yanlışlıkla çıkışları önlemek için Ayarlar ekranında ekran kaydırma (gesture) hareketleri devre dışı bırakılmıştır. Kullanıcılar ayarları kaydetmek için "SAVE & QUIT" butonuna dokunmalıdır.
@@ -753,7 +757,7 @@ Saat davranışı ve donanım kontrolü için özel bir yapılandırma yönetici
 ### 22. 📷 QR Kod Üreteci
 Pip-Boy estetiğine sahip, NFC derin bağlantı (deep-link) özellikli entegre QR kod üreteci:
 *   **Anlık QR Oluşturma:** Dahili Pip-Boy temalı sanal klavye ile herhangi bir metin veya URL yazın; QR kodu doğrudan AMOLED ekran üzerinde gerçek zamanlı olarak oluşturulur ve gösterilir.
-*   **SD Kart Kaydı:** Oluşturulan QR içerikleri, SD karttaki `/qr/` klasörüne ardışık numaralı `.txt` dosyaları (`qr_1.txt`, `qr_2.txt`, …) olarak otomatik kaydedilir.
+*   **SD Kart Kaydı & Özel Dosya Adı:** Oluşturulan QR içeriklerini SD karttaki `/qr/` klasörüne kaydederken özel dosya adı sorma modalı ile `.txt` formatında saklama imkanı.
 *   **QR Geçmiş Tarayıcısı:** Daha önce kaydedilmiş tüm QR girişlerini SD karttan listeleyen özel bir geçmiş görünümü sayesinde, herhangi bir eski QR kodu tek dokunuşla yeniden oluşturabilirsiniz.
 *   **NFC Derin Bağlantı (QR → NFC Emülasyon):** QR görünümündeki **NFC** butonuna basıldığında, mevcut QR içeriği `nfc_svc_add_ndef_tag` aracılığıyla canlı bir NDEF etiketi olarak anında enjekte edilir ve doğrudan NFC Emülasyon ekranına yönlendirilir; böylece herhangi bir QR içeriği ek yapılandırma gerektirmeksizin temassız olarak paylaşılabilir.
 *   **Temaya Uyumlu Görünüm:** QR modül renkleri aktif Pip-Boy temasını dinamik olarak yansıtır (koyu/açık hücre renkleri genel renk paletine uyum sağlar).

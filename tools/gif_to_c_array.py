@@ -23,7 +23,6 @@ def main():
     size = len(data)
     print(f"[OK] GIF okundu: {size} bytes ({size/1024:.1f} KB)")
 
-    # C array oluştur
     hex_lines = []
     for i in range(0, size, 16):
         chunk = data[i:i+16]

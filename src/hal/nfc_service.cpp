@@ -770,7 +770,7 @@ static bool build_ndef_buffer(const char* payload, uint8_t* out_buf, size_t max_
 
     memset(out_buf, 0, max_len);
     size_t idx = 0;
-    out_buf[idx++] = 0x03; // NDEF TLV
+    out_buf[idx++] = 0x03;
     if (ndefMsgLen <= 254) {
         out_buf[idx++] = (uint8_t)ndefMsgLen;
     } else {
@@ -780,7 +780,7 @@ static bool build_ndef_buffer(const char* payload, uint8_t* out_buf, size_t max_
     }
     memcpy(&out_buf[idx], ndefMsg, ndefMsgLen);
     idx += ndefMsgLen;
-    out_buf[idx++] = 0xFE; // Terminator TLV
+    out_buf[idx++] = 0xFE;
 
     while (idx % 4 != 0) {
         out_buf[idx++] = 0x00;

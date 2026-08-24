@@ -17,13 +17,12 @@ import sys
 INPUT  = os.path.expanduser("~/Masaüstü/dedsec.gif")
 OUTPUT = os.path.expanduser("~/Masaüstü/dedsec_themed.gif")
 
-# WDGWatch renk paleti (luminance eşikleri → RGB hedefi)
 PALETTE = [
-    (0,   40,  (0,   0,   0  )),   # 0-40   → Siyah BG
-    (40,  90,  (0,   56,  64 )),   # 40-90  → #003840 Dark
-    (90,  160, (0,   114, 128)),   # 90-160 → #007280 Dim
-    (160, 210, (0,   180, 210)),   # 160-210→ Ara ton
-    (210, 256, (0,   229, 255)),   # 210-255→ #00E5FF Ana Cyan Glow
+    (0,   40,  (0,   0,   0  )),
+    (40,  90,  (0,   56,  64 )),
+    (90,  160, (0,   114, 128)),
+    (160, 210, (0,   180, 210)),
+    (210, 256, (0,   229, 255)),
 ]
 
 def map_luminance(lum):
@@ -35,7 +34,7 @@ def map_luminance(lum):
 
 def recolor_frame(frame):
     """Tek bir GIF frame'ini tema renklerine dönüştürür."""
-    # RGBA'ya çevir (şeffaflık korunur)
+
     rgba = frame.convert("RGBA")
     pixels = rgba.load()
     w, h = rgba.size
@@ -44,10 +43,10 @@ def recolor_frame(frame):
         for x in range(w):
             r, g, b, a = pixels[x, y]
             if a < 30:
-                # Şeffaf pikseller siyah BG olsun
+
                 pixels[x, y] = (0, 0, 0, 255)
                 continue
-            # Luminance hesapla (perceptual)
+
             lum = int(0.299 * r + 0.587 * g + 0.114 * b)
             nr, ng, nb = map_luminance(lum)
             pixels[x, y] = (nr, ng, nb, 255)
@@ -64,7 +63,6 @@ def main():
     print(f"     Boyut: {src.size[0]}x{src.size[1]}px")
     print(f"     Format: {src.format}")
 
-    # Frame sayısını bul
     try:
         n_frames = src.n_frames
     except AttributeError:
@@ -83,7 +81,7 @@ def main():
         durations.append(dur)
 
         colored = recolor_frame(src.copy())
-        # PIL GIF için P moduna çevir (256 renk paleti)
+
         frames.append(colored.convert("P", palette=Image.ADAPTIVE, colors=64))
 
         pct = int((i + 1) / n_frames * 100)
@@ -92,7 +90,6 @@ def main():
 
     print()
 
-    # GIF olarak kaydet
     frames[0].save(
         OUTPUT,
         save_all=True,
