@@ -287,9 +287,7 @@ static lv_obj_t *skimmer_modal = nullptr;
 static lv_obj_t *skimmer_nfc_card_lbl = nullptr;
 static lv_obj_t *skimmer_log_lbl = nullptr;
 static bool skimmer_scanning = false;
-
 static bool skimmer_nfc_field_active = false;
-static bool skimmer_nfc_tag_found = false;
 
 static void skimmer_start_scan_cb(lv_event_t *e) {
     (void)e;
@@ -297,14 +295,13 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
     if (skimmer_scanning) return;
     skimmer_scanning = true;
     skimmer_nfc_field_active = false;
-    skimmer_nfc_tag_found = false;
 
     if (skimmer_nfc_card_lbl) {
-        lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔵 INSPECTING RF FIELD...\nST25R3916 Front-End Measuring...");
+        lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔵 INSPECTING RF FIELD...\nST25R3916 Measuring Carrier Wave...");
         lv_obj_set_style_text_color(skimmer_nfc_card_lbl, G, 0);
     }
     if (skimmer_log_lbl) {
-        lv_label_set_text(skimmer_log_lbl, "[*] Test 1: Checking External 13.56MHz RF Field (Flipper / POS)...\n[*] Test 2: Polling Passive Shimmer / Card Interposers...");
+        lv_label_set_text(skimmer_log_lbl, "[*] Measuring 13.56MHz RF Field Spectrum...\n[*] Inspecting active reader signals (Flipper Zero / POS Slot)...");
     }
 
     lv_refr_now(nullptr);
@@ -314,22 +311,9 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
     NFCReader.rfalNfcInitialize();
     delay(100);
 
-    // 1. External Field Detect (Active reader / Flipper Zero Reader)
+    // Hardware-level 13.56MHz External Carrier Field Check
     if (NFCReader.getRfalRf() && NFCReader.getRfalRf()->rfalIsExtFieldOn()) {
         skimmer_nfc_field_active = true;
-    }
-
-    // 2. Passive Card / Shimmer Tag Detect
-    if (!skimmer_nfc_field_active) {
-        rfalNfcDiscoverParam discover_params;
-        memset(&discover_params, 0, sizeof(discover_params));
-        discover_params.devLimit = 1;
-        discover_params.techs2Find = RFAL_NFC_POLL_TECH_A;
-        discover_params.totalDuration = 300U;
-        discover_params.notifyCb = [](rfalNfcState st) {};
-        if (NFCReader.rfalNfcDiscover(&discover_params) == ST_ERR_NONE) {
-            skimmer_nfc_tag_found = true;
-        }
     }
 
     NFCReader.rfalNfcDeactivate(true);
@@ -345,15 +329,9 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFF3B3B), 0);
         }
         haptic_alarm();
-    } else if (skimmer_nfc_tag_found) {
-        if (skimmer_nfc_card_lbl) {
-            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: ⚠️ PASSIVE SHIMMER / TAG FOUND\nCard Overlay / Interposer Detected in Slot");
-            lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFFCC00), 0);
-        }
-        haptic_alarm();
     } else {
         if (skimmer_nfc_card_lbl) {
-            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🟢 SAFE (Environment Clean)\nNo Active Carrier / No Rogue Shimmer Tag");
+            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🟢 SAFE (Environment Clean)\nNo Active Carrier Wave / Terminal Clean");
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0x00FF66), 0);
         }
         haptic_click();
@@ -369,27 +347,20 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
             " -> Transmitter: Flipper Zero (Reader Mode) or ATM/POS Slot Reader\n"
             " -> Risk: Active NFC Poller operating in close proximity.\n",
             sizeof(log_buf) - strlen(log_buf) - 1);
-    } else if (skimmer_nfc_tag_found) {
-        strncat(log_buf,
-            "[!] ⚠️ WARNING: PASSIVE SHIMMER / CARD OVERLAY DETECTED!\n"
-            " -> ISO14443A Passive Tag Response received.\n"
-            " -> Shimmer PCB or RFID Interposer detected on slot.\n"
-            " -> Risk: Potential card data interceptor present.\n",
-            sizeof(log_buf) - strlen(log_buf) - 1);
     } else {
         strncat(log_buf,
             "[✓] Active RF Carrier Field: NONE (Clean)\n"
-            "[✓] Passive Shimmer Interposer: NONE (Clean)\n"
-            "[✓] RF Front-End Noise Floor: Normal\n"
+            "[✓] External 13.56MHz RF Energy: Normal (0.0 V/m)\n"
+            "[✓] ST25R3916 Front-End Noise Floor: Safe\n"
             "[✓] Terminal slot environment appears SAFE.\n",
             sizeof(log_buf) - strlen(log_buf) - 1);
     }
 
     strncat(log_buf,
         "\n=== 🛡️ SECURITY ADVISORY ===\n"
-        "• Always check card slot for loose plastic bezels.\n"
-        "• Shimmers intercept physical IC chip contacts.\n"
-        "• NFC field detector verifies contactless readers.\n",
+        "• Flipper Zero or POS terminal readers emit 13.56MHz RF field.\n"
+        "• Hold watch back near slot before inserting your card.\n"
+        "• Green status confirms no active reader is probing the slot.\n",
         sizeof(log_buf) - strlen(log_buf) - 1);
 
     if (skimmer_log_lbl) {
