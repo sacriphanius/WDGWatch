@@ -427,18 +427,19 @@ static void skimmer_detector_cb(lv_event_t *e) {
     haptic_click();
     if (skimmer_modal) return;
 
-    skimmer_modal = lv_obj_create(scr);
+    skimmer_modal = lv_obj_create(lv_screen_active());
     lv_obj_set_size(skimmer_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(skimmer_modal, 0, 0);
     lv_obj_set_style_bg_color(skimmer_modal, BG, 0);
     lv_obj_set_style_bg_opa(skimmer_modal, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(skimmer_modal, G, 0);
     lv_obj_set_style_border_width(skimmer_modal, 1, 0);
+    lv_obj_set_style_pad_all(skimmer_modal, 0, 0);
     lv_obj_set_scrollbar_mode(skimmer_modal, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(skimmer_modal, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(skimmer_modal);
-    lv_label_set_text(title, "[ SKIMMER / SHIMMER DETECTOR ]");
+    lv_label_set_text(title, "[ SKIMMER DETECTOR ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
@@ -447,10 +448,10 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_label_set_text(skimmer_status_lbl, "READY: HOLD WATCH NEAR SLOT");
     lv_obj_set_style_text_color(skimmer_status_lbl, D, 0);
     lv_obj_set_style_text_font(skimmer_status_lbl, &lv_font_montserrat_14, 0);
-    lv_obj_align(skimmer_status_lbl, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 24);
+    lv_obj_align(skimmer_status_lbl, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 22);
 
-    const int WB = 130, WH_BTN = 38;
-    const int ROW_Y = SAFE_TOP + 50;
+    const int WB = 150, WH_BTN = 38;
+    const int ROW_Y = SAFE_TOP + 46;
 
     lv_obj_t *btn_scan = make_btn(skimmer_modal, SAFE_LEFT, ROW_Y, WB, WH_BTN, LV_SYMBOL_REFRESH " SCAN", skimmer_start_scan_cb);
     lv_obj_t *btn_close = make_btn(skimmer_modal, SCREEN_WIDTH - SAFE_RIGHT - WB, ROW_Y, WB, WH_BTN, LV_SYMBOL_CLOSE " CLOSE", skimmer_close_cb);
@@ -458,8 +459,8 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_t *cl = lv_obj_get_child(btn_close, 0);
     if (cl) lv_obj_set_style_text_color(cl, D, 0);
 
-    const int LOG_Y = ROW_Y + WH_BTN + 12;
-    const int LOG_H = SCREEN_HEIGHT - LOG_Y - SAFE_BOTTOM - 10;
+    const int LOG_Y = ROW_Y + WH_BTN + 10;
+    const int LOG_H = SCREEN_HEIGHT - LOG_Y - SAFE_BOTTOM - 5;
 
     lv_obj_t *log_box = lv_obj_create(skimmer_modal);
     lv_obj_set_size(log_box, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, LOG_H);
@@ -468,7 +469,7 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_style_bg_opa(log_box, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(log_box, D, 0);
     lv_obj_set_style_border_width(log_box, 1, 0);
-    lv_obj_set_style_pad_all(log_box, 6, 0);
+    lv_obj_set_style_pad_all(log_box, 8, 0);
     lv_obj_set_scrollbar_mode(log_box, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
 
