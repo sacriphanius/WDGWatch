@@ -44,7 +44,7 @@ static const FreqPreset FREQS[] = {
     { "433",  433920000 },
     { "868",  868000000 },
     { "915",  915000000 },
-    { "2400", 2400000000UL },
+    { "438",  438900000 },
 };
 static const int FREQ_COUNT = sizeof(FREQS) / sizeof(FreqPreset);
 

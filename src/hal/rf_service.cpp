@@ -33,19 +33,16 @@ static const uint16_t TESLA_RAW[] = {
 };
 static const size_t TESLA_RAW_LEN = sizeof(TESLA_RAW) / sizeof(uint16_t);
 
-static bool radio_begin_with_tcxo(float freq_mhz, float tcxo) {
-    return radio.begin(freq_mhz, 125.0f, 9, 7,
-                       RADIOLIB_SX126X_SYNC_WORD_PRIVATE,
-                       14, 8, tcxo) == RADIOLIB_ERR_NONE;
-}
+#define RF_TCXO_VOLTAGE 3.0f
 
 static bool radio_configure(float freq_mhz) {
-    if (radio_begin_with_tcxo(freq_mhz, 1.6f)) goto ok;
-    if (radio_begin_with_tcxo(freq_mhz, 0.0f)) goto ok;
-    if (radio_begin_with_tcxo(freq_mhz, 3.0f)) goto ok;
-    Serial.printf("[RF] Radio configure failed @ %.3f MHz\n", freq_mhz);
-    return false;
-ok:
+    int ret = radio.begin(freq_mhz, 125.0f, 9, 7,
+                          RADIOLIB_SX126X_SYNC_WORD_PRIVATE,
+                          22, 8, RF_TCXO_VOLTAGE);
+    if (ret != RADIOLIB_ERR_NONE) {
+        Serial.printf("[RF] Radio configure failed @ %.3f MHz (err %d)\n", freq_mhz, ret);
+        return false;
+    }
     radio.setOutputPower(22);
     radio.setDio2AsRfSwitch(true);
     return true;
@@ -84,38 +81,33 @@ void rf_radio_sleep(void) {
 
 static void jammer_task(void *arg) {
     float center_mhz = (float)jam_freq_hz / 1000000.0f;
-    float step_mhz   = 0.02f;
-    float range_mhz  = 0.5f;
+    float step_mhz   = 0.010f;
+    float range_mhz  = 1.0f;
     float start_mhz  = center_mhz - range_mhz;
     float end_mhz    = center_mhz + range_mhz;
 
-    if (!radio_lifecycle_on) {
-        if (!rf_radio_wake(center_mhz)) {
-            jammer_active = false;
-            jammer_task_h = nullptr;
-            vTaskDelete(nullptr);
-            return;
-        }
-    } else {
-        radio_configure(center_mhz);
+    if (!rf_radio_wake(center_mhz)) {
+        jammer_active = false;
+        jammer_task_h = nullptr;
+        vTaskDelete(nullptr);
+        return;
     }
 
     radio.transmitDirect();
-    Serial.printf("[RF] Jammer active @ %.3f MHz\n", center_mhz);
+    Serial.printf("[RF] Jammer active @ %.3f MHz (range ±%.0f kHz, step %.0f kHz)\n",
+                  center_mhz, range_mhz * 1000.0f, step_mhz * 1000.0f);
 
     while (jammer_active) {
         for (float f = start_mhz; f <= end_mhz && jammer_active; f += step_mhz) {
             radio.setFrequency(f);
-            esp_rom_delay_us(200);
+            esp_rom_delay_us(100);
         }
         vTaskDelay(pdMS_TO_TICKS(1));
     }
 
     radio.standby();
-
-    if (!radio_lifecycle_on) {
-        instance.powerControl(POWER_RADIO, false);
-    }
+    instance.powerControl(POWER_RADIO, false);
+    radio_lifecycle_on = false;
     Serial.println("[RF] Jammer stopped");
     jammer_task_h = nullptr;
     vTaskDelete(nullptr);
@@ -170,15 +162,11 @@ void rf_service_init(void) {
 bool rf_jammer_start(uint32_t freq_hz) {
     if (jammer_active) return true;
 
-    if (radio_lifecycle_on) {
-        rf_radio_sleep();
-    }
-
     jam_freq_hz   = freq_hz;
     jammer_active = true;
 
     xTaskCreatePinnedToCore(
-        jammer_task, "rf_jammer", 4096, nullptr, 5, &jammer_task_h, 1
+        jammer_task, "rf_jammer", 4096, nullptr, 5, &jammer_task_h, 0
     );
     return true;
 }
