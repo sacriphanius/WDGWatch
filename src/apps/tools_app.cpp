@@ -284,7 +284,8 @@ static void ct_reset_cb(lv_event_t *e) {
 }
 
 static lv_obj_t *skimmer_modal = nullptr;
-static lv_obj_t *skimmer_status_lbl = nullptr;
+static lv_obj_t *skimmer_bt_status_lbl = nullptr;
+static lv_obj_t *skimmer_nfc_status_lbl = nullptr;
 static lv_obj_t *skimmer_log_lbl = nullptr;
 static bool skimmer_scanning = false;
 
@@ -342,6 +343,8 @@ class SkimmerScanCB : public NimBLEScanCallbacks {
     }
 };
 
+static bool skimmer_nfc_field_active = false;
+
 static void skimmer_start_scan_cb(lv_event_t *e) {
     (void)e;
     haptic_click();
@@ -349,24 +352,47 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
     skimmer_scanning = true;
     skimmer_result_count = 0;
     skimmer_alert_found = false;
+    skimmer_nfc_field_active = false;
 
-    if (skimmer_status_lbl) {
-        lv_label_set_text(skimmer_status_lbl, "SCANNING BLE & NFC...");
-        lv_obj_set_style_text_color(skimmer_status_lbl, G, 0);
+    if (skimmer_bt_status_lbl) {
+        lv_label_set_text(skimmer_bt_status_lbl, "BT: 🔵 SCANNING BLE...");
+        lv_obj_set_style_text_color(skimmer_bt_status_lbl, G, 0);
+    }
+    if (skimmer_nfc_status_lbl) {
+        lv_label_set_text(skimmer_nfc_status_lbl, "NFC: ⚪ CHECKING FIELD...");
+        lv_obj_set_style_text_color(skimmer_nfc_status_lbl, G, 0);
     }
     if (skimmer_log_lbl) {
-        lv_label_set_text(skimmer_log_lbl, "[*] Scanning Bluetooth modules (HC-05/06)...\n[*] Checking 13.56MHz NFC Field...");
+        lv_label_set_text(skimmer_log_lbl, "[*] Inspecting 13.56MHz RF Field (Flipper / ATM Reader)...\n[*] Scanning BLE signatures (HC-05/06)...");
     }
 
     lv_refr_now(nullptr);
 
+    // 1. NFC Carrier / External Field & Reader Inspection
 #if defined(USING_ST25R3916)
-    if (beginNFC(nullptr, nullptr)) {
-        delay(200);
-        deinitNFC();
+    instance.lockSPI(portMAX_DELAY);
+    NFCReader.rfalNfcInitialize();
+    delay(50);
+    if (NFCReader.getRfalRf() && NFCReader.getRfalRf()->rfalIsExtFieldOn()) {
+        skimmer_nfc_field_active = true;
     }
+    NFCReader.rfalNfcDeactivate(true);
+    instance.unlockSPI();
 #endif
 
+    if (skimmer_nfc_field_active) {
+        if (skimmer_nfc_status_lbl) {
+            lv_label_set_text(skimmer_nfc_status_lbl, "NFC: ⚡ ACTIVE FIELD!");
+            lv_obj_set_style_text_color(skimmer_nfc_status_lbl, lv_color_hex(0xFF3B3B), 0);
+        }
+    } else {
+        if (skimmer_nfc_status_lbl) {
+            lv_label_set_text(skimmer_nfc_status_lbl, "NFC: 🟢 SAFE (No Field)");
+            lv_obj_set_style_text_color(skimmer_nfc_status_lbl, lv_color_hex(0x00FF66), 0);
+        }
+    }
+
+    // 2. BLE Skimmer Module Scan
     if (!NimBLEDevice::isInitialized()) NimBLEDevice::init("WDGSkimmer");
     NimBLEScan* pScan = NimBLEDevice::getScan();
     pScan->setScanCallbacks(new SkimmerScanCB(), true);
@@ -379,13 +405,25 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
         skimmer_scanning = false;
         if (!skimmer_modal) return;
 
-        char log_buf[512] = "";
         if (skimmer_alert_found) {
-            if (skimmer_status_lbl) {
-                lv_label_set_text(skimmer_status_lbl, "ALERT: SKIMMER DETECTED!");
-                lv_obj_set_style_text_color(skimmer_status_lbl, lv_color_hex(0xFF3B3B), 0);
+            if (skimmer_bt_status_lbl) {
+                lv_label_set_text(skimmer_bt_status_lbl, "BT: 🔴 ROGUE DETECTED!");
+                lv_obj_set_style_text_color(skimmer_bt_status_lbl, lv_color_hex(0xFF3B3B), 0);
             }
-            snprintf(log_buf, sizeof(log_buf), "[!] DANGER: Found %d suspicious signals!\n", skimmer_result_count);
+        } else {
+            if (skimmer_bt_status_lbl) {
+                lv_label_set_text(skimmer_bt_status_lbl, "BT: 🟢 SAFE (No Skimmers)");
+                lv_obj_set_style_text_color(skimmer_bt_status_lbl, lv_color_hex(0x00FF66), 0);
+            }
+        }
+
+        char log_buf[600] = "";
+        snprintf(log_buf, sizeof(log_buf), "=== BLUETOOTH SPECTRUM ===\n");
+
+        if (skimmer_alert_found) {
+            char bt_info[256];
+            snprintf(bt_info, sizeof(bt_info), "[!] DANGER: %d rogue BLE module(s) found:\n", skimmer_result_count);
+            strncat(log_buf, bt_info, sizeof(log_buf) - strlen(log_buf) - 1);
             for (int i = 0; i < skimmer_result_count; i++) {
                 char item[128];
                 snprintf(item, sizeof(item), " -> %s (%s) %ddBm [%s]\n",
@@ -393,14 +431,19 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
                          skimmer_results[i].rssi, skimmer_results[i].reason);
                 strncat(log_buf, item, sizeof(log_buf) - strlen(log_buf) - 1);
             }
+        } else {
+            strncat(log_buf, "[✓] No HC-05/06/SPP signatures found.\n[✓] Proximity RSSI levels normal.\n", sizeof(log_buf) - strlen(log_buf) - 1);
+        }
+
+        strncat(log_buf, "\n=== NFC 13.56 MHz FIELD ===\n", sizeof(log_buf) - strlen(log_buf) - 1);
+
+        if (skimmer_nfc_field_active) {
+            strncat(log_buf, "[!] ⚡ ACTIVE RF FIELD DETECTED!\n -> Flipper Zero or POS Slot Reader active.\n -> 13.56 MHz carrier wave present.\n", sizeof(log_buf) - strlen(log_buf) - 1);
             haptic_alarm();
         } else {
-            if (skimmer_status_lbl) {
-                lv_label_set_text(skimmer_status_lbl, "SAFE: NO SKIMMER DETECTED");
-                lv_obj_set_style_text_color(skimmer_status_lbl, lv_color_hex(0x00FF66), 0);
-            }
-            snprintf(log_buf, sizeof(log_buf), "[*] BLE scan complete.\n[*] No HC-05/06/SPP signatures found.\n[*] Proximity RSSI levels normal.\n[*] Terminal appears CLEAN.");
-            haptic_click();
+            strncat(log_buf, "[✓] Passive environment (No active RF carrier).\n[✓] Terminal appears CLEAN.\n", sizeof(log_buf) - strlen(log_buf) - 1);
+            if (!skimmer_alert_found) haptic_click();
+            else haptic_alarm();
         }
 
         if (skimmer_log_lbl) {
@@ -416,7 +459,8 @@ static void skimmer_close_cb(lv_event_t *e) {
     if (skimmer_modal) {
         lv_obj_delete(skimmer_modal);
         skimmer_modal = nullptr;
-        skimmer_status_lbl = nullptr;
+        skimmer_bt_status_lbl = nullptr;
+        skimmer_nfc_status_lbl = nullptr;
         skimmer_log_lbl = nullptr;
     }
     if (scr) lv_obj_invalidate(scr);
@@ -444,11 +488,18 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
 
-    skimmer_status_lbl = lv_label_create(skimmer_modal);
-    lv_label_set_text(skimmer_status_lbl, "READY: HOLD WATCH NEAR SLOT");
-    lv_obj_set_style_text_color(skimmer_status_lbl, D, 0);
-    lv_obj_set_style_text_font(skimmer_status_lbl, &lv_font_montserrat_14, 0);
-    lv_obj_align(skimmer_status_lbl, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 22);
+    // Dual status indicators (Bluetooth & NFC)
+    skimmer_bt_status_lbl = lv_label_create(skimmer_modal);
+    lv_label_set_text(skimmer_bt_status_lbl, "BT: READY");
+    lv_obj_set_style_text_color(skimmer_bt_status_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_bt_status_lbl, &lv_font_montserrat_12, 0);
+    lv_obj_align(skimmer_bt_status_lbl, LV_ALIGN_TOP_LEFT, SAFE_LEFT, SAFE_TOP + 22);
+
+    skimmer_nfc_status_lbl = lv_label_create(skimmer_modal);
+    lv_label_set_text(skimmer_nfc_status_lbl, "NFC: READY");
+    lv_obj_set_style_text_color(skimmer_nfc_status_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_nfc_status_lbl, &lv_font_montserrat_12, 0);
+    lv_obj_align(skimmer_nfc_status_lbl, LV_ALIGN_TOP_RIGHT, -SAFE_RIGHT, SAFE_TOP + 22);
 
     const int WB = 150, WH_BTN = 38;
     const int ROW_Y = SAFE_TOP + 46;
@@ -474,7 +525,7 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
 
     skimmer_log_lbl = lv_label_create(log_box);
-    lv_label_set_text(skimmer_log_lbl, "Instructions:\n1. Hold watch back near ATM/POS card slot.\n2. Tap SCAN button.\n3. Watch will inspect Bluetooth modules (HC-05/06) & NFC field.");
+    lv_label_set_text(skimmer_log_lbl, "Instructions:\n1. Hold watch near ATM/POS card slot or reader.\n2. Tap SCAN button.\n3. Watch inspects 13.56MHz active fields (Flipper/POS) & BLE skimmer modules.");
     lv_obj_set_style_text_color(skimmer_log_lbl, D, 0);
     lv_obj_set_style_text_font(skimmer_log_lbl, &lv_font_montserrat_14, 0);
     lv_obj_set_width(skimmer_log_lbl, lv_pct(100));
@@ -624,7 +675,8 @@ void tools_app_destroy(void) {
     if (skimmer_modal) {
         lv_obj_delete(skimmer_modal);
         skimmer_modal = nullptr;
-        skimmer_status_lbl = nullptr;
+        skimmer_bt_status_lbl = nullptr;
+        skimmer_nfc_status_lbl = nullptr;
         skimmer_log_lbl = nullptr;
     }
     skimmer_scanning = false;
