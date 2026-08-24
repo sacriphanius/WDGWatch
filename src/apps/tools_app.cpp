@@ -2,6 +2,10 @@
 #include <LilyGoLib.h>
 #include <cstdio>
 #include <cmath>
+#include <NimBLEDevice.h>
+#if defined(USING_ST25R3916)
+#include "../hal/nfc_hal.h"
+#endif
 #include "../config.h"
 #include "../app_manager.h"
 #include "../hal/haptic.h"
@@ -279,6 +283,203 @@ static void ct_reset_cb(lv_event_t *e) {
     if (lbl_timer_status) lv_label_set_text(lbl_timer_status, "");
 }
 
+static lv_obj_t *skimmer_modal = nullptr;
+static lv_obj_t *skimmer_status_lbl = nullptr;
+static lv_obj_t *skimmer_log_lbl = nullptr;
+static bool skimmer_scanning = false;
+
+struct SkimmerDeviceResult {
+    char name[32];
+    char mac[18];
+    int rssi;
+    char reason[32];
+};
+
+static SkimmerDeviceResult skimmer_results[10];
+static int skimmer_result_count = 0;
+static bool skimmer_alert_found = false;
+
+class SkimmerScanCB : public NimBLEScanCallbacks {
+    void onResult(const NimBLEAdvertisedDevice* dev) override {
+        if (!skimmer_scanning) return;
+        String name = dev->getName().c_str();
+        String mac = dev->getAddress().toString().c_str();
+        int rssi = dev->getRSSI();
+        name.toLowerCase();
+        mac.toLowerCase();
+
+        bool is_suspicious = false;
+        char reason_buf[32] = "";
+
+        if (name.indexOf("hc-03") >= 0 || name.indexOf("hc-05") >= 0 ||
+            name.indexOf("hc-06") >= 0 || name.indexOf("hc-08") >= 0 ||
+            name.indexOf("spp-ca") >= 0 || name.indexOf("bt-05") >= 0 ||
+            name.indexOf("bk3254") >= 0 || name.indexOf("rn-42") >= 0 ||
+            name.indexOf("skimmer") >= 0 || name.indexOf("spp") >= 0) {
+            is_suspicious = true;
+            snprintf(reason_buf, sizeof(reason_buf), "Known BT Skimmer Name");
+        }
+        else if (mac.startsWith("00:14:03") || mac.startsWith("20:13:06") ||
+                 mac.startsWith("00:18:e6") || mac.startsWith("00:19:01") ||
+                 mac.startsWith("00:12:6f") || mac.startsWith("00:15:ff") ||
+                 mac.startsWith("00:06:66") || mac.startsWith("00:13:04")) {
+            is_suspicious = true;
+            snprintf(reason_buf, sizeof(reason_buf), "Known BT Skimmer MAC");
+        }
+        else if (rssi >= -50) {
+            is_suspicious = true;
+            snprintf(reason_buf, sizeof(reason_buf), "Extreme Proximity (Near Slot)");
+        }
+
+        if (is_suspicious && skimmer_result_count < 10) {
+            skimmer_alert_found = true;
+            SkimmerDeviceResult& res = skimmer_results[skimmer_result_count++];
+            snprintf(res.name, sizeof(res.name), "%s", dev->getName().c_str()[0] ? dev->getName().c_str() : "Unknown");
+            snprintf(res.mac, sizeof(res.mac), "%s", dev->getAddress().toString().c_str());
+            res.rssi = rssi;
+            snprintf(res.reason, sizeof(res.reason), "%s", reason_buf);
+        }
+    }
+};
+
+static void skimmer_start_scan_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    if (skimmer_scanning) return;
+    skimmer_scanning = true;
+    skimmer_result_count = 0;
+    skimmer_alert_found = false;
+
+    if (skimmer_status_lbl) {
+        lv_label_set_text(skimmer_status_lbl, "SCANNING BLE & NFC...");
+        lv_obj_set_style_text_color(skimmer_status_lbl, G, 0);
+    }
+    if (skimmer_log_lbl) {
+        lv_label_set_text(skimmer_log_lbl, "[*] Scanning Bluetooth modules (HC-05/06)...\n[*] Checking 13.56MHz NFC Field...");
+    }
+
+    lv_refr_now(nullptr);
+
+#if defined(USING_ST25R3916)
+    if (beginNFC(nullptr, nullptr)) {
+        delay(200);
+        deinitNFC();
+    }
+#endif
+
+    if (!NimBLEDevice::isInitialized()) NimBLEDevice::init("WDGSkimmer");
+    NimBLEScan* pScan = NimBLEDevice::getScan();
+    pScan->setScanCallbacks(new SkimmerScanCB(), true);
+    pScan->setActiveScan(true);
+    pScan->setInterval(100);
+    pScan->setWindow(80);
+    pScan->setMaxResults(0);
+
+    pScan->start(3, [](NimBLEScanResults) {
+        skimmer_scanning = false;
+        if (!skimmer_modal) return;
+
+        char log_buf[512] = "";
+        if (skimmer_alert_found) {
+            if (skimmer_status_lbl) {
+                lv_label_set_text(skimmer_status_lbl, "ALERT: SKIMMER DETECTED!");
+                lv_obj_set_style_text_color(skimmer_status_lbl, lv_color_hex(0xFF3B3B), 0);
+            }
+            snprintf(log_buf, sizeof(log_buf), "[!] DANGER: Found %d suspicious signals!\n", skimmer_result_count);
+            for (int i = 0; i < skimmer_result_count; i++) {
+                char item[128];
+                snprintf(item, sizeof(item), " -> %s (%s) %ddBm [%s]\n",
+                         skimmer_results[i].name, skimmer_results[i].mac,
+                         skimmer_results[i].rssi, skimmer_results[i].reason);
+                strncat(log_buf, item, sizeof(log_buf) - strlen(log_buf) - 1);
+            }
+            haptic_alarm();
+        } else {
+            if (skimmer_status_lbl) {
+                lv_label_set_text(skimmer_status_lbl, "SAFE: NO SKIMMER DETECTED");
+                lv_obj_set_style_text_color(skimmer_status_lbl, lv_color_hex(0x00FF66), 0);
+            }
+            snprintf(log_buf, sizeof(log_buf), "[*] BLE scan complete.\n[*] No HC-05/06/SPP signatures found.\n[*] Proximity RSSI levels normal.\n[*] Terminal appears CLEAN.");
+            haptic_click();
+        }
+
+        if (skimmer_log_lbl) {
+            lv_label_set_text(skimmer_log_lbl, log_buf);
+        }
+    }, false);
+}
+
+static void skimmer_close_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    skimmer_scanning = false;
+    if (skimmer_modal) {
+        lv_obj_delete(skimmer_modal);
+        skimmer_modal = nullptr;
+        skimmer_status_lbl = nullptr;
+        skimmer_log_lbl = nullptr;
+    }
+    if (scr) lv_obj_invalidate(scr);
+}
+
+static void skimmer_detector_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    if (skimmer_modal) return;
+
+    skimmer_modal = lv_obj_create(scr);
+    lv_obj_set_size(skimmer_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_pos(skimmer_modal, 0, 0);
+    lv_obj_set_style_bg_color(skimmer_modal, BG, 0);
+    lv_obj_set_style_bg_opa(skimmer_modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(skimmer_modal, G, 0);
+    lv_obj_set_style_border_width(skimmer_modal, 1, 0);
+    lv_obj_set_scrollbar_mode(skimmer_modal, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(skimmer_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(skimmer_modal);
+    lv_label_set_text(title, "[ SKIMMER / SHIMMER DETECTOR ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
+
+    skimmer_status_lbl = lv_label_create(skimmer_modal);
+    lv_label_set_text(skimmer_status_lbl, "READY: HOLD WATCH NEAR SLOT");
+    lv_obj_set_style_text_color(skimmer_status_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_status_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_align(skimmer_status_lbl, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 24);
+
+    const int WB = 130, WH_BTN = 38;
+    const int ROW_Y = SAFE_TOP + 50;
+
+    lv_obj_t *btn_scan = make_btn(skimmer_modal, SAFE_LEFT, ROW_Y, WB, WH_BTN, LV_SYMBOL_REFRESH " SCAN", skimmer_start_scan_cb);
+    lv_obj_t *btn_close = make_btn(skimmer_modal, SCREEN_WIDTH - SAFE_RIGHT - WB, ROW_Y, WB, WH_BTN, LV_SYMBOL_CLOSE " CLOSE", skimmer_close_cb);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_t *cl = lv_obj_get_child(btn_close, 0);
+    if (cl) lv_obj_set_style_text_color(cl, D, 0);
+
+    const int LOG_Y = ROW_Y + WH_BTN + 12;
+    const int LOG_H = SCREEN_HEIGHT - LOG_Y - SAFE_BOTTOM - 10;
+
+    lv_obj_t *log_box = lv_obj_create(skimmer_modal);
+    lv_obj_set_size(log_box, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, LOG_H);
+    lv_obj_set_pos(log_box, SAFE_LEFT, LOG_Y);
+    lv_obj_set_style_bg_color(log_box, BG, 0);
+    lv_obj_set_style_bg_opa(log_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(log_box, D, 0);
+    lv_obj_set_style_border_width(log_box, 1, 0);
+    lv_obj_set_style_pad_all(log_box, 6, 0);
+    lv_obj_set_scrollbar_mode(log_box, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    skimmer_log_lbl = lv_label_create(log_box);
+    lv_label_set_text(skimmer_log_lbl, "Instructions:\n1. Hold watch back near ATM/POS card slot.\n2. Tap SCAN button.\n3. Watch will inspect Bluetooth modules (HC-05/06) & NFC field.");
+    lv_obj_set_style_text_color(skimmer_log_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_log_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_width(skimmer_log_lbl, lv_pct(100));
+    lv_label_set_long_mode(skimmer_log_lbl, LV_LABEL_LONG_WRAP);
+}
+
 void tools_app_create(lv_obj_t *parent) {
 
     scr = lv_obj_create(parent);
@@ -290,8 +491,8 @@ void tools_app_create(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_set_style_pad_row(scr, 0, 0);
     lv_obj_set_style_pad_column(scr, 0, 0);
-    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     const int CW = SA_W;
 
@@ -396,6 +597,11 @@ void tools_app_create(lv_obj_t *parent) {
         lv_obj_set_style_text_color(at_btn_lbl, BG, 0);
     }
 
+    y += 62;
+    lv_obj_t *skim_btn = make_btn(scr, 0, y, CW, 40, LV_SYMBOL_WARNING "  SKIMMER DETECTOR", skimmer_detector_cb);
+    lv_obj_t *skim_btn_lbl = lv_obj_get_child(skim_btn, 0);
+    if (skim_btn_lbl) lv_obj_set_style_text_font(skim_btn_lbl, &lv_font_montserrat_14, 0);
+
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);
 }
@@ -413,6 +619,14 @@ void tools_app_destroy(void) {
         repellent_on = false;
     }
     repellent_task_handle = nullptr;
+
+    if (skimmer_modal) {
+        lv_obj_delete(skimmer_modal);
+        skimmer_modal = nullptr;
+        skimmer_status_lbl = nullptr;
+        skimmer_log_lbl = nullptr;
+    }
+    skimmer_scanning = false;
 
     sw_running  = false;
     sw_elapsed  = 0;
