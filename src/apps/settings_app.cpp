@@ -11,6 +11,7 @@
 #include "../hal/power_hal.h"
 #include "app_common.h"
 #include "../ui/theme.h"
+#include "../ui/watchface.h"
 
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *info_label = nullptr;
@@ -176,6 +177,7 @@ void settings_app_create(lv_obj_t *parent) {
         p.putUChar("brightness", current_brightness);
         p.putBool("haptic", haptic_is_enabled());
         p.end();
+        watchface_save_style();
         app_manager_show(APP_WATCHFACE);
     }, LV_EVENT_CLICKED, nullptr);
     lv_obj_set_style_pad_bottom(btn_save, 6, 0);

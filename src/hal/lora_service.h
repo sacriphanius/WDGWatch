@@ -55,3 +55,11 @@ int lora_svc_node_count(void);
 void lora_svc_save_history(void);
 void lora_svc_load_history(void);
 
+bool lora_svc_is_hid_trigger_enabled(void);
+void lora_svc_set_hid_trigger_enabled(bool enable);
+const char* lora_svc_get_hid_pin(void);
+void lora_svc_set_hid_pin(const char *pin);
+bool lora_svc_is_hid_dm_only(void);
+void lora_svc_set_hid_dm_only(bool dm_only);
+const char* lora_svc_get_last_hid_cmd(void);
+

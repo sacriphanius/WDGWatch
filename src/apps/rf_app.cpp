@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../config.h"
 #include "../hal/rf_service.h"
+#include "../hal/lora_service.h"
 #include "../hal/haptic.h"
 
 #define G  lv_color_hex(PIPBOY_GREEN)
@@ -12,10 +13,12 @@
 #define R  lv_color_hex(0xFF3B3B)
 #define BG lv_color_hex(PIPBOY_BG)
 
-static lv_obj_t *scr           = nullptr;
-static lv_obj_t *lbl_jammer    = nullptr;
-static lv_obj_t *lbl_tesla     = nullptr;
-static lv_obj_t *btn_jam_stop  = nullptr;
+static lv_obj_t *scr               = nullptr;
+static lv_obj_t *lbl_jammer        = nullptr;
+static lv_obj_t *lbl_lora_hid      = nullptr;
+static lv_obj_t *lbl_last_cmd      = nullptr;
+static lv_obj_t *btn_jam_stop      = nullptr;
+static lv_obj_t *btn_hid_toggle    = nullptr;
 
 static uint32_t selected_freq = 433920000;
 
@@ -119,11 +122,19 @@ static void jammer_cb(lv_event_t *e) {
     }
 }
 
-static void tesla_cb(lv_event_t *e) {
+static void lora_hid_toggle_cb(lv_event_t *e) {
     (void)e;
-    if (rf_jammer_is_active() || rf_tesla_is_sending()) return;
     haptic_click();
-    rf_tesla_send();
+    bool enabled = lora_svc_is_hid_trigger_enabled();
+    bool next_state = !enabled;
+    lora_svc_set_hid_trigger_enabled(next_state);
+    if (next_state) {
+        if (!lora_svc_is_running() || lora_svc_get_mode() != MODE_MESHTASTIC) {
+            lora_svc_start(MODE_MESHTASTIC);
+        }
+    } else {
+        lora_svc_stop();
+    }
 }
 
 void rf_app_create(lv_obj_t *parent) {
@@ -211,29 +222,39 @@ void rf_app_create(lv_obj_t *parent) {
     y += 12;
 
     lv_obj_t *sec2 = lv_label_create(scr);
-    lv_label_set_text(sec2, LV_SYMBOL_CHARGE "  TESLA PORT");
+    lv_label_set_text(sec2, LV_SYMBOL_WIFI "  BADLoRa REMOTE HID");
     lv_obj_set_style_text_color(sec2, D, 0);
     lv_obj_set_style_text_font(sec2, &lv_font_montserrat_18, 0);
     lv_obj_set_pos(sec2, x, y);
     y += 22;
 
-    lv_obj_t *tesla_info = lv_label_create(scr);
-    lv_label_set_text(tesla_info, "433.92 MHz  |  OOK burst  |  1 pass");
-    lv_obj_set_style_text_color(tesla_info, D, 0);
-    lv_obj_set_style_text_font(tesla_info, &lv_font_montserrat_16, 0);
-    lv_obj_set_pos(tesla_info, x, y);
+    lv_obj_t *hid_info = lv_label_create(scr);
+    char info_buf[64];
+    snprintf(info_buf, sizeof(info_buf), "869.525 MHz  |  DM ONLY  |  PIN: %s", lora_svc_get_hid_pin());
+    lv_label_set_text(hid_info, info_buf);
+    lv_obj_set_style_text_color(hid_info, D, 0);
+    lv_obj_set_style_text_font(hid_info, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(hid_info, x, y);
     y += 20;
 
-    make_btn(scr, x, y, 340, 50,
-             LV_SYMBOL_CHARGE "  SEND TESLA SIGNAL", tesla_cb);
-    y += 60;
+    btn_hid_toggle = make_btn(scr, x, y, 340, 46,
+                              LV_SYMBOL_SETTINGS "  TOGGLE BADLoRa TRIGGER", lora_hid_toggle_cb);
+    y += 54;
 
-    lbl_tesla = lv_label_create(scr);
-    lv_label_set_text(lbl_tesla, "READY");
-    lv_obj_set_style_text_color(lbl_tesla, D, 0);
-    lv_obj_set_style_text_font(lbl_tesla, &lv_font_montserrat_16, 0);
-    lv_obj_set_pos(lbl_tesla, x, y);
-    y += 25;
+    lbl_lora_hid = lv_label_create(scr);
+    lv_label_set_text(lbl_lora_hid, "Status: LISTENING (DM ONLY)");
+    lv_obj_set_style_text_color(lbl_lora_hid, G, 0);
+    lv_obj_set_style_text_font(lbl_lora_hid, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(lbl_lora_hid, x, y);
+    y += 22;
+
+    lbl_last_cmd = lv_label_create(scr);
+    char last_buf[128];
+    snprintf(last_buf, sizeof(last_buf), "Last: %s", lora_svc_get_last_hid_cmd());
+    lv_label_set_text(lbl_last_cmd, last_buf);
+    lv_obj_set_style_text_color(lbl_last_cmd, D, 0);
+    lv_obj_set_style_text_font(lbl_last_cmd, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(lbl_last_cmd, x, y);
 }
 
 void rf_app_update(void) {
@@ -264,26 +285,36 @@ void rf_app_update(void) {
         }
     }
 
-    if (lbl_tesla) {
-        if (rf_tesla_is_sending()) {
-            lv_label_set_text(lbl_tesla, LV_SYMBOL_CHARGE " SENDING...");
-            lv_obj_set_style_text_color(lbl_tesla, G, 0);
+    if (lbl_lora_hid) {
+        bool active = lora_svc_is_hid_trigger_enabled();
+        if (active) {
+            lv_label_set_text(lbl_lora_hid, "Status: LISTENING (DM ONLY)");
+            lv_obj_set_style_text_color(lbl_lora_hid, G, 0);
         } else {
-            lv_label_set_text(lbl_tesla, "READY");
-            lv_obj_set_style_text_color(lbl_tesla, D, 0);
+            lv_label_set_text(lbl_lora_hid, "Status: TRIGGER DISABLED");
+            lv_obj_set_style_text_color(lbl_lora_hid, R, 0);
         }
     }
 
+    if (lbl_last_cmd) {
+        char last_buf[128];
+        snprintf(last_buf, sizeof(last_buf), "Last: %s", lora_svc_get_last_hid_cmd());
+        lv_label_set_text(lbl_last_cmd, last_buf);
+    }
 }
 
 void rf_app_destroy(void) {
-    rf_radio_sleep();
+    if (!lora_svc_is_hid_trigger_enabled()) {
+        rf_radio_sleep();
+    }
 
     for (int i = 0; i < FREQ_COUNT; i++) freq_btns[i] = nullptr;
     for (int i = 0; i < DURATION_COUNT; i++) dur_btns[i] = nullptr;
-    lbl_jammer   = nullptr;
-    lbl_tesla    = nullptr;
-    btn_jam_stop = nullptr;
+    lbl_jammer     = nullptr;
+    lbl_lora_hid   = nullptr;
+    lbl_last_cmd   = nullptr;
+    btn_jam_stop   = nullptr;
+    btn_hid_toggle = nullptr;
     selected_duration_idx = -1;
 
     scr = nullptr;

@@ -95,6 +95,15 @@ The device utilizes the onboard SX1262 transceiver to interface with multiple de
     *   **Bidirectional File exfiltration:** Includes endpoints for fetching files from target host systems to save on the watch's microSD card `/exfil` directory (`/api/sd/upload`), and sending tools or payloads from the watch's microSD directly to target hosts (`/api/sd/download`). Features a 4-second auto-dimming UI overlay popup displaying transfer progress ("UPLOAD: emre.txt", "GET: emre.txt").
 *   **Bilingual Keyboard Layouts (Web UI):** Support for 13 keyboard layouts (US, TR, DE, FR, etc.) dynamically selectable via the layout modal **(Web UI)**.
 *   **Air Mouse:** Controls mouse cursor using built-in IMU sensor movements. Watch screen provides Left Click, Right Click, and touch-sensitive Scroll wheel.
+*   **BADLoRa (Long-Range Mesh HID Remote Trigger):**
+    *   **Over-The-Air Long-Range Execution:** Allows remote execution of BadUSB DuckyScript payloads from **miles away** across decentralized Meshtastic LoRa mesh networks without internet or cellular connectivity.
+    *   **Standby & Background Operation:** Standby mode keeps the radio off until activated via **`TOGGLE BADLoRa TRIGGER`** in the **RF** app. Once toggled ON, the watch continuously listens for encrypted Direct Messages in the background even when navigating menus or returning to the watchface.
+    *   **PIN Authentication & DM Isolation:** Features PIN protection (default: `7392`) and DM targeting (`hid_trigger_dm_only = true`) to prevent unauthorized broadcasts from triggering payloads.
+    *   **Dynamic International Keyboard Layout Support:** Seamlessly switch host keyboard layout on-the-fly directly within the LoRa DM payload string (e.g. `TR`, `US`, `DE`, `FR`, `UK`, `ES`).
+    *   **Remote Command Syntax:**
+        *   `!run 7392 [LAYOUT] <script.txt>` — Run SD card DuckyScript payload (e.g., `!run 7392 TR Terminal.txt`).
+        *   `!cmd 7392 [LAYOUT] <duckyscript>` — Run raw instant DuckyScript payload (e.g., `!cmd 7392 DE STRING hello\nENTER`).
+        *   `!type 7392 [LAYOUT] <text>` — Send instant typed text payload (e.g., `!type 7392 TR powershell`).
 *   **Smart USB/HID Lifecycle Management:** Automatically disconnects/restores USB CDC serial port (`/dev/ttyACM0`) when toggling HID services to prevent connection hangs.
 
 ### 8. 🎤 Audio Recorder (Mic to SD)
@@ -593,6 +602,15 @@ Cihaz, dahili SX1262 alıcı-vericisini kullanarak çeşitli merkeziyetsiz telsi
     *   Editördeki betiği anında USB veya BLE HID üzerinden tetikleme **(Web Arayüzü)**.
 *   **Çoklu Klavye Düzenleri (Web Arayüzü):** TR (Türkçe) dahil 13 klavye dil düzenini destekler. Web modal arayüzünden dinamik seçilebilir **(Web Arayüzü)**.
 *   **Air Mouse:** Dahili IMU hareketleriyle fare imleci kontrolü. Ekran üzeri Sol/Sağ tık ve Scroll bar desteği.
+*   **BADLoRa (Uzun Menzilli Mesh HID Tetikleyici):**
+    *   **Kilometrelerce Uzaktan Taktiksel Tetikleme:** İnternet veya hücresel ağa ihtiyaç duymadan, merkeziyetsiz Meshtastic LoRa mesh ağı üzerinden **kilometrelerce uzaktaki saatinize** uzaktan BadUSB DuckyScript komutları gönderip çalıştırmanızı sağlar.
+    *   **Bekleme Modu & Kesintisiz Arka Plan Alıcısı:** Pil tasarrufu için varsayılan olarak pasiftir; **RF** menüsünden **`TOGGLE BADLoRa TRIGGER`** butonuna basıldığında aktifleşir. Bir kez aktif edildikten sonra saat kadranlarında gezinseniz, saat uykuya geçse veya farklı uygulamalar çalıştırılsa bile 7/24 arka planda şifreli mesajları dinlemeye devam eder.
+    *   **PIN Doğrulaması & Özel Mesaj (DM) İzolasyonu:** Yetkisiz kişilerin veya genel kanal yayınlarının komut tetiklemesini önlemek için 4 haneli PIN kodu doğrulaması (varsayılan: `7392`) ve yalnızca saatin Node ID'sine özel atılan Direkt Mesaj (DM) koruması içerir.
+    *   **Dinamik Klavye Dili Tanımlama:** Hedef bilgisayarın klavye dilini (`TR`, `US`, `DE`, `FR`, `UK`, `ES` vb.) doğrudan gönderdiğiniz LoRa DM mesajının içerisinde anlık olarak belirleyebilirsiniz.
+    *   **Uzaktan Komut Sözdizimi (Sözdizimi):**
+        *   `!run 7392 [DİL] <script.txt>` — SD karttaki DuckyScript payload'ını çalıştırır (Örn: `!run 7392 TR Terminal.txt`).
+        *   `!cmd 7392 [DİL] <duckyscript>` — Anlık tek satırlık DuckyScript çalıştırır (Örn: `!cmd 7392 DE STRING hello\nENTER`).
+        *   `!type 7392 [DİL] <metin>` — Anlık metin yazdırır ve ENTER'a basar (Örn: `!type 7392 TR powershell`).
 *   **USB/HID Yaşam Döngüsü Yönetimi:** HID aktifken seri port (`/dev/ttyACM0`) çakışmalarını önlemek için USB PHY modüllerini otomatik yönetir.
 
 ### 8. 🎤 Ses Kaydedici (SD Karta Kayıt)

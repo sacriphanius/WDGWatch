@@ -17,6 +17,8 @@ void watchface_destroy(void);
 void watchface_next(void);
 void watchface_prev(void);
 WatchfaceStyle watchface_get_style(void);
+void watchface_save_style(void);
+void watchface_load_style(void);
 
 void watchface_set_time(uint8_t hour, uint8_t min);
 void watchface_set_seconds(uint8_t sec);

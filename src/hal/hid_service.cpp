@@ -703,6 +703,17 @@ void hid_svc_set_layout(KeyboardLayoutId layout) {
     }
 }
 
+bool hid_svc_set_layout_by_name(const char *name) {
+    if (!name) return false;
+    for (int i = 0; i < KB_LAYOUT_COUNT; i++) {
+        if (strcasecmp(name, LAYOUT_NAMES[i]) == 0) {
+            current_layout = (KeyboardLayoutId)i;
+            return true;
+        }
+    }
+    return false;
+}
+
 KeyboardLayoutId hid_svc_get_layout(void) {
     return current_layout;
 }
@@ -729,6 +740,18 @@ void hid_svc_run_script(const char *sd_path, bool ble) {
 
     xTaskCreatePinnedToCore(script_task, "hid_script", 8192,
                             &script_args, 4, nullptr, 1);
+}
+
+void hid_svc_run_instant(const char *script_content, bool ble) {
+    if (!script_content || strlen(script_content) == 0) return;
+    if (!SD.exists("/badusb")) {
+        SD.mkdir("/badusb");
+    }
+    File f = SD.open("/badusb/temp_api.txt", FILE_WRITE);
+    if (!f) return;
+    f.print(script_content);
+    f.close();
+    hid_svc_run_script("/badusb/temp_api.txt", ble);
 }
 
 bool hid_svc_is_running_script(void) { return script_running; }

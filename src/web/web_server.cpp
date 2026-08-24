@@ -136,7 +136,16 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 static void setup_routes(void) {
 
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *req) {
-        req->send_P(200, "text/html", (const uint8_t*)WEB_INDEX_HTML, sizeof(WEB_INDEX_HTML) - 1);
+        AsyncWebServerResponse *response = req->beginResponse("text/html", sizeof(WEB_INDEX_HTML) - 1,
+            [](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
+                if (index >= sizeof(WEB_INDEX_HTML) - 1) return 0;
+                size_t bytes = sizeof(WEB_INDEX_HTML) - 1 - index;
+                if (bytes > maxLen) bytes = maxLen;
+                memcpy(buffer, WEB_INDEX_HTML + index, bytes);
+                return bytes;
+            }
+        );
+        req->send(response);
     });
 
     server.on("/api/haptic", HTTP_POST, [](AsyncWebServerRequest *req) {

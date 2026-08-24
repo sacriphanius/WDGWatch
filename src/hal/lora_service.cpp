@@ -15,6 +15,12 @@
 #include <cstring>
 #include "../config.h"
 #include "haptic.h"
+#include "hid_service.h"
+
+static bool hid_trigger_enabled = false;
+static bool hid_trigger_dm_only = true;
+static char hid_trigger_pin[16] = "7392";
+static char last_hid_command[128] = "NONE";
 
 #define MC_FREQ         869.618f
 #define MC_BW           62.5f
@@ -459,7 +465,72 @@ static void decode_packet(uint8_t *data, int len, float rssi, float snr) {
                     char display_msg[256];
                     snprintf(display_msg, sizeof(display_msg), "%s: %s", sender_name, msg);
 
-                    store_message("LongFast", display_msg, rssi, hops);
+                    store_message(dest == get_our_node_num() ? "DM" : "LongFast", display_msg, rssi, hops);
+
+                    if (hid_trigger_enabled) {
+                        bool is_dm = (dest == get_our_node_num());
+                        if (!hid_trigger_dm_only || is_dm) {
+                            char cmd_prefix[32];
+                            snprintf(cmd_prefix, sizeof(cmd_prefix), "%s ", hid_trigger_pin);
+                            int pin_len = strlen(hid_trigger_pin);
+
+                            if (strncmp(msg, "!run ", 5) == 0) {
+                                const char *args = msg + 5;
+                                if (strncmp(args, cmd_prefix, pin_len + 1) == 0) {
+                                    const char *rest = args + pin_len + 1;
+                                    char arg1[16] = {0}, arg2[112] = {0};
+                                    int sc = sscanf(rest, "%15s %111[^\n]", arg1, arg2);
+                                    const char *script_file = rest;
+                                    if (sc == 2 && hid_svc_set_layout_by_name(arg1)) {
+                                        script_file = arg2;
+                                    }
+                                    char full_path[128];
+                                    if (script_file[0] == '/') {
+                                        strncpy(full_path, script_file, sizeof(full_path) - 1);
+                                    } else {
+                                        snprintf(full_path, sizeof(full_path), "/badusb/%s", script_file);
+                                    }
+                                    full_path[sizeof(full_path) - 1] = 0;
+                                    snprintf(last_hid_command, sizeof(last_hid_command), "SD: %s", script_file);
+                                    hid_svc_run_script(full_path, false);
+                                    haptic_success();
+                                    Serial.printf("[MT-HID] Executing SD Script via Meshtastic DM: %s\n", full_path);
+                                }
+                            } else if (strncmp(msg, "!cmd ", 5) == 0) {
+                                const char *args = msg + 5;
+                                if (strncmp(args, cmd_prefix, pin_len + 1) == 0) {
+                                    const char *rest = args + pin_len + 1;
+                                    char arg1[16] = {0}, arg2[112] = {0};
+                                    int sc = sscanf(rest, "%15s %111[^\n]", arg1, arg2);
+                                    const char *instant_script = rest;
+                                    if (sc == 2 && hid_svc_set_layout_by_name(arg1)) {
+                                        instant_script = arg2;
+                                    }
+                                    snprintf(last_hid_command, sizeof(last_hid_command), "CMD: %.20s...", instant_script);
+                                    hid_svc_run_instant(instant_script, false);
+                                    haptic_success();
+                                    Serial.printf("[MT-HID] Executing Instant DuckyScript via Meshtastic DM: %s\n", instant_script);
+                                }
+                            } else if (strncmp(msg, "!type ", 6) == 0) {
+                                const char *args = msg + 6;
+                                if (strncmp(args, cmd_prefix, pin_len + 1) == 0) {
+                                    const char *rest = args + pin_len + 1;
+                                    char arg1[16] = {0}, arg2[112] = {0};
+                                    int sc = sscanf(rest, "%15s %111[^\n]", arg1, arg2);
+                                    const char *type_text = rest;
+                                    if (sc == 2 && hid_svc_set_layout_by_name(arg1)) {
+                                        type_text = arg2;
+                                    }
+                                    char instant_script[256];
+                                    snprintf(instant_script, sizeof(instant_script), "STRING %s\nENTER\n", type_text);
+                                    snprintf(last_hid_command, sizeof(last_hid_command), "TYPE: %.20s...", type_text);
+                                    hid_svc_run_instant(instant_script, false);
+                                    haptic_success();
+                                    Serial.printf("[MT-HID] Executing Instant Type via Meshtastic DM: %s\n", type_text);
+                                }
+                            }
+                        }
+                    }
                 }
                 free(msg);
             }
@@ -1144,4 +1215,14 @@ void lora_svc_set_pocsag_invert(bool invert) {
 bool lora_svc_get_pocsag_invert(void) {
     return pocsag_invert;
 }
+
+bool lora_svc_is_hid_trigger_enabled(void) { return hid_trigger_enabled; }
+void lora_svc_set_hid_trigger_enabled(bool enable) { hid_trigger_enabled = enable; }
+const char* lora_svc_get_hid_pin(void) { return hid_trigger_pin; }
+void lora_svc_set_hid_pin(const char *pin) {
+    if (pin && strlen(pin) > 0) strncpy(hid_trigger_pin, pin, sizeof(hid_trigger_pin) - 1);
+}
+bool lora_svc_is_hid_dm_only(void) { return hid_trigger_dm_only; }
+void lora_svc_set_hid_dm_only(bool dm_only) { hid_trigger_dm_only = dm_only; }
+const char* lora_svc_get_last_hid_cmd(void) { return last_hid_command; }
 

@@ -35,7 +35,7 @@ struct PcapRingEntry {
     uint16_t len;
     uint8_t  data[PCAP_RING_MAXPKT];
 };
-static PcapRingEntry   pcap_ring[PCAP_RING_COUNT];
+static PcapRingEntry*  pcap_ring = nullptr;
 static volatile int    pcap_ring_head = 0;
 static volatile int    pcap_ring_tail = 0;
 static int             pcap_flush_counter = 0;
@@ -2025,6 +2025,7 @@ static void IRAM_ATTR ip_sniff_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
         sniff_unique_ip_count++;
     }
 
+    if (!pcap_ring) return;
     int next_head = (pcap_ring_head + 1) % PCAP_RING_COUNT;
     if (next_head == pcap_ring_tail) return;
 
@@ -2038,6 +2039,7 @@ static void IRAM_ATTR ip_sniff_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
 }
 
 static void poll_ip_sniff(void) {
+    if (!pcap_ring) return;
     while (pcap_ring_tail != pcap_ring_head) {
         PcapRingEntry& e = pcap_ring[pcap_ring_tail];
         if (sniff_pcap_file) {
@@ -2088,6 +2090,10 @@ static void start_ip_sniff(void) {
         Serial.println("[SNIFF] SD open failed, no PCAP");
     }
 
+    if (!pcap_ring) {
+        pcap_ring = (PcapRingEntry*)ps_malloc(sizeof(PcapRingEntry) * PCAP_RING_COUNT);
+        if (!pcap_ring) pcap_ring = (PcapRingEntry*)malloc(sizeof(PcapRingEntry) * PCAP_RING_COUNT);
+    }
     WiFi.mode(WIFI_STA);
     esp_wifi_set_promiscuous(true);
     esp_wifi_set_promiscuous_rx_cb(ip_sniff_cb);

@@ -1,5 +1,6 @@
 #include "watchface.h"
 #include "theme.h"
+#include <Preferences.h>
 #define RC_G theme_color_recolor_str
 #define RC_D theme_color_dim_recolor_str
 #include <WiFi.h>
@@ -1223,22 +1224,49 @@ static void rebuild_face(void) {
     watchface_set_sync_status(c_wifi, c_ntp, c_gps);
 }
 
+static bool style_loaded_from_nvs = false;
+
+void watchface_save_style(void) {
+    Preferences p;
+    p.begin("settings", false);
+    p.putUChar("wf_style", (uint8_t)current_style);
+    p.end();
+}
+
+void watchface_load_style(void) {
+    if (style_loaded_from_nvs) return;
+    Preferences p;
+    p.begin("settings", true);
+    uint8_t saved = p.getUChar("wf_style", 0);
+    p.end();
+    if (saved < WF_COUNT) {
+        current_style = (WatchfaceStyle)saved;
+    }
+    style_loaded_from_nvs = true;
+}
+
 void watchface_create(lv_obj_t *parent) {
+    watchface_load_style();
     parent_scr = parent;
     rebuild_face();
 }
 
 void watchface_next(void) {
     current_style = (WatchfaceStyle)((current_style + 1) % WF_COUNT);
+    watchface_save_style();
     rebuild_face();
 }
 
 void watchface_prev(void) {
     current_style = (WatchfaceStyle)((current_style + WF_COUNT - 1) % WF_COUNT);
+    watchface_save_style();
     rebuild_face();
 }
 
-WatchfaceStyle watchface_get_style(void) { return current_style; }
+WatchfaceStyle watchface_get_style(void) {
+    watchface_load_style();
+    return current_style;
+}
 
 void watchface_set_time(uint8_t hour, uint8_t min) {
     c_hour = hour; c_min = min;

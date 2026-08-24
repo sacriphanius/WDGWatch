@@ -27,10 +27,12 @@ bool hid_svc_is_usb_connected(void);
 const char* hid_svc_get_name(void);
 
 void hid_svc_set_layout(KeyboardLayoutId layout);
+bool hid_svc_set_layout_by_name(const char *name);
 KeyboardLayoutId hid_svc_get_layout(void);
 const char* hid_svc_get_layout_name(KeyboardLayoutId layout);
 
 void hid_svc_run_script(const char *sd_path, bool ble);
+void hid_svc_run_instant(const char *script_content, bool ble);
 bool hid_svc_is_running_script(void);
 void hid_svc_abort_script(void);
 
