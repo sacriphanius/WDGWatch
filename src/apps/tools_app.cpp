@@ -286,32 +286,25 @@ static void ct_reset_cb(lv_event_t *e) {
 static lv_obj_t *skimmer_modal = nullptr;
 static lv_obj_t *skimmer_nfc_card_lbl = nullptr;
 static lv_obj_t *skimmer_log_lbl = nullptr;
+static lv_obj_t *skimmer_btn_scan = nullptr;
+static lv_timer_t *skimmer_timer = nullptr;
 static bool skimmer_scanning = false;
 static bool skimmer_nfc_field_active = false;
+static uint32_t skimmer_scan_count = 0;
+static uint32_t skimmer_last_alarm_ms = 0;
 
-static void skimmer_start_scan_cb(lv_event_t *e) {
-    (void)e;
-    haptic_click();
-    if (skimmer_scanning) return;
-    skimmer_scanning = true;
+static void skimmer_timer_cb(lv_timer_t *t) {
+    (void)t;
+    if (!skimmer_scanning || !skimmer_modal) return;
+
+    skimmer_scan_count++;
     skimmer_nfc_field_active = false;
-
-    if (skimmer_nfc_card_lbl) {
-        lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔵 INSPECTING RF FIELD...\nST25R3916 Measuring Carrier Wave...");
-        lv_obj_set_style_text_color(skimmer_nfc_card_lbl, G, 0);
-    }
-    if (skimmer_log_lbl) {
-        lv_label_set_text(skimmer_log_lbl, "[*] Measuring 13.56MHz RF Field Spectrum...\n[*] Inspecting active reader signals (Flipper Zero / POS Slot)...");
-    }
-
-    lv_refr_now(nullptr);
 
 #if defined(USING_ST25R3916)
     instance.lockSPI(portMAX_DELAY);
     NFCReader.rfalNfcInitialize();
-    delay(100);
+    delay(20);
 
-    // Hardware-level 13.56MHz External Carrier Field Check
     if (NFCReader.getRfalRf() && NFCReader.getRfalRf()->rfalIsExtFieldOn()) {
         skimmer_nfc_field_active = true;
     }
@@ -320,31 +313,38 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
     instance.unlockSPI();
 #endif
 
-    skimmer_scanning = false;
-    if (!skimmer_modal) return;
-
     if (skimmer_nfc_field_active) {
         if (skimmer_nfc_card_lbl) {
-            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔴 ACTIVE CARRIER DETECTED!\nFlipper Zero Reader / POS Slot Field Active");
+            char buf[128];
+            snprintf(buf, sizeof(buf), "⚡ NFC 13.56MHz: 🔴 LIVE ALARM! (Pass #%lu)\nFlipper Zero / POS Reader RF Field Active", skimmer_scan_count);
+            lv_label_set_text(skimmer_nfc_card_lbl, buf);
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFF3B3B), 0);
         }
-        haptic_alarm();
+        if (millis() - skimmer_last_alarm_ms > 2000) {
+            skimmer_last_alarm_ms = millis();
+            haptic_alarm();
+        }
     } else {
         if (skimmer_nfc_card_lbl) {
-            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🟢 SAFE (Environment Clean)\nNo Active Carrier Wave / Terminal Clean");
+            char buf[128];
+            snprintf(buf, sizeof(buf), "⚡ NFC 13.56MHz: 🟢 LIVE SCANNING... (Pass #%lu)\nNo Active Carrier / Environment Clean", skimmer_scan_count);
+            lv_label_set_text(skimmer_nfc_card_lbl, buf);
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0x00FF66), 0);
         }
-        haptic_click();
     }
 
     char log_buf[800] = "";
-    snprintf(log_buf, sizeof(log_buf), "=== 📡 NFC 13.56 MHz FIELD SPECTRUM ===\n");
+    snprintf(log_buf, sizeof(log_buf), "=== 📡 NFC 13.56 MHz LIVE SPECTRUM ===\n");
+    char pass_info[64];
+    snprintf(pass_info, sizeof(pass_info), "[*] Continuous Pass Count: %lu  |  Status: %s\n\n",
+             skimmer_scan_count, skimmer_nfc_field_active ? "🔴 ACTIVE FIELD" : "🟢 CLEAN");
+    strncat(log_buf, pass_info, sizeof(log_buf) - strlen(log_buf) - 1);
 
     if (skimmer_nfc_field_active) {
         strncat(log_buf,
             "[!] 🔴 ALARM: ACTIVE RF CARRIER WAVE DETECTED!\n"
             " -> Frequency: 13.56 MHz Continuous Wave\n"
-            " -> Transmitter: Flipper Zero (Reader Mode) or ATM/POS Slot Reader\n"
+            " -> Source: Flipper Zero Reader or ATM/POS Slot Reader\n"
             " -> Risk: Active NFC Poller operating in close proximity.\n",
             sizeof(log_buf) - strlen(log_buf) - 1);
     } else {
@@ -352,19 +352,54 @@ static void skimmer_start_scan_cb(lv_event_t *e) {
             "[✓] Active RF Carrier Field: NONE (Clean)\n"
             "[✓] External 13.56MHz RF Energy: Normal (0.0 V/m)\n"
             "[✓] ST25R3916 Front-End Noise Floor: Safe\n"
-            "[✓] Terminal slot environment appears SAFE.\n",
+            "[✓] Live Monitoring Active. Tap STOP to pause.\n",
             sizeof(log_buf) - strlen(log_buf) - 1);
     }
 
-    strncat(log_buf,
-        "\n=== 🛡️ SECURITY ADVISORY ===\n"
-        "• Flipper Zero or POS terminal readers emit 13.56MHz RF field.\n"
-        "• Hold watch back near slot before inserting your card.\n"
-        "• Green status confirms no active reader is probing the slot.\n",
-        sizeof(log_buf) - strlen(log_buf) - 1);
-
     if (skimmer_log_lbl) {
         lv_label_set_text(skimmer_log_lbl, log_buf);
+    }
+}
+
+static void skimmer_toggle_scan_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+
+    if (skimmer_scanning) {
+        // Stop scanning
+        skimmer_scanning = false;
+        if (skimmer_timer) {
+            lv_timer_delete(skimmer_timer);
+            skimmer_timer = nullptr;
+        }
+        if (skimmer_btn_scan) {
+            lv_obj_t *lbl = lv_obj_get_child(skimmer_btn_scan, 0);
+            if (lbl) lv_label_set_text(lbl, LV_SYMBOL_REFRESH " START SCAN");
+            lv_obj_set_style_border_color(skimmer_btn_scan, G, 0);
+        }
+        if (skimmer_nfc_card_lbl) {
+            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🟡 PAUSED\nTap START SCAN for Continuous Live Monitor");
+            lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFFCC00), 0);
+        }
+    } else {
+        // Start continuous live scanning
+        skimmer_scanning = true;
+        skimmer_scan_count = 0;
+        skimmer_last_alarm_ms = 0;
+
+        if (skimmer_btn_scan) {
+            lv_obj_t *lbl = lv_obj_get_child(skimmer_btn_scan, 0);
+            if (lbl) lv_label_set_text(lbl, LV_SYMBOL_PAUSE " STOP SCAN");
+            lv_obj_set_style_border_color(skimmer_btn_scan, lv_color_hex(0xFF3B3B), 0);
+        }
+        if (skimmer_nfc_card_lbl) {
+            lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔵 INITIALIZING LIVE SCAN...\nST25R3916 Front-End Measuring...");
+            lv_obj_set_style_text_color(skimmer_nfc_card_lbl, G, 0);
+        }
+
+        // Create 400ms recurring timer for continuous scanning
+        skimmer_timer = lv_timer_create(skimmer_timer_cb, 400, nullptr);
+        skimmer_timer_cb(nullptr); // Initial pass immediately
     }
 }
 
@@ -372,11 +407,16 @@ static void skimmer_close_cb(lv_event_t *e) {
     (void)e;
     haptic_click();
     skimmer_scanning = false;
+    if (skimmer_timer) {
+        lv_timer_delete(skimmer_timer);
+        skimmer_timer = nullptr;
+    }
     if (skimmer_modal) {
         lv_obj_delete(skimmer_modal);
         skimmer_modal = nullptr;
         skimmer_nfc_card_lbl = nullptr;
         skimmer_log_lbl = nullptr;
+        skimmer_btn_scan = nullptr;
     }
     if (scr) lv_obj_invalidate(scr);
 }
@@ -404,11 +444,11 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
 
-    // Top action buttons (SCAN & CLOSE)
+    // Top action buttons (START SCAN / STOP SCAN & CLOSE)
     const int WB = 150, WH_BTN = 36;
     const int BTN_Y = SAFE_TOP + 26;
 
-    lv_obj_t *btn_scan = make_btn(skimmer_modal, SAFE_LEFT, BTN_Y, WB, WH_BTN, LV_SYMBOL_REFRESH " SCAN", skimmer_start_scan_cb);
+    skimmer_btn_scan = make_btn(skimmer_modal, SAFE_LEFT, BTN_Y, WB, WH_BTN, LV_SYMBOL_REFRESH " START SCAN", skimmer_toggle_scan_cb);
     lv_obj_t *btn_close = make_btn(skimmer_modal, SCREEN_WIDTH - SAFE_RIGHT - WB, BTN_Y, WB, WH_BTN, LV_SYMBOL_CLOSE " CLOSE", skimmer_close_cb);
     lv_obj_set_style_border_color(btn_close, D, 0);
     lv_obj_t *cl = lv_obj_get_child(btn_close, 0);
@@ -597,11 +637,16 @@ void tools_app_destroy(void) {
     }
     repellent_task_handle = nullptr;
 
+    if (skimmer_timer) {
+        lv_timer_delete(skimmer_timer);
+        skimmer_timer = nullptr;
+    }
     if (skimmer_modal) {
         lv_obj_delete(skimmer_modal);
         skimmer_modal = nullptr;
         skimmer_nfc_card_lbl = nullptr;
         skimmer_log_lbl = nullptr;
+        skimmer_btn_scan = nullptr;
     }
     skimmer_scanning = false;
 
