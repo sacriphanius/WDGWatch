@@ -12,6 +12,7 @@
 #include "../hal/sound_settings.h"
 #include "../hal/anti_thief_service.h"
 #include "app_common.h"
+#include "../ui/wars_sync_modal.h"
 
 static lv_obj_t *scr = nullptr;
 
@@ -615,9 +616,18 @@ void tools_app_create(lv_obj_t *parent) {
     }
 
     y += 62;
-    lv_obj_t *skim_btn = make_btn(scr, 0, y, CW, 40, LV_SYMBOL_WARNING "  SKIMMER DETECTOR", skimmer_detector_cb);
+    int bw_half = CW / 2 - 4;
+    lv_obj_t *skim_btn = make_btn(scr, 0, y, bw_half, 40, LV_SYMBOL_WARNING " SKIMMER", skimmer_detector_cb);
     lv_obj_t *skim_btn_lbl = lv_obj_get_child(skim_btn, 0);
-    if (skim_btn_lbl) lv_obj_set_style_text_font(skim_btn_lbl, &lv_font_montserrat_14, 0);
+    if (skim_btn_lbl) lv_obj_set_style_text_font(skim_btn_lbl, &lv_font_montserrat_12, 0);
+
+    lv_obj_t *wars_btn = make_btn(scr, bw_half + 8, y, bw_half, 40, LV_SYMBOL_WIFI " WARS SYNC", [](lv_event_t *e) {
+        (void)e;
+        haptic_click();
+        wars_sync_open_modal();
+    });
+    lv_obj_t *wars_btn_lbl = lv_obj_get_child(wars_btn, 0);
+    if (wars_btn_lbl) lv_obj_set_style_text_font(wars_btn_lbl, &lv_font_montserrat_12, 0);
 
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);

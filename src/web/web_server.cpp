@@ -707,6 +707,9 @@ void web_server_init(void) {
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 
+    WiFi.disconnect(true, true);
+    delay(100);
+
     WiFi.mode(WIFI_AP);
     IPAddress defaultIP(192, 168, 4, 1);
     WiFi.softAPConfig(defaultIP, defaultIP, IPAddress(255, 255, 255, 0));
@@ -721,15 +724,17 @@ void web_server_init(void) {
     snprintf(ap_ip, sizeof(ap_ip), "%s", ip.toString().c_str());
     Serial.printf("[WEB] AP started: SCR Terminal, IP: %s\n", ap_ip);
 
-    static bool server_initialized = false;
-    if (!server_initialized) {
+    static bool routes_setup = false;
+    if (!routes_setup) {
         ws.onEvent(onWsEvent);
         server.addHandler(&ws);
         setup_routes();
-        server.begin();
-        server_initialized = true;
-        Serial.println("[WEB] AsyncWebServer initialized & started");
+        routes_setup = true;
     }
+
+    server.end();
+    server.begin();
+    Serial.println("[WEB] AsyncWebServer bound & started");
 
     active = true;
     Serial.printf("[MEM] After starting - Free internal heap: %u bytes, DMA heap: %u bytes\n",
@@ -935,9 +940,11 @@ void web_server_stop(void) {
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                   heap_caps_get_free_size(MALLOC_CAP_DMA));
 
+    server.end();
     ws.closeAll();
     vTaskDelay(pdMS_TO_TICKS(100));
     WiFi.softAPdisconnect(true);
+    WiFi.disconnect(true, true);
     vTaskDelay(pdMS_TO_TICKS(100));
 
     if (recon_is_bitgotchi_active()) {

@@ -17,6 +17,7 @@
 #include "../web/web_server.h"
 #include "time_sync.h"
 #include "haptic.h"
+#include "wars_sync_service.h"
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 
@@ -2795,6 +2796,7 @@ static void fetch_adsb_route(const char* flight) {
 
     HTTPClient http;
     http.begin("http://api.adsb.lol/api/0/routeset");
+    http.setUserAgent("WDGWatch-Scanner/1.0 (sacriphanius@github)");
     http.addHeader("Content-Type", "application/json");
     http.setTimeout(4000);
     int httpCode = http.POST(requestBody);
@@ -2877,6 +2879,7 @@ static void poll_adsb_track(void) {
     char url[128];
     snprintf(url, sizeof(url), "http://api.adsb.lol/v2/closest/%.6f/%.6f/50", adsb_target_lat, adsb_target_lon);
     http.begin(url);
+    http.setUserAgent("WDGWatch-Scanner/1.0 (sacriphanius@github)");
     http.setTimeout(4000);
     int httpCode = http.GET();
     if (httpCode == HTTP_CODE_OK) {
@@ -2960,6 +2963,10 @@ static void poll_adsb_track(void) {
                         haptic_success();
                     }
                 }
+
+                String hex_str = ac_obj["hex"] | ac_obj["icao"] | "";
+                if (hex_str.length() == 0) hex_str = ac.flight;
+                wars_sync_log_aircraft(hex_str.c_str(), ac.flight, ac_lat, ac_lon, ac.alt_baro, (int)ac.gs, (int)ac.true_heading);
 
                 count++;
             }

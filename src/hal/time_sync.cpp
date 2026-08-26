@@ -289,11 +289,13 @@ void time_sync_init(const WiFiNetwork *nets, int count) {
     instance.rtc.hwClockRead();
 }
 
+#include "../ui/wars_sync_modal.h"
+
 static bool is_wifi_busy(void) {
     if (app_manager_current() == APP_WIFI || app_manager_current() == APP_RECON || app_manager_current() == APP_CSI_RADAR) {
         return true;
     }
-    if (web_server_is_active()) {
+    if (web_server_is_active() || wars_sync_is_active()) {
         return true;
     }
     if (recon_is_scanning() || recon_is_deauthing() || recon_is_sniffing() ||
