@@ -33,10 +33,6 @@ static String map_auth(const String& raw_auth) {
     return "OPEN";
 }
 
-// ---------------------------------------------------------------------
-// HMAC-SHA256 & Base64 Payload Signing for wdgwars.pl
-// ---------------------------------------------------------------------
-
 static String calc_base64(const String& input) {
     size_t out_len = 0;
     mbedtls_base64_encode(nullptr, 0, &out_len, (const unsigned char*)input.c_str(), input.length());
@@ -190,9 +186,8 @@ bool wars_sync_connect_wifi(const char* ssid, const char* pass, int timeout_sec)
         delay(150);
     }
 
-    // 0. Stop all background RF/RECON scans to free internal DRAM for MbedTLS SSL
     recon_safe_stop_all();
-    Serial.printf("[WARS_SYNC] DRAM Free: %u bytes, Max alloc chunk: %u bytes\n", 
+    Serial.printf("[WARS_SYNC] DRAM Free: %u bytes, Max alloc chunk: %u bytes\n",
                   (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
 
     WiFi.disconnect(true, true);
@@ -221,7 +216,6 @@ bool wars_sync_connect_wifi(const char* ssid, const char* pass, int timeout_sec)
     char cfg_ssid[33] = "";
     char cfg_pass[64] = "";
 
-    // 1. Try SD Card config if available
     if ((!ssid || strlen(ssid) == 0) && wars_sync_read_wifi_config(cfg_ssid, sizeof(cfg_ssid), cfg_pass, sizeof(cfg_pass))) {
         ssid = cfg_ssid;
         pass = cfg_pass;
@@ -230,11 +224,10 @@ bool wars_sync_connect_wifi(const char* ssid, const char* pass, int timeout_sec)
     if (ssid && strlen(ssid) > 0) {
         WiFi.begin(ssid, pass);
     } else {
-        // 2. Search saved networks from watch time_sync / NVS
+
         time_sync_load_networks();
         int saved_cnt = time_sync_get_saved_network_count();
 
-        // Quick check if last auto-connect succeeds
         WiFi.begin();
         uint32_t q_start = millis();
         while ((WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) && (millis() - q_start < 4000)) {
@@ -286,10 +279,6 @@ void wars_sync_disconnect_wifi(void) {
     WiFi.disconnect(false);
     WiFi.mode(WIFI_OFF);
 }
-
-// ---------------------------------------------------------------------
-// Universal Deduplicated SD Card Logging (/wdgwars/*.csv)
-// ---------------------------------------------------------------------
 
 void wars_sync_log_wifi(const char* bssid, const char* ssid, const char* auth, int channel, int rssi) {
     if (SD.cardType() == CARD_NONE || !bssid || strlen(bssid) == 0) return;
@@ -462,7 +451,7 @@ void wars_sync_log_aircraft(const char* icao, const char* callsign, double lat, 
 }
 
 void wars_sync_log_all_recon(void) {
-    // Flush active Wi-Fi scan results
+
     int w_cnt = recon_wifi_count();
     for (int i = 0; i < w_cnt; i++) {
         const ReconWiFi* w = recon_get_wifi(i);
@@ -471,7 +460,6 @@ void wars_sync_log_all_recon(void) {
         }
     }
 
-    // Flush active BLE & Mesh scan results
     int b_cnt = recon_ble_count();
     for (int i = 0; i < b_cnt; i++) {
         const BleDevice* b = recon_get_ble(i);
@@ -486,7 +474,6 @@ void wars_sync_log_all_recon(void) {
     }
 }
 
-// Reset/wipe SD logs after successful upload to keep SD card clean
 void wars_sync_reset_sd_logs(void) {
     if (SD.cardType() == CARD_NONE) return;
 
@@ -524,14 +511,12 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
         return stats;
     }
 
-    // 1. Flush active RECON scan memory to SD card CSV files with deduplication
     wars_sync_log_all_recon();
 
     if (status_cb) status_cb("Reading SD Card logs (/wdgwars/*.csv)...");
 
     String signed_payload = "";
 
-    // Scope block to free JsonDocument and std::set heap memory before starting SSL network connection
     {
         JsonDocument inner_doc;
         JsonArray nets = inner_doc["networks"].to<JsonArray>();
@@ -543,7 +528,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
         std::set<String> ble_set;
         std::set<String> mesh_set;
 
-        // Read /wdgwars/wardriving.csv
         if (SD.cardType() != CARD_NONE && SD.exists("/wdgwars/wardriving.csv")) {
             File f = SD.open("/wdgwars/wardriving.csv", FILE_READ);
             if (f) {
@@ -592,7 +576,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             }
         }
 
-        // Read /wdgwars/ble.csv
         if (SD.cardType() != CARD_NONE && SD.exists("/wdgwars/ble.csv")) {
             File f = SD.open("/wdgwars/ble.csv", FILE_READ);
             if (f) {
@@ -625,7 +608,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             }
         }
 
-        // Read /wdgwars/mesh.csv
         if (SD.cardType() != CARD_NONE && SD.exists("/wdgwars/mesh.csv")) {
             File f = SD.open("/wdgwars/mesh.csv", FILE_READ);
             if (f) {
@@ -661,7 +643,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             }
         }
 
-        // Read /wdgwars/aircraft.csv
         std::set<String> aircraft_set;
         if (SD.cardType() != CARD_NONE && SD.exists("/wdgwars/aircraft.csv")) {
             File f = SD.open("/wdgwars/aircraft.csv", FILE_READ);
@@ -746,7 +727,7 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
 
             serializeJson(outer_doc, signed_payload);
         }
-    } // Memory for inner_doc, outer_doc, and sets is FREED HERE!
+    }
 
     if (stats.wifi_count == 0 && stats.ble_count == 0 && stats.mesh_count == 0 && stats.aircraft_count == 0) {
         stats.success = false;
@@ -767,7 +748,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
     int httpCode = -1;
     String resp_payload = "";
 
-    // 1. Primary Attempt: HTTPS with WiFiClientSecure
     {
         WiFiClientSecure client;
         client.setInsecure();
@@ -782,7 +762,7 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             http.addHeader("X-API-Key", api_key);
             http.addHeader("X-Client-Name", "WDGWatch");
             http.addHeader("X-Device-Type", "WDGWatch");
-            http.addHeader("User-Agent", "WDGWatch/2.7.0 (T-Watch Ultra; ESP32-S3)");
+            http.addHeader("User-Agent", "WDGWatch/2.7.1 (T-Watch Ultra; ESP32-S3)");
 
             httpCode = http.POST(signed_payload);
             if (httpCode > 0) {
@@ -793,7 +773,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
         }
     }
 
-    // 2. Secondary Fallback: Plain HTTP if SSL memory allocation failed (-32512) or HTTPS failed
     if (!post_success) {
         if (status_cb) status_cb("Low SSL RAM, using HTTP fallback...");
         WiFiClient plain_client;
@@ -807,7 +786,7 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             http.addHeader("X-API-Key", api_key);
             http.addHeader("X-Client-Name", "WDGWatch");
             http.addHeader("X-Device-Type", "WDGWatch");
-            http.addHeader("User-Agent", "WDGWatch/2.7.0 (T-Watch Ultra; ESP32-S3)");
+            http.addHeader("User-Agent", "WDGWatch/2.7.1 (T-Watch Ultra; ESP32-S3)");
 
             httpCode = http.POST(signed_payload);
             if (httpCode > 0) {
@@ -827,7 +806,6 @@ WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg)) {
             stats.success = true;
             snprintf(stats.message, sizeof(stats.message), "Success: +%d imported, %d dupes", stats.imported, stats.duplicates);
 
-            // Successful upload -> Reset/clear SD logs to avoid duplication and bloat!
             wars_sync_reset_sd_logs();
             if (status_cb) status_cb("#00FF00 [OK] SD logs cleared & reset for new scans!#");
         } else {
@@ -858,7 +836,6 @@ WarsProfileData wars_sync_fetch_profile(void) {
     String resp_payload = "";
     bool get_success = false;
 
-    // 1. Primary Attempt: HTTPS
     {
         WiFiClientSecure client;
         client.setInsecure();
@@ -870,7 +847,7 @@ WarsProfileData wars_sync_fetch_profile(void) {
         if (http.begin(client, "https://wdgwars.pl/api/me")) {
             http.addHeader("Accept", "application/json");
             http.addHeader("X-API-Key", api_key);
-            http.addHeader("User-Agent", "WatchDogsGo/2.7.0 (T-Watch Ultra; ESP32-S3)");
+            http.addHeader("User-Agent", "WatchDogsGo/2.7.1 (T-Watch Ultra; ESP32-S3)");
 
             int httpCode = http.GET();
             if (httpCode == 200) {
@@ -881,7 +858,6 @@ WarsProfileData wars_sync_fetch_profile(void) {
         }
     }
 
-    // 2. Secondary Fallback: Plain HTTP if SSL memory failed
     if (!get_success) {
         WiFiClient plain_client;
         plain_client.setTimeout(15);
@@ -891,7 +867,7 @@ WarsProfileData wars_sync_fetch_profile(void) {
         if (http.begin(plain_client, "http://wdgwars.pl/api/me")) {
             http.addHeader("Accept", "application/json");
             http.addHeader("X-API-Key", api_key);
-            http.addHeader("User-Agent", "WatchDogsGo/2.7.0 (T-Watch Ultra; ESP32-S3)");
+            http.addHeader("User-Agent", "WatchDogsGo/2.7.1 (T-Watch Ultra; ESP32-S3)");
 
             int httpCode = http.GET();
             if (httpCode == 200) {

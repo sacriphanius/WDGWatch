@@ -367,7 +367,7 @@ static void skimmer_toggle_scan_cb(lv_event_t *e) {
     haptic_click();
 
     if (skimmer_scanning) {
-        // Stop scanning
+
         skimmer_scanning = false;
         if (skimmer_timer) {
             lv_timer_delete(skimmer_timer);
@@ -383,7 +383,7 @@ static void skimmer_toggle_scan_cb(lv_event_t *e) {
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFFCC00), 0);
         }
     } else {
-        // Start continuous live scanning
+
         skimmer_scanning = true;
         skimmer_scan_count = 0;
         skimmer_last_alarm_ms = 0;
@@ -398,9 +398,8 @@ static void skimmer_toggle_scan_cb(lv_event_t *e) {
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, G, 0);
         }
 
-        // Create 400ms recurring timer for continuous scanning
         skimmer_timer = lv_timer_create(skimmer_timer_cb, 400, nullptr);
-        skimmer_timer_cb(nullptr); // Initial pass immediately
+        skimmer_timer_cb(nullptr);
     }
 }
 
@@ -438,14 +437,12 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_scrollbar_mode(skimmer_modal, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(skimmer_modal, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Title
     lv_obj_t *title = lv_label_create(skimmer_modal);
     lv_label_set_text(title, "[ NFC SKIMMER DETECTOR ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, SAFE_TOP);
 
-    // Top action buttons (START SCAN / STOP SCAN & CLOSE)
     const int WB = 150, WH_BTN = 36;
     const int BTN_Y = SAFE_TOP + 26;
 
@@ -457,7 +454,6 @@ static void skimmer_detector_cb(lv_event_t *e) {
 
     const int CARD_W = SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT;
 
-    // NFC Status Hero Card
     const int CARD_Y = BTN_Y + WH_BTN + 8;
     lv_obj_t *card = lv_obj_create(skimmer_modal);
     lv_obj_set_size(card, CARD_W, 68);
@@ -475,7 +471,6 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(skimmer_nfc_card_lbl, &lv_font_montserrat_12, 0);
     lv_obj_align(skimmer_nfc_card_lbl, LV_ALIGN_LEFT_MID, 0, 0);
 
-    // Console Log Box (Detailed Logs - Expanded Height)
     const int LOG_Y = CARD_Y + 74;
     const int LOG_H = SCREEN_HEIGHT - LOG_Y - SAFE_BOTTOM - 4;
 

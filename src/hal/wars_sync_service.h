@@ -31,14 +31,12 @@ bool wars_sync_read_wifi_config(char* out_ssid, size_t ssid_len, char* out_pass,
 bool wars_sync_connect_wifi(const char* ssid, const char* pass, int timeout_sec = 12);
 void wars_sync_disconnect_wifi(void);
 
-// Universal SD logging functions with deduplication (/wdgwars/*.csv)
 void wars_sync_log_wifi(const char* bssid, const char* ssid, const char* auth, int channel, int rssi);
 void wars_sync_log_ble(const char* mac, const char* name, int rssi);
 void wars_sync_log_mesh(const char* node_id, const char* name, const char* node_type, int rssi);
 void wars_sync_log_aircraft(const char* icao, const char* callsign, double lat, double lon, int alt_ft, int speed_kt, int heading);
 void wars_sync_log_all_recon(void);
 
-// Reset/clear SD logs after successful upload
 void wars_sync_reset_sd_logs(void);
 
 WarsSyncStats wars_sync_upload_data(void (*status_cb)(const char* msg));

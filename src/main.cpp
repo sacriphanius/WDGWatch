@@ -47,7 +47,7 @@ void setup() {
     Serial.setTxTimeoutMs(0);
 #endif
     Serial.println("\n=================================");
-    Serial.println("  WDGWatch (PipBoy-3000) v2.7.0");
+    Serial.println("  WDGWatch (PipBoy-3000) v2.7.1");
     Serial.println("  T-Watch Ultra | ESP32-S3");
     Serial.println("=================================\n");
 

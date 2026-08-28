@@ -49,11 +49,10 @@ A Tamagotchi-style virtual pet living directly on your wrist:
     *   `CLEAN`: Sweeps up wire poop scraps (`~=`) that spawn when cleanliness drops below 50%. *(Available via Web UI)*
     *   `STATUS`: Prints real-time system logs to the scrollable green terminal console at the bottom. *(Status monitored via Web UI)*
 
-### 3. 📡 Tactical RF Jammer & Tesla Port
+### 3. 📡 Tactical RF Jammer
 Leverages the onboard SX1262 transceiver to provide RF security research tools:
 *   **Locked Preset Timers:** The RF Jammer cannot be launched without first selecting a duration preset (`10s`, `20s`, `30s`, `1m`, `3m`, or `5m`) **(Web UI)**.
 *   **Dynamic Countdown:** When active, the screen locks onto a glowing red warning status displaying a real-time countdown timer.
-*   **Tesla Port:** Sends a single-pass RF burst signal mapped to common automotive diagnostic frequencies for authorized testing **(Web UI)**.
 
 ### 4. 🛜 WiFi Recon, BLE Hunting, Target Sorting & Timezone Management
 *   **WiFi Sniffing & Deauth:** Scans 2.4GHz channels, lists active BSSIDs, displays RSSI, and allows targeting individual APs for authorized deauthentication or broad blackout tests **(Web UI)**.
@@ -84,6 +83,7 @@ The device utilizes the onboard SX1262 transceiver to interface with multiple de
 *   **NFC Tag Writer (NTAG213 / 215 / 216 / Ultralight):** Writes compiled NDEF payloads (vCard Contact Cards, Web URLs, WiFi, Phone, SMS, Plain Text) directly to physical blank NFC stickers and cards via `0xA2` page-by-page writing commands with real-time UI progress.
 *   **Mifare Classic Dictionary Attack:** Attempts to crack and dump Mifare Classic sector data using a combination of default system keys and custom keys loaded from the SD card.
 *   **EMV Contactless Reader:** Reads contactless credit/debit cards using raw APDU transceive sequences, extracting the PAN (masked card number), expiry date, card brand (Visa, Mastercard, Troy, etc.), and cardholder name.
+*   **Live NFC Spectrum Monitor & Skimmer Detector:** Continuous 400ms interval LVGL timer for real-time RF field surveillance, dynamic scan counters, interactive START/STOP toggle workflow, and visual field intensity indicators for active skimmer threat hunting.
 *   **Stabilized RFAL Layer:** Features synchronized RFAL state discovery cycles and increased LDO/crystal oscillators startup delays (50ms) for maximum hardware stability.
 
 ### 7. ⌨️ HID Controller (BadUSB, BadBLE, Air Mouse)
@@ -190,7 +190,7 @@ The SCR-Bit virtual pet evolves into an autonomous cyber-recon agent via the **P
 *   **NFC Transceiver:**
     *   `nfc scan` / `nfc stop` / `nfc save` / `nfc list` / `nfc emulate` / `nfc delete <idx>`
 *   **RF Sub-GHz:**
-    *   `rf jam <freq_hz> [seconds]` / `rf stop` / `rf status` / `tesla`
+    *   `rf jam <freq_hz> [seconds]` / `rf stop` / `rf status`
 *   **SD File System:**
     *   `ls` / `cd <dir>` / `mkdir <name>` / `rm <path>` / `mv <src> <dst>` / `cp <src> <dst>`
     *   `cat <file>` / `write <file> <text>` / `nano <file>` / `upload` / `download`
@@ -273,6 +273,12 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 *   **NFC Deep-Link (QR → NFC Emulation):** Tapping the **NFC** button on the QR view instantly injects the current QR payload as a live NDEF tag via `nfc_svc_add_ndef_tag` and deep-links directly into the NFC Emulation screen — enabling rapid contactless sharing of any QR content without additional configuration.
 *   **Theme-Aware Rendering:** QR module colors dynamically follow the active Pip-Boy theme (dark/light cell colors match the global color palette).
 
+### 23. 🌐 WatchDogs Go (WDGWars) Cloud Sync — Ecosystem Cloud Connectivity
+Seamlessly connect your SCR Terminal to the **WatchDogs Go (WDGWars) Cloud Infrastructure**:
+*   **Automated Cloud Telemetry & Recon Sync:** Upload discovered WiFi networks, wardriving GPS logs, BLE tracker logs, captured ADS-B aircraft data, and cyber operative stats directly to the global WDGWars profile API (`api.watchdogsgo.com`).
+*   **Interactive On-Device Progress Modal:** Dedicated synchronization popup providing real-time "Uploading CSV...", "Syncing Profile..." terminal logs, progress bars, and an immediate visual refresh of operative stats on the watch screen.
+*   **API & Command Suite:** Trigger instant cloud sync via touch UI modal, Web CLI (`wars_sync`), or Nordic UART BLE JSON API (`wars_sync`).
+
 ---
 
 ## 📊 Feature Matrix (English)
@@ -292,17 +298,18 @@ A fully integrated on-device QR code generator with Pip-Boy aesthetics and NFC d
 | 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
 | 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | `evil_twin` | Basic AP |
 | 🏷️ **NFC Scan (ISO-14443A/NDEF)** | 🟢 Yes | 🟢 Yes | `nfc_scan` | Stable |
+| 📡 **Live NFC Carrier Field Monitor** | 🟢 Yes | 🔴 No | — | ⚡ 400ms Timer |
 | 🏷️ **NFC Tag Writer (NTAG21x)** | 🟢 Yes | 🔴 No | `nfc_write` | Block-by-Block |
 | 🔑 **Mifare Classic Dict Attack** | 🟢 Yes | 🔴 No | — | Stable |
 | 💳 **EMV Contactless Card Reader** | 🟢 Yes | 🔴 No | — | Stable |
 | 🌌 **LoRa MeshCore Node ("SCRW")** | 🟢 Yes | 🟢 Yes | `lora_send` | 869.618 MHz |
+| 🌐 **WDGWars Cloud Sync (WatchDogs Go)** | 🟢 Yes | 🟢 Yes | `wars_sync` | 🚀 Live Cloud API |
 | 🛜 **Meshtastic Chat (LongFast)** | 🟢 Yes | 🟢 Yes | — | 869.525 MHz |
 | 📟 **POCSAG Pager (FSK)** | 🟢 Yes | 🟢 Yes | — | RIC Code Input |
 | 📻 **Bruce Chat (FSK)** | 🟢 Yes | 🟢 Yes | — | 433/868/915 MHz |
 | 🔐 **LoRa Ed25519 Adverts** | 🟢 Auto | 🔴 No | — | Cryptographic |
 | 👾 **SCR-Bit Virtual Pet** | 🟢 Yes | 🟢 Yes | `pet_status` | 0% Battery Idle |
 | 📻 **SX1262 Jammer + Countdown** | 🟢 Yes | 🟢 Yes | `rf_status` | Timer-Locked |
-| ⚡ **Tesla Port RF Signal** | 🟢 Yes | 🟢 Yes | `rf_tesla_send` | 1-Pass Burst |
 | ⌨️ **BadUSB/BadBLE Keyboard** | 🟢 Yes | 🟢 Yes | `hid_status` | SCR-Keyboard |
 | 🔒 **Retro Boot Sequence** | 🟢 Yes | 🔴 No | — | Gesture Locked |
 | 🕰️ **Dynamic Timezone & NTP Sync** | 🟢 Yes | 🔴 No | — | PCF8563 RTC Sync |
@@ -373,7 +380,7 @@ its own bootloader and partition table and boots the app from an OTA slot.
 
 Notes:
 * The version string (`FW_VERSION` in `src/config.h`, the single source of
-  truth) is tagged `-m5launcher` in this build, e.g. `v2.7.0-m5launcher`.
+  truth) is tagged `-m5launcher` in this build, e.g. `v2.7.1-m5launcher`.
 * This build skips LilyGoLib's internal FATFS init (`NO_INIT_FATFS`) so it boots
   reliably regardless of M5Launcher's flash layout. User data still uses the
   physical **microSD** card. If your workflow relies on an on-flash FAT data
@@ -414,9 +421,8 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 ### 3. 📻 Sub-GHz RF Commands
 *   **Start Jammer (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000, "duration":10}}` (freq in Hz, optional duration in seconds)
 *   **Stop Jammer (`rf_jammer_stop`):** `{"cmd":"rf_jammer_stop"}`
-*   **Tesla Signal (`rf_tesla_send`):** `{"cmd":"rf_tesla_send"}`
 *   **RF Status (`rf_status`):** `{"cmd":"rf_status"}`
-    *   *Response:* `{"type":"rf_status","active":false,"freq":433920000,"tesla_sending":false}`
+    *   *Response:* `{"type":"rf_status","active":false,"freq":433920000}`
 
 ### 4. ⌨️ BLE & USB HID Keyboard Commands
 *   **Start HID (`hid_start`):** `{"cmd":"hid_start"}`
@@ -479,6 +485,7 @@ Both BLE Nordic UART and HTTP `POST /api/cmd` accept single-line, `\n` (newline 
 *   **Custom Beacon Spam (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
 *   **Start ADS-B Flight Tracking (`recon_adsb_start`):** `{"cmd":"recon_adsb_start", "params":{"lat":41.015, "lon":28.979, "name":"Istanbul"}}` (lat/lon coordinates and label)
 *   **Get ADS-B Status & Flights (`recon_adsb_status`):** `{"cmd":"recon_adsb_status"}`
+*   **WDGWars Cloud Sync (`wars_sync`):** `{"cmd":"wars_sync", "params":{"key":"API_KEY"}}`
 
 ### 8. 📁 Remote SD Card File Management Commands
 *   **List SD Directory (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`
@@ -557,11 +564,10 @@ Bileğinizde yaşayan retro piksel tarza sahip bir sanal robot:
     *   `CLEAN`: Temizlik %50'nin altına düştüğünde yerde biriken kablo dışkılarını (`~=`) temizler. *(Web arayüzünden kontrol edilebilir)*
     *   `STATUS`: Alt kısımdaki kaydırılabilir terminal ekranına detaylı sistem durum loglarını yazdırır. *(Web arayüzünden anlık izlenebilir)*
 
-### 3. 📡 Taktiksel RF Jammer & Tesla Sinyali
+### 3. 📡 Taktiksel RF Jammer
 SX1262 alıcı-vericisini kullanarak güvenlik araştırması araçları sunar:
 *   **Süre Sınırı Güvenliği:** Bir çalışma süresi (`10sn`, `20sn`, `30sn`, `1dk`, `3dk`, `5dk`) seçilmeden Jammer başlatılamaz **(Web Arayüzü)**.
 *   **Geri Sayım Ekranı:** Jammer aktifleştiğinde ekran kırmızı renkli uyarı moduna geçer ve canlı bir geri sayım sayacı gösterir. Süre bitince otomatik olarak durur.
-*   **Tesla Port:** Yetkili araç testleri için yaygın otomotiv teşhis frekanslarında tek geçişli bir RF Tesla sinyal patlaması gönderir **(Web Arayüzü)**.
 
 ### 4. 🛜 WiFi Keşif, BLE Algılama, Hedef Sıralama ve Zaman Dilimi Yönetimi
 *   **WiFi Tarama & Deauth:** 2.4GHz kanallarını tarar, BSSID ve RSSI değerlerini listeler. Yetkili deauth veya genel sinyal karartma (blackout) testleri için hedef seçimini sağlar **(Web Arayüzü)**.
@@ -592,6 +598,7 @@ Cihaz, dahili SX1262 alıcı-vericisini kullanarak çeşitli merkeziyetsiz telsi
 *   **NFC Fiziksel Karta Yazma (NTAG213 / 215 / 216 / Ultralight):** Oluşturulan veya kaydedilen NDEF verilerini (Kişi Kartı vCard, Web Bağlantısı, WiFi, SMS, Telefon vb.) `0xA2` yazma komutlarıyla boş fiziksel NFC etiketlerine ve kartlarına sayfa sayfa (blok blok) yazar.
 *   **Mifare Classic Şifre Kırma (Dict Attack):** Varsayılan fabrika şifreleri ve SD karttan yüklenen özel anahtarlar ile Mifare Classic kartların sektör şifrelerini kırmayı ve veriyi dump etmeyi dener.
 *   **EMV Temassız Kart Okuyucu:** Ham APDU zincirlerini kullanarak temassız kredi/banka kartlarını tarar; kart numarasını (maskeli), son kullanma tarihini, kart markasını (Visa, Mastercard, Troy vb.) ve kart sahibi ismini ekrana getirir.
+*   **Canlı NFC Taşıyıcı Spektrum İzleyici & Skimmer Dedektörü:** 400ms LVGL zamanlayıcı ile sürekli RF alan taraması, canlı tarama sayacı, görsel alan şiddeti göstergesi ve aktif tehdit avı için dinamik BAŞLAT/DURDUR toggle mekanizması.
 *   **Kararlı RFAL Katmanı:** Maksimum donanımsal kararlılık için optimize edilmiş RFAL durum makineleri ve 50ms LDO/osilatör güç kararlılık gecikmeleri ile kesintisiz tarama döngüleri.
 
 ### 7. ⌨️ HID Denetleyici (BadUSB, BadBLE, Air Mouse)
@@ -697,7 +704,7 @@ SCR-Bit sanal peti, **Politician** pasif yakalama motoru sayesinde otonom bir si
 *   **NFC İşlemleri:**
     *   `nfc scan` / `nfc stop` / `nfc save` / `nfc list` / `nfc emulate` / `nfc delete <idx>`
 *   **RF Sub-GHz:**
-    *   `rf jam <frekans_hz> [süre]` / `rf stop` / `rf status` / `tesla`
+    *   `rf jam <frekans_hz> [süre]` / `rf stop` / `rf status`
 *   **SD Dosya Sistemi:**
     *   `ls` / `cd <klasör>` / `mkdir <ad>` / `rm <yol>` / `mv <kaynak> <hedef>` / `cp <kaynak> <hedef>`
     *   `cat <dosya>` / `write <dosya> <metin>` / `nano <dosya>` / `upload` / `download`
@@ -780,6 +787,12 @@ Pip-Boy estetiğine sahip, NFC derin bağlantı (deep-link) özellikli entegre Q
 *   **NFC Derin Bağlantı (QR → NFC Emülasyon):** QR görünümündeki **NFC** butonuna basıldığında, mevcut QR içeriği `nfc_svc_add_ndef_tag` aracılığıyla canlı bir NDEF etiketi olarak anında enjekte edilir ve doğrudan NFC Emülasyon ekranına yönlendirilir; böylece herhangi bir QR içeriği ek yapılandırma gerektirmeksizin temassız olarak paylaşılabilir.
 *   **Temaya Uyumlu Görünüm:** QR modül renkleri aktif Pip-Boy temasını dinamik olarak yansıtır (koyu/açık hücre renkleri genel renk paletine uyum sağlar).
 
+### 23. 🌐 WatchDogs Go (WDGWars) Bulut Senkronizasyonu — Küresel Ekosistem Bağlantısı!
+SCR Terminal'inizi **WatchDogs Go (WDGWars) Bulut Altyapısı** ile tam senkronize edin:
+*   **Otonom Bulut Telemetrisi & Keşif Senkronizasyonu:** Saatinizle yakaladığınız tüm Wi-Fi ağlarını, wardriving GPS rotalarını, BLE takip verilerini, ADS-B uçak gözetleme kayıtlarını ve siber operatör başarımlarını doğrudan küresel WDGWars sunucularına (`api.watchdogsgo.com`) aktarın!
+*   **Etkileşimli Ekran Modalı & Canlı İlerleme:** Özel senkronizasyon penceresi sayesinde "CSV Yükleniyor...", "Profil Eşitleniyor..." gibi canlı konsol bildirimleri, süreç çubuğu ve senkronizasyon tamamlandığında saatin ekranındaki istatistiklerin anında yenilenmesi!
+*   **API & Komut Desteği:** Dokunmatik ekran modalı, Web CLI (`wars_sync`) veya BLE JSON komut seti (`wars_sync`) üzerinden tek tıkla bulut eşitlemesini başlatın!
+
 ---
 
 ## 📊 Özellik Tablosu (Türkçe)
@@ -799,17 +812,18 @@ Pip-Boy estetiğine sahip, NFC derin bağlantı (deep-link) özellikli entegre Q
 | 🛜 **SSID Beacon Spoofer** | 🟢 Evet | 🔴 Hayır | — | 15 SSID'ye Kadar |
 | 😈 **Evil Twin AP Oluşturucu** | 🟢 Evet | 🟢 Evet | `evil_twin` | Temel AP |
 | 🏷️ **NFC Tarama (ISO-14443A/NDEF)** | 🟢 Evet | 🟢 Evet | `nfc_scan` | Kararlı |
+| 📡 **Canlı NFC Spektrum İzleyici** | 🟢 Evet | 🔴 Hayır | — | ⚡ 400ms Sayaç |
 | 🏷️ **NFC Karta Yazma (NTAG21x)** | 🟢 Evet | 🔴 Hayır | `nfc_write` | Kararlı |
 | 🔑 **Mifare Classic Şifre Kırma** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
 | 💳 **EMV Temassız Kart Okuyucu** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
 | 🌌 **LoRa MeshCore Düğümü ("SCRW")** | 🟢 Evet | 🟢 Evet | `lora_send` | 869.618 MHz |
+| 🌐 **WDGWars Bulut Senkronizasyonu** | 🟢 Evet | 🟢 Evet | `wars_sync` | 🚀 Canlı Bulut API |
 | 🛜 **Meshtastic Sohbet (LongFast)** | 🟢 Evet | 🟢 Evet | — | 869.525 MHz |
 | 📟 **POCSAG Pager (FSK)** | 🟢 Evet | 🟢 Evet | — | RIC Kod Girişi |
 | 📻 **Bruce Sohbet (FSK)** | 🟢 Evet | 🟢 Evet | — | 433/868/915 MHz |
 | 🔐 **LoRa Ed25519 İmzalı Reklamlar** | 🟢 Oto | 🔴 Hayır | — | Kriptografik |
 | 👾 **SCR-Bit Sanal Pet** | 🟢 Evet | 🟢 Evet | `pet_status` | Sıfır Güç Tüketimi |
 | 📻 **SX1262 Jammer + Geri Sayım** | 🟢 Evet | 🟢 Evet | `rf_status` | Süre Kilitli |
-| ⚡ **Tesla Port RF Sinyali** | 🟢 Evet | 🟢 Evet | `rf_tesla_send` | Tek Geçişli Sinyal |
 | ⌨️ **BadUSB/BadBLE Klavye (HID)** | 🟢 Evet | 🟢 Evet | `hid_status` | SCR-Keyboard |
 | 🔒 **Retro Boot Ekranı** | 🟢 Evet | 🔴 Hayır | — | El Hareketi Kilitli |
 | 🕰️ **Dinamik Saat Dilimi ve NTP** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
@@ -895,9 +909,8 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 ### 3. 📻 Sub-GHz RF Komutları
 *   **Jammer Başlat (`rf_jammer_start`):** `{"cmd":"rf_jammer_start", "params":{"freq":433920000, "duration":10}}` (Hz cinsinden frekans, isteğe bağlı saniye cinsinden süre)
 *   **Jammer Durdur (`rf_jammer_stop`):** `{"cmd":"rf_jammer_stop"}`
-*   **Tesla Sinyali (`rf_tesla_send`):** `{"cmd":"rf_tesla_send"}`
 *   **RF Durumu (`rf_status`):** `{"cmd":"rf_status"}`
-    *   *Yanıt:* `{"type":"rf_status","active":false,"freq":433920000,"tesla_sending":false}`
+    *   *Yanıt:* `{"type":"rf_status","active":false,"freq":433920000}`
 
 ### 4. ⌨️ BLE & USB HID Klavye Komutları
 *   **Klavyeyi Aktifleştir (`hid_start`):** `{"cmd":"hid_start"}`
@@ -960,6 +973,7 @@ Hem BLE Nordic UART hem de HTTP `POST /api/cmd` istekleri tek satırlık, `\n` (
 *   **Özel Beacon Spam Yayını (`recon_beacon_spam`):** `{"cmd":"recon_beacon_spam", "params":{"ssids":["SSID1","SSID2"]}}`
 *   **ADS-B Uçuş Takibi Başlat (`recon_adsb_start`):** `{"cmd":"recon_adsb_start", "params":{"lat":41.015, "lon":28.979, "name":"Istanbul"}}` (enlem/boylam koordinatları ve konum ismi)
 *   **ADS-B Durum ve Uçuş Listesini Al (`recon_adsb_status`):** `{"cmd":"recon_adsb_status"}`
+*   **WDGWars Bulut Senkronizasyonu (`wars_sync`):** `{"cmd":"wars_sync", "params":{"key":"API_ANAHTARI"}}`
 
 ### 8. 📁 Uzaktan SD Kart Dosya Yönetimi Komutları
 *   **SD Klasör İçeriğini Listele (`sd_list`):** `{"cmd":"sd_list", "params":{"path":"/"}}`

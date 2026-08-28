@@ -123,14 +123,12 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_pad_all(wars_modal, 0, 0);
     lv_obj_clear_flag(wars_modal, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Header Title
     lv_obj_t *title = lv_label_create(wars_modal);
     lv_label_set_text(title, "[ WDGWARS SYNC ]");
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(title, SAFE_LEFT + 6, SAFE_TOP + 6);
 
-    // Close button (positioned cleanly on top right)
     lv_obj_t *btn_close = lv_button_create(wars_modal);
     lv_obj_set_size(btn_close, 70, 30);
     lv_obj_set_pos(btn_close, SCREEN_WIDTH - SAFE_RIGHT - 75, SAFE_TOP + 2);
@@ -144,7 +142,6 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_12, 0);
     lv_obj_center(cl);
 
-    // Action buttons: START SYNC & PROFILE
     int btn_y = SAFE_TOP + 38;
     int bw = (SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT - 8) / 2;
 
@@ -174,7 +171,6 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_text_font(plbl, &lv_font_montserrat_12, 0);
     lv_obj_center(plbl);
 
-    // Key Status Indicator
     int card_y = btn_y + 42;
     lbl_key_status = lv_label_create(wars_modal);
     if (wars_sync_has_key()) {
@@ -186,7 +182,6 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_text_font(lbl_key_status, &lv_font_montserrat_14, 0);
     lv_obj_set_pos(lbl_key_status, SAFE_LEFT + 2, card_y);
 
-    // Console Box at Bottom
     int log_y = card_y + 24;
     int log_h = SCREEN_HEIGHT - log_y - SAFE_BOTTOM - 6;
 

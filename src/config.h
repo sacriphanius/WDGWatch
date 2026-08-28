@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION          "2.7.0"
+#define FW_VERSION          "2.7.1"
 #ifdef M5LAUNCHER_BUILD
   #define FW_VARIANT        "-m5launcher"
 #else
