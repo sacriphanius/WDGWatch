@@ -19,6 +19,12 @@
 
 <div align="center">
 
+<a href="https://ko-fi.com/siberbaba" target="_blank">
+  <img src="kofi.jpg" alt="Support on Ko-fi" width="650" style="max-width:100%; border-radius: 8px;" />
+</a>
+
+<br/><br/>
+
 | 📟 DEDSEC // WEB FLASHER |
 | :---: |
 | **Flash or update WDGWatch firmware directly from your browser** |
@@ -533,6 +539,12 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 [![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
 
 <div align="center">
+
+<a href="https://ko-fi.com/siberbaba" target="_blank">
+  <img src="kofi.jpg" alt="Support on Ko-fi" width="650" style="max-width:100%; border-radius: 8px;" />
+</a>
+
+<br/><br/>
 
 | 📟 DEDSEC // WEB FLASHER |
 | :---: |
