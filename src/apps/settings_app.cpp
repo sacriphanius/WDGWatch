@@ -2,6 +2,8 @@
 #include <WiFi.h>
 #include <LilyGoLib.h>
 #include <cstdio>
+#include <sys/time.h>
+#include <time.h>
 #include <Preferences.h>
 #include "../config.h"
 #include "../app_manager.h"
@@ -16,6 +18,11 @@
 static lv_obj_t *scr = nullptr;
 static lv_obj_t *info_label = nullptr;
 static lv_timer_t *refresh_timer = nullptr;
+static lv_obj_t *manual_modal = nullptr;
+static lv_obj_t *lbl_manual_hr = nullptr;
+static lv_obj_t *lbl_manual_min = nullptr;
+static int manual_hr = 12;
+static int manual_min = 0;
 static uint32_t last_brightness_change = 0;
 static uint32_t boot_time_ms = 0;
 static uint8_t current_brightness = 128;
@@ -52,6 +59,149 @@ static void haptic_toggle_cb(lv_event_t *e) {
     bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
     haptic_set_enabled(on);
     if (on) haptic_click();
+}
+
+static void manual_update_labels() {
+    if (lbl_manual_hr) {
+        char buf[4];
+        snprintf(buf, sizeof(buf), "%02d", manual_hr);
+        lv_label_set_text(lbl_manual_hr, buf);
+    }
+    if (lbl_manual_min) {
+        char buf[4];
+        snprintf(buf, sizeof(buf), "%02d", manual_min);
+        lv_label_set_text(lbl_manual_min, buf);
+    }
+}
+
+static void manual_hr_adj_cb(lv_event_t *e) {
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    manual_hr = (manual_hr + delta + 24) % 24;
+    manual_update_labels();
+}
+
+static void manual_min_adj_cb(lv_event_t *e) {
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    manual_min = (manual_min + delta + 60) % 60;
+    manual_update_labels();
+}
+
+static void manual_cancel_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    if (manual_modal) {
+        lv_obj_del(manual_modal);
+        manual_modal = nullptr;
+        lbl_manual_hr = nullptr;
+        lbl_manual_min = nullptr;
+    }
+}
+
+static void manual_ok_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    t.tm_hour = manual_hr;
+    t.tm_min = manual_min;
+    t.tm_sec = 0;
+    time_t new_t = mktime(&t);
+    struct timeval tv = { .tv_sec = new_t, .tv_usec = 0 };
+    settimeofday(&tv, nullptr);
+    instance.rtc.hwClockWrite();
+
+    if (manual_modal) {
+        lv_obj_del(manual_modal);
+        manual_modal = nullptr;
+        lbl_manual_hr = nullptr;
+        lbl_manual_min = nullptr;
+    }
+}
+
+static void manual_c_btn_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    if (manual_modal) return;
+
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    manual_hr = t.tm_hour;
+    manual_min = t.tm_min;
+
+    manual_modal = lv_obj_create(scr);
+    lv_obj_set_size(manual_modal, 250, 220);
+    lv_obj_center(manual_modal);
+    lv_obj_set_style_bg_color(manual_modal, lv_color_hex(0x050A05), 0);
+    lv_obj_set_style_bg_opa(manual_modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(manual_modal, G, 0);
+    lv_obj_set_style_border_width(manual_modal, 2, 0);
+    lv_obj_set_style_radius(manual_modal, 8, 0);
+    lv_obj_set_style_pad_all(manual_modal, 10, 0);
+    lv_obj_clear_flag(manual_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(manual_modal);
+    lv_label_set_text(title, "MANUAL TIME");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+
+    auto make_arrow_btn = [&](const char *txt, int x, int y, lv_event_cb_t cb, int delta) {
+        lv_obj_t *b = lv_button_create(manual_modal);
+        lv_obj_set_size(b, 64, 34);
+        lv_obj_align(b, LV_ALIGN_TOP_MID, x, y);
+        lv_obj_set_style_bg_color(b, DK, 0);
+        lv_obj_set_style_border_color(b, G, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_radius(b, 6, 0);
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void*)(intptr_t)delta);
+        lv_obj_t *l = lv_label_create(b);
+        lv_label_set_text(l, txt);
+        lv_obj_set_style_text_color(l, G, 0);
+        lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+        lv_obj_center(l);
+    };
+
+    make_arrow_btn(LV_SYMBOL_UP, -45, 28, manual_hr_adj_cb, 1);
+    make_arrow_btn(LV_SYMBOL_UP,  45, 28, manual_min_adj_cb, 1);
+
+    lbl_manual_hr = lv_label_create(manual_modal);
+    lv_obj_set_style_text_color(lbl_manual_hr, G, 0);
+    lv_obj_set_style_text_font(lbl_manual_hr, &lv_font_montserrat_24, 0);
+    lv_obj_align(lbl_manual_hr, LV_ALIGN_TOP_MID, -45, 72);
+
+    lv_obj_t *colon = lv_label_create(manual_modal);
+    lv_label_set_text(colon, ":");
+    lv_obj_set_style_text_color(colon, G, 0);
+    lv_obj_set_style_text_font(colon, &lv_font_montserrat_24, 0);
+    lv_obj_align(colon, LV_ALIGN_TOP_MID, 0, 72);
+
+    lbl_manual_min = lv_label_create(manual_modal);
+    lv_obj_set_style_text_color(lbl_manual_min, G, 0);
+    lv_obj_set_style_text_font(lbl_manual_min, &lv_font_montserrat_24, 0);
+    lv_obj_align(lbl_manual_min, LV_ALIGN_TOP_MID, 45, 72);
+
+    manual_update_labels();
+
+    make_arrow_btn(LV_SYMBOL_DOWN, -45, 110, manual_hr_adj_cb, -1);
+    make_arrow_btn(LV_SYMBOL_DOWN,  45, 110, manual_min_adj_cb, -1);
+
+    lv_obj_t *btn_ok = lv_button_create(manual_modal);
+    lv_obj_set_size(btn_ok, 130, 36);
+    lv_obj_align(btn_ok, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(btn_ok, DK, 0);
+    lv_obj_set_style_border_color(btn_ok, G, 0);
+    lv_obj_set_style_border_width(btn_ok, 1, 0);
+    lv_obj_set_style_radius(btn_ok, 6, 0);
+    lv_obj_add_event_cb(btn_ok, manual_ok_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lok = lv_label_create(btn_ok);
+    lv_label_set_text(lok, "OK");
+    lv_obj_set_style_text_color(lok, G, 0);
+    lv_obj_set_style_text_font(lok, &lv_font_montserrat_16, 0);
+    lv_obj_center(lok);
 }
 
 static void time_adj_btn_cb(lv_event_t *e) {
@@ -269,11 +419,25 @@ void settings_app_create(lv_obj_t *parent) {
         lv_obj_add_event_cb(btn, color_btn_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
     }
 
-    make_section_label(cont, "TIME CALIBRATE", 0, 0);
+    lv_obj_t *time_hdr = lv_obj_create(cont);
+    lv_obj_remove_style_all(time_hdr);
+    lv_obj_set_size(time_hdr, CW, 22);
+    lv_obj_set_style_bg_opa(time_hdr, LV_OPA_TRANSP, 0);
+    lv_obj_set_flex_flow(time_hdr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(time_hdr, LV_FLEX_ALIGN_SPACE_BETWEEN,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    make_section_label(time_hdr, "TIME CALIBRATE", 0, 0);
+
+    lv_obj_t *lbl_tz = lv_label_create(time_hdr);
+    String current_tz = time_sync_get_timezone();
+    lv_label_set_text(lbl_tz, current_tz.c_str());
+    lv_obj_set_style_text_color(lbl_tz, G, 0);
+    lv_obj_set_style_text_font(lbl_tz, &lv_font_montserrat_14, 0);
 
     lv_obj_t *time_row = lv_obj_create(cont);
     lv_obj_remove_style_all(time_row);
-    lv_obj_set_size(time_row, CW, 45);
+    lv_obj_set_size(time_row, CW, 50);
     lv_obj_set_style_bg_opa(time_row, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(time_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(time_row, LV_FLEX_ALIGN_SPACE_EVENLY,
@@ -281,7 +445,7 @@ void settings_app_create(lv_obj_t *parent) {
     lv_obj_set_style_pad_bottom(time_row, 6, 0);
 
     lv_obj_t *btn_minus = lv_button_create(time_row);
-    lv_obj_set_size(btn_minus, 85, 32);
+    lv_obj_set_size(btn_minus, 76, 38);
     lv_obj_set_style_bg_color(btn_minus, DK, 0);
     lv_obj_set_style_border_color(btn_minus, G, 0);
     lv_obj_set_style_border_width(btn_minus, 1, 0);
@@ -293,14 +457,8 @@ void settings_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(lbl_minus, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_minus);
 
-    lv_obj_t *lbl_tz = lv_label_create(time_row);
-    String current_tz = time_sync_get_timezone();
-    lv_label_set_text(lbl_tz, current_tz.c_str());
-    lv_obj_set_style_text_color(lbl_tz, G, 0);
-    lv_obj_set_style_text_font(lbl_tz, &lv_font_montserrat_16, 0);
-
     lv_obj_t *btn_plus = lv_button_create(time_row);
-    lv_obj_set_size(btn_plus, 85, 32);
+    lv_obj_set_size(btn_plus, 76, 38);
     lv_obj_set_style_bg_color(btn_plus, DK, 0);
     lv_obj_set_style_border_color(btn_plus, G, 0);
     lv_obj_set_style_border_width(btn_plus, 1, 0);
@@ -311,6 +469,19 @@ void settings_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(lbl_plus, G, 0);
     lv_obj_set_style_text_font(lbl_plus, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_plus);
+
+    lv_obj_t *btn_manual = lv_button_create(time_row);
+    lv_obj_set_size(btn_manual, 76, 38);
+    lv_obj_set_style_bg_color(btn_manual, DK, 0);
+    lv_obj_set_style_border_color(btn_manual, G, 0);
+    lv_obj_set_style_border_width(btn_manual, 1, 0);
+    lv_obj_set_style_radius(btn_manual, 6, 0);
+    lv_obj_add_event_cb(btn_manual, manual_c_btn_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lbl_manual = lv_label_create(btn_manual);
+    lv_label_set_text(lbl_manual, "Manual C");
+    lv_obj_set_style_text_color(lbl_manual, G, 0);
+    lv_obj_set_style_text_font(lbl_manual, &lv_font_montserrat_14, 0);
+    lv_obj_center(lbl_manual);
 
     make_section_label(cont, "SYSTEM INFO", 0, 0);
 

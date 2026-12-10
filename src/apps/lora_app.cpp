@@ -27,16 +27,150 @@ static lv_obj_t *kb_name = nullptr;
 #define D  lv_color_hex(PIPBOY_GREEN_DIM)
 #define BG lv_color_hex(PIPBOY_BG)
 
+struct FreqPreset {
+    float freq;
+    const char *label;
+};
+
+static const FreqPreset meshcore_freqs[] = {
+    { 869.525f, "869.525 MHz (EU)" },
+    { 910.525f, "910.525 MHz (US)" },
+    { 915.075f, "915.075 MHz (AU-Mid)" },
+    { 915.800f, "915.800 MHz (AU-Wide)" },
+    { 916.575f, "916.575 MHz (AU-East)" },
+    { 923.125f, "923.125 MHz (AU/AS)" },
+};
+static const int meshcore_freq_count = sizeof(meshcore_freqs) / sizeof(meshcore_freqs[0]);
+
+static const FreqPreset meshtastic_freqs[] = {
+    { 869.525f, "869.525 MHz (EU)" },
+    { 906.875f, "906.875 MHz (US)" },
+    { 915.000f, "915.000 MHz (AU/NZ)" },
+    { 923.000f, "923.000 MHz (AS/JP)" },
+    { 433.875f, "433.875 MHz (EU433)" },
+};
+static const int meshtastic_freq_count = sizeof(meshtastic_freqs) / sizeof(meshtastic_freqs[0]);
+
+static lv_obj_t *freq_modal = nullptr;
+static lv_obj_t *lbl_freq_val = nullptr;
+static LoraMode freq_modal_mode = MODE_MESHCORE;
+static int freq_modal_idx = 0;
+
+static void freq_modal_update_label(void) {
+    if (!lbl_freq_val) return;
+    if (freq_modal_mode == MODE_MESHCORE) {
+        lv_label_set_text(lbl_freq_val, meshcore_freqs[freq_modal_idx].label);
+    } else {
+        lv_label_set_text(lbl_freq_val, meshtastic_freqs[freq_modal_idx].label);
+    }
+}
+
+static void freq_modal_adj_cb(lv_event_t *e) {
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
+    haptic_click();
+    int count = (freq_modal_mode == MODE_MESHCORE) ? meshcore_freq_count : meshtastic_freq_count;
+    freq_modal_idx = (freq_modal_idx + delta + count) % count;
+    freq_modal_update_label();
+}
+
+static void freq_modal_ok_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    float chosen_freq = (freq_modal_mode == MODE_MESHCORE)
+        ? meshcore_freqs[freq_modal_idx].freq
+        : meshtastic_freqs[freq_modal_idx].freq;
+
+    if (freq_modal) {
+        lv_obj_del(freq_modal);
+        freq_modal = nullptr;
+        lbl_freq_val = nullptr;
+    }
+
+    lora_svc_set_freq(chosen_freq);
+    lora_svc_start(freq_modal_mode);
+}
+
+static void open_freq_modal(LoraMode mode) {
+    if (freq_modal) return;
+    freq_modal_mode = mode;
+    freq_modal_idx = 0;
+
+    freq_modal = lv_obj_create(lv_scr_act());
+    lv_obj_set_size(freq_modal, 310, 280);
+    lv_obj_center(freq_modal);
+    lv_obj_set_style_bg_color(freq_modal, BG, 0);
+    lv_obj_set_style_bg_opa(freq_modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(freq_modal, G, 0);
+    lv_obj_set_style_border_width(freq_modal, 2, 0);
+    lv_obj_set_style_radius(freq_modal, 12, 0);
+    lv_obj_set_style_pad_all(freq_modal, 14, 0);
+    lv_obj_clear_flag(freq_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(freq_modal);
+    lv_label_set_text(title, (mode == MODE_MESHCORE) ? "MESHCORE FREQ" : "MESHTASTIC FREQ");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 2);
+
+    lv_obj_t *btn_up = lv_button_create(freq_modal);
+    lv_obj_set_size(btn_up, 100, 44);
+    lv_obj_align(btn_up, LV_ALIGN_TOP_MID, 0, 38);
+    lv_obj_set_style_bg_color(btn_up, BG, 0);
+    lv_obj_set_style_border_color(btn_up, G, 0);
+    lv_obj_set_style_border_width(btn_up, 1, 0);
+    lv_obj_set_style_radius(btn_up, 8, 0);
+    lv_obj_add_event_cb(btn_up, freq_modal_adj_cb, LV_EVENT_CLICKED, (void*)(intptr_t)1);
+    lv_obj_t *lbl_up = lv_label_create(btn_up);
+    lv_label_set_text(lbl_up, LV_SYMBOL_UP);
+    lv_obj_set_style_text_color(lbl_up, G, 0);
+    lv_obj_set_style_text_font(lbl_up, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_up);
+
+    lbl_freq_val = lv_label_create(freq_modal);
+    lv_obj_set_style_text_color(lbl_freq_val, G, 0);
+    lv_obj_set_style_text_font(lbl_freq_val, &lv_font_montserrat_20, 0);
+    lv_obj_align(lbl_freq_val, LV_ALIGN_CENTER, 0, -6);
+    freq_modal_update_label();
+
+    lv_obj_t *btn_dn = lv_button_create(freq_modal);
+    lv_obj_set_size(btn_dn, 100, 44);
+    lv_obj_align(btn_dn, LV_ALIGN_TOP_MID, 0, 148);
+    lv_obj_set_style_bg_color(btn_dn, BG, 0);
+    lv_obj_set_style_border_color(btn_dn, G, 0);
+    lv_obj_set_style_border_width(btn_dn, 1, 0);
+    lv_obj_set_style_radius(btn_dn, 8, 0);
+    lv_obj_add_event_cb(btn_dn, freq_modal_adj_cb, LV_EVENT_CLICKED, (void*)(intptr_t)-1);
+    lv_obj_t *lbl_dn = lv_label_create(btn_dn);
+    lv_label_set_text(lbl_dn, LV_SYMBOL_DOWN);
+    lv_obj_set_style_text_color(lbl_dn, G, 0);
+    lv_obj_set_style_text_font(lbl_dn, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_dn);
+
+    lv_obj_t *btn_ok = lv_button_create(freq_modal);
+    lv_obj_set_size(btn_ok, 160, 44);
+    lv_obj_align(btn_ok, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(btn_ok, BG, 0);
+    lv_obj_set_style_border_color(btn_ok, G, 0);
+    lv_obj_set_style_border_width(btn_ok, 1, 0);
+    lv_obj_set_style_radius(btn_ok, 8, 0);
+    lv_obj_add_event_cb(btn_ok, freq_modal_ok_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lbl_ok = lv_label_create(btn_ok);
+    lv_label_set_text(lbl_ok, "OK");
+    lv_obj_set_style_text_color(lbl_ok, G, 0);
+    lv_obj_set_style_text_font(lbl_ok, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl_ok);
+}
+
 static void toggle_meshcore_cb(lv_event_t *e) {
     (void)e; haptic_click();
     if (lora_svc_is_running() && lora_svc_get_mode() == MODE_MESHCORE) lora_svc_stop();
-    else lora_svc_start(MODE_MESHCORE);
+    else open_freq_modal(MODE_MESHCORE);
 }
 
 static void toggle_meshtastic_cb(lv_event_t *e) {
     (void)e; haptic_click();
     if (lora_svc_is_running() && lora_svc_get_mode() == MODE_MESHTASTIC) lora_svc_stop();
-    else lora_svc_start(MODE_MESHTASTIC);
+    else open_freq_modal(MODE_MESHTASTIC);
 }
 
 static LoraMode last_session_mode = (LoraMode)-1;
@@ -800,7 +934,6 @@ void lora_app_create(lv_obj_t *parent) {
     lv_label_set_text(bl_send, "SEND MESSAGE");
     lv_obj_set_style_text_color(bl_send, G, 0); lv_obj_center(bl_send);
 
-    if (!lora_svc_is_running()) lora_svc_start(MODE_MESHCORE);
     check_session_divider();
 }
 

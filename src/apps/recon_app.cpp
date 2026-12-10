@@ -68,6 +68,7 @@ static char ble_radar_target_mac[18] = "";
 static char ble_radar_target_name[33] = "";
 static char ble_radar_target_type[32] = "";
 static int  ble_radar_last_rssi = -80;
+static bool ble_radar_is_wifi = false;
 
 static lv_obj_t *ble_select_modal = nullptr;
 
@@ -3854,6 +3855,21 @@ static void update_ble_radar_ui(int rssi) {
 static void ble_radar_timer_cb(lv_timer_t* t) {
     if (!ble_radar_overlay) return;
 
+    if (ble_radar_is_wifi) {
+        int count = recon_wifi_count();
+        for (int i = 0; i < count; i++) {
+            const ReconWiFi* ap = recon_get_wifi(i);
+            if (ap && strcmp(ap->bssid, ble_radar_target_mac) == 0) {
+                update_ble_radar_ui(ap->rssi);
+                break;
+            }
+        }
+        if (!recon_is_wifi_scanning()) {
+            recon_request_wifi_scan();
+        }
+        return;
+    }
+
     int count = recon_ble_count();
     for (int i = 0; i < count; i++) {
         const BleDevice* d = recon_get_ble(i);
@@ -3868,10 +3884,13 @@ static void ble_radar_timer_cb(lv_timer_t* t) {
     }
 }
 
+static void open_ble_radar_overlay_common(int initial_rssi, const char* title_txt);
+
 static void open_ble_radar_overlay(const BleDevice* dev) {
     if (!dev) return;
 
     close_ble_radar_overlay();
+    ble_radar_is_wifi = false;
 
     strncpy(ble_radar_target_mac, dev->mac, sizeof(ble_radar_target_mac) - 1);
     strncpy(ble_radar_target_name, dev->name[0] ? dev->name : "UNKNOWN DEVICE", sizeof(ble_radar_target_name) - 1);
@@ -3883,6 +3902,24 @@ static void open_ble_radar_overlay(const BleDevice* dev) {
     else if (dev->is_smarttag) strncpy(ble_radar_target_type, "[SMARTTAG]", sizeof(ble_radar_target_type)-1);
     else if (dev->is_airtag) strncpy(ble_radar_target_type, "[AIRTAG]", sizeof(ble_radar_target_type)-1);
     else strncpy(ble_radar_target_type, "[BLE DEVICE]", sizeof(ble_radar_target_type)-1);
+
+    open_ble_radar_overlay_common(dev->rssi, "[ BLE SIGNAL RADAR ]");
+}
+
+static void open_wifi_radar_overlay(const ReconWiFi* ap) {
+    if (!ap) return;
+
+    close_ble_radar_overlay();
+    ble_radar_is_wifi = true;
+
+    strncpy(ble_radar_target_mac, ap->bssid, sizeof(ble_radar_target_mac) - 1);
+    strncpy(ble_radar_target_name, ap->ssid[0] ? ap->ssid : "<HIDDEN SSID>", sizeof(ble_radar_target_name) - 1);
+    snprintf(ble_radar_target_type, sizeof(ble_radar_target_type), "[WIFI CH%d]", ap->channel);
+
+    open_ble_radar_overlay_common(ap->rssi, "[ WIFI SIGNAL RADAR ]");
+}
+
+static void open_ble_radar_overlay_common(int initial_rssi, const char* title_txt) {
 
     snprintf(ble_radar_log_buf, sizeof(ble_radar_log_buf),
              "[SYS] RADAR LOCK INITIATED\n[SYS] TARGET: %s %s\n[SYS] TRACKING ACTIVE...\n",
@@ -3898,7 +3935,7 @@ static void open_ble_radar_overlay(const BleDevice* dev) {
     int y = SAFE_TOP + 5;
 
     lv_obj_t* title = lv_label_create(ble_radar_overlay);
-    lv_label_set_text(title, "[ BLE SIGNAL RADAR ]");
+    lv_label_set_text(title, title_txt);
     lv_obj_set_style_text_color(title, G, 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, y);
@@ -4002,17 +4039,22 @@ static void open_ble_radar_overlay(const BleDevice* dev) {
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_close);
 
-    update_ble_radar_ui(dev->rssi);
+    update_ble_radar_ui(initial_rssi);
 
     ble_radar_timer = lv_timer_create(ble_radar_timer_cb, 1000, nullptr);
 }
 
 static void show_ble_device_select_modal(void) {
     int bc = recon_ble_count();
-    if (bc == 0) return;
+    int wc = recon_wifi_count();
+    if (bc == 0 && wc == 0) return;
 
-    if (bc == 1) {
+    if (bc == 1 && wc == 0) {
         open_ble_radar_overlay(recon_get_ble(0));
+        return;
+    }
+    if (wc == 1 && bc == 0) {
+        open_wifi_radar_overlay(recon_get_wifi(0));
         return;
     }
 
@@ -4077,6 +4119,37 @@ static void show_ble_device_select_modal(void) {
             const BleDevice* selected_dev = recon_get_ble(idx);
             if (selected_dev) {
                 open_ble_radar_overlay(selected_dev);
+            }
+        }, LV_EVENT_CLICKED, nullptr);
+    }
+
+    for (int i = 0; i < wc; i++) {
+        const ReconWiFi* ap = recon_get_wifi(i);
+        if (!ap) continue;
+
+        char btn_txt[128];
+        snprintf(btn_txt, sizeof(btn_txt), "%02d. %s [%ddBm] (CH%d)",
+            i + 1, ap->ssid[0] ? ap->ssid : ap->bssid, ap->rssi, ap->channel);
+
+        lv_obj_t* btn = lv_list_add_button(list, LV_SYMBOL_WIFI, btn_txt);
+        lv_obj_set_user_data(btn, (void*)(intptr_t)(0x10000 | i));
+        lv_obj_set_style_bg_color(btn, BG, 0);
+        lv_obj_set_style_border_color(btn, D, 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_radius(btn, 0, 0);
+        lv_obj_set_style_text_color(btn, G, 0);
+        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+        lv_obj_add_event_cb(btn, [](lv_event_t* e){
+            lv_obj_t* target = lv_event_get_target_obj(e);
+            int raw = (int)(intptr_t)lv_obj_get_user_data(target);
+            int idx = raw & 0xFFFF;
+            if (ble_select_modal) {
+                lv_obj_delete(ble_select_modal);
+                ble_select_modal = nullptr;
+            }
+            const ReconWiFi* selected_ap = recon_get_wifi(idx);
+            if (selected_ap) {
+                open_wifi_radar_overlay(selected_ap);
             }
         }, LV_EVENT_CLICKED, nullptr);
     }

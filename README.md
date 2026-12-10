@@ -38,6 +38,11 @@ An advanced, feature-rich custom firmware for the **LilyGO T-Watch S3 Ultra** (E
 
 ## 🚀 Key Features in Detail (English)
 
+### 🆕 Time Calibration, LoRa Frequency Selector & Unified Recon Radar
+*   **Settings — Time Calibration & Manual Time Modal:** Added `Manual C` next to `-1 HOUR` / `+1 HOUR` with an enlarged `MANUAL TIME` popup (up/down arrows + `OK` button) and immediate `setenv("TZ")` + `PCF8563` hardware RTC sync (`hwClockWrite`) so offline time/timezone changes persist.
+*   **LoRa — MeshCore & Meshtastic Frequency Selector:** Removed auto-start on menu entry; clicking **MeshCore** or **Meshtastic** opens a large frequency selector modal with region labels (`869.525 MHz (EU)`, `910.525 MHz (US)`, `906.875 MHz (US)`, AU/AS/EU433 presets) before starting.
+*   **Recon — Unified Wi-Fi & BLE Signal Radar:** The Recon terminal device selector now lists both **BLE devices** and **Wi-Fi networks** (`[WIFI CHx]`), providing live RSSI, signal bar, and estimated distance tracking for Wi-Fi APs as well as BLE targets.
+
 ### 1. 🔒 Retro Boot Sequence & Gesture Lock
 When the device boots, it initiates a high-fidelity **Retro Terminal Sequence** simulating:
 *   RAM and ROM integrity tests.
@@ -558,6 +563,11 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 ---
 
 ## 🚀 Detaylı Önemli Özellikler (Türkçe)
+
+### 🆕 Saat Kalibrasyonu, LoRa Frekans Seçici & Birleşik Recon Radarı
+*   **Ayarlar — Saat Kalibrasyonu ve Manuel Saat Penceresi:** `-1 HOUR` / `+1 HOUR` butonlarının yanına `Manual C` eklendi; yukarı/aşağı oklar ve `OK` butonu içeren büyütülmüş `MANUAL TIME` penceresi ile çevrimdışı saat/dilim değişiklikleri `setenv("TZ")` ve `PCF8563` donanım RTC senkronizasyonu (`hwClockWrite`) sayesinde kalıcı hale getirildi.
+*   **LoRa — MeshCore & Meshtastic Frekans Seçici:** Menüye girildiğinde otomatik başlatma kaldırıldı; **MeshCore** veya **Meshtastic** seçildiğinde bölge etiketli (`869.525 MHz (EU)`, `910.525 MHz (US)`, `906.875 MHz (US)`, AU/AS/EU433) büyük frekans seçim penceresi açılır.
+*   **Recon — Birleşik Wi-Fi & BLE Sinyal Radarı:** Recon terminal seçim listesi artık hem **BLE cihazlarını** hem de **Wi-Fi ağlarını** (`[WIFI CHx]`) listeler; seçilen Wi-Fi ağı için de canlı RSSI, sinyal çubuğu ve tahmini mesafe takibi sunar.
 
 ### 1. 🔒 Retro Boot Ekranı & Hareket Kilidi
 Cihaz başlatıldığında aşağıdaki adımları simüle eden bir **Retro Terminal Açılış Ekranı** devreye girer:

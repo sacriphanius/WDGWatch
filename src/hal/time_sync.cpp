@@ -221,7 +221,10 @@ void time_sync_set_timezone(const char *tz) {
     } else {
         Serial.println("[TIME] Warning: Failed to open NVS timesync for writing");
     }
+    setenv("TZ", tz, 1);
+    tzset();
     configTzTime(tz, "pool.ntp.org", "time.nist.gov", "time.google.com");
+    instance.rtc.hwClockWrite();
     Serial.printf("[TIME] Timezone updated to: %s\n", tz);
 }
 
@@ -243,19 +246,23 @@ void time_sync_adjust_offset(int hours) {
     }
     int current_offset = 0;
     String prefix = "GST";
+    String suffix = "";
     if (sign_idx != -1) {
         prefix = tz.substring(0, sign_idx);
         String offset_str = tz.substring(sign_idx);
         current_offset = offset_str.toInt();
+        int i = 1;
+        while (i < (int)offset_str.length() && isDigit(offset_str[i])) i++;
+        if (i < (int)offset_str.length()) suffix = offset_str.substring(i);
     }
 
     current_offset -= hours;
 
-    char new_tz[32];
+    char new_tz[48];
     if (current_offset >= 0) {
-        snprintf(new_tz, sizeof(new_tz), "%s+%d", prefix.c_str(), current_offset);
+        snprintf(new_tz, sizeof(new_tz), "%s+%d%s", prefix.c_str(), current_offset, suffix.c_str());
     } else {
-        snprintf(new_tz, sizeof(new_tz), "%s%d", prefix.c_str(), current_offset);
+        snprintf(new_tz, sizeof(new_tz), "%s%d%s", prefix.c_str(), current_offset, suffix.c_str());
     }
 
     time_sync_set_timezone(new_tz);
