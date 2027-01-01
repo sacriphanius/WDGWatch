@@ -1,6 +1,6 @@
 [![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
 
-# 📟 SCR Terminal (formerly WDGWatch) — LilyGO T-Watch Ultra Custom Firmware
+# 📟 SCR Terminal (formerly WDGWatch) — LilyGO T-Watch Ultra & T-Embed CC1101 / Plus Custom Firmware
 
 ```text
 ===================================================
@@ -12,7 +12,7 @@
 ```
 
 ![Theme](https://img.shields.io/badge/Theme-Retro%20Cyan-00E5FF?style=for-the-badge&logoColor=black)
-![Device](https://img.shields.io/badge/Hardware-T--Watch%20Ultra-blue?style=for-the-badge)
+![Device](https://img.shields.io/badge/Hardware-T--Watch%20Ultra%20%7C%20T--Embed%20CC1101%20%26%20Plus-blue?style=for-the-badge)
 ![Purpose](https://img.shields.io/badge/Purpose-Security%20%26%20Research-red?style=for-the-badge)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-green?style=for-the-badge)
 [![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
@@ -32,11 +32,19 @@
 
 </div>
 
-An advanced, feature-rich custom firmware for the **LilyGO T-Watch S3 Ultra** (ESP32-S3, 410×502 AMOLED), rebranded as the **SCR Terminal**. It turns your wearable into a retro-cybernetic terminal device, serving as a tactical security research tool, a virtual pet keeper, and a companion for the **Watch Dogs Go** mesh ecosystem.
+An advanced, feature-rich custom firmware for the **LilyGO T-Watch S3 Ultra** (ESP32-S3, 410×502 AMOLED) and **LilyGO T-Embed CC1101 & T-Embed CC1101 Plus** (ESP32-S3, 320×170 IPS, Rotary Encoder), rebranded as the **SCR Terminal**. It turns your device into a retro-cybernetic Pip-Boy terminal, serving as a tactical security research tool, a virtual pet keeper, and a companion for the **Watch Dogs Go** mesh ecosystem.
 
 ---
 
 ## 🚀 Key Features in Detail (English)
+
+### 🆕 LilyGO T-Embed CC1101 & Plus Support (Dedicated Pip-Boy Edition)
+*   **320×170 IPS Pip-Boy UI & Rotary Encoder:** High-contrast bold IPS typography, rotary encoder wheel navigation, on-screen rotary keyboard, and 5-second `BACK` button power-off.
+*   **CC1101 Sub-GHz & ProtoPirate Suite:** 10-band Frequency Analyzer, Read RAW (`OOK` / `2-FSK`), Saved `.sub` browser/TX, RF Jammer, plus **ProtoPirate** vehicle keyfob decoder & rolling-code emulator (`Kia V0–V7`, `Ford`, `Fiat`, `Honda`, `Renault`, `PSA`, `VAG`, `Subaru`, `Chrysler`, `Mazda`, `KeeLoq`, `FAAC`, `Nice`, `CAME`, `Somfy`, `SecPlus`).
+*   **IR Universal Remote & IR Jammer:** Built-in compressed **~2,858-signal** Flipper `.ir` database (`TV`, `Audio`, `Projectors`, `LED`, `Fans`, `AC`) with SD priority, IR Learn & Save, Saved `.ir` remotes, and 3-mode IR Jammer (`38K FLOOD`, `SWEEP 36-40K`, `NEC STORM`).
+*   **PN532 NFC + BLE & PN532 Skimmer Detector:** ISO-14443A scan, NDEF, Mifare Classic dict attack, EMV reader, NTAG writer, card emulation, plus dual BLE (`HC-03/05/06/BT-05/UART`) + PN532 Skimmer Detector with RGB & buzzer alerts.
+*   **WiFi + BLE Wardriving (WDGWars):** Continuous alternating Wi-Fi & BLE wardriving in the WiFi menu logging directly to SD (`/wdgwars/wardriving.csv` & `/wdgwars/ble_wardriving.csv`) for WDGWars cloud sync.
+*   **Battery & Light Sleep:** `BQ27220` + `BQ25896` real LiPo voltage-curve fuel gauge, configurable `SCREEN OFF` timeout (`10s / 15s / 30s / 60s / NEVER`), ST7789 `SLPIN/SLPOUT`, and ESP32-S3 Light Sleep on battery.
 
 ### 🆕 Time Calibration, LoRa Frequency Selector & Unified Recon Radar
 *   **Settings — Time Calibration & Manual Time Modal:** Added `Manual C` next to `-1 HOUR` / `+1 HOUR` with an enlarged `MANUAL TIME` popup (up/down arrows + `OK` button) and immediate `setenv("TZ")` + `PCF8563` hardware RTC sync (`hwClockWrite`) so offline time/timezone changes persist.
@@ -294,64 +302,63 @@ Seamlessly connect your SCR Terminal to the **WatchDogs Go (WDGWars) Cloud Infra
 
 ## 📊 Feature Matrix (English)
 
-| Feature | Watch UI | Web UI | BLE API | Status |
-| :--- | :---: | :---: | :---: | :---: |
-| 🕰️ **Watchface + System Info** | 🟢 Yes | 🟢 Yes | `status` | Stable |
-| 📳 **Haptic Feedback (DRV2605)** | 🟢 Yes | 🟢 Yes | `haptic` | Stable |
-| ☀️ **AMOLED Brightness Slider** | 🟢 Yes | 🟢 Yes | `brightness` | Stable |
-| 🧭 **Compass (BHI260AP Vector)** | 🟢 Yes | 🔴 No | `compass` | Calibratable |
-| 📍 **GPS Location & Sats** | 🟢 Yes | 🟢 Yes | `gps_on/off` | Stable |
-| 📶 **WiFi Recon (2.4GHz Scan)** | 🟢 Yes | 🟢 Yes | `recon_wifi` | Stable |
-| 🛜 **BLE Recon + Target Auto-Sort** | 🟢 Yes | 🟢 Yes | `recon_ble` | Flipper/Mesh/AirTag |
-| ⚡ **WiFi Deauth Targeted/Blackout** | 🟢 Yes | 🟢 Yes | `recon_deauth` | Working |
-| 🛡️ **Active Deauth Shield** | 🟢 Yes | 🔴 No | — | Active Defense |
-| 🕵️ **Packet Sniffer & Detect** | 🟢 Yes | 🟢 Yes | `sniffer_start` | Passive |
-| 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
-| 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | `evil_twin` | Basic AP |
-| 🏷️ **NFC Scan (ISO-14443A/NDEF)** | 🟢 Yes | 🟢 Yes | `nfc_scan` | Stable |
-| 📡 **Live NFC Carrier Field Monitor** | 🟢 Yes | 🔴 No | — | ⚡ 400ms Timer |
-| 🏷️ **NFC Tag Writer (NTAG21x)** | 🟢 Yes | 🔴 No | `nfc_write` | Block-by-Block |
-| 🔑 **Mifare Classic Dict Attack** | 🟢 Yes | 🔴 No | — | Stable |
-| 💳 **EMV Contactless Card Reader** | 🟢 Yes | 🔴 No | — | Stable |
-| 🌌 **LoRa MeshCore Node ("SCRW")** | 🟢 Yes | 🟢 Yes | `lora_send` | 869.618 MHz |
-| 🌐 **WDGWars Cloud Sync (WatchDogs Go)** | 🟢 Yes | 🟢 Yes | `wars_sync` | 🚀 Live Cloud API |
-| 🛜 **Meshtastic Chat (LongFast)** | 🟢 Yes | 🟢 Yes | — | 869.525 MHz |
-| 📟 **POCSAG Pager (FSK)** | 🟢 Yes | 🟢 Yes | — | RIC Code Input |
-| 📻 **Bruce Chat (FSK)** | 🟢 Yes | 🟢 Yes | — | 433/868/915 MHz |
-| 🔐 **LoRa Ed25519 Adverts** | 🟢 Auto | 🔴 No | — | Cryptographic |
-| 👾 **SCR-Bit Virtual Pet** | 🟢 Yes | 🟢 Yes | `pet_status` | 0% Battery Idle |
-| 📻 **SX1262 Jammer + Countdown** | 🟢 Yes | 🟢 Yes | `rf_status` | Timer-Locked |
-| ⌨️ **BadUSB/BadBLE Keyboard** | 🟢 Yes | 🟢 Yes | `hid_status` | SCR-Keyboard |
-| 🔒 **Retro Boot Sequence** | 🟢 Yes | 🔴 No | — | Gesture Locked |
-| 🕰️ **Dynamic Timezone & NTP Sync** | 🟢 Yes | 🔴 No | — | PCF8563 RTC Sync |
-| 🎤 **Audio Recorder (Mic to SD)** | 🟢 Yes | 🔴 No | — | 16kHz 16-bit Mono |
-| ✈️ **ADS-B Flight Radar (Live)** | 🟢 Yes | 🔴 No | — | adsb.fi API / GPS |
-| 🦋 **Bit-Gotchi Recon Agent** | 🟢 Yes | 🔴 No | — | PCAP → `/bit` on SD |
-| 🎨 **Dynamic Theme Engine** | 🟢 Yes | 🟢 Yes | `theme` | No Reboot Required |
-| 💡 **Flashlight & Timers** | 🟢 Yes | 🔴 No | — | Haptic Alarms |
-| 🪧 **LED Sign Controller** | 🟢 Yes | 🔴 No | — | WiFi Broadcasting |
-| 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
-| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🔴 No | — | 13-Ch Passive Scan |
-| 🧭 **Premium Chronograph Face** | 🟢 Yes | 🔴 No | — | Analog Layout |
-| 📡 **Deauth Radar Analyzer** | 🟢 Yes | 🔴 No | — | Forensic UI |
-| ⚔️ **ARP MitM Poisoner** | 🟢 Yes | 🔴 No | — | Active Spoofing |
-| 👥 **Group Block MITM Engine** | 🟢 Yes | 🔴 No | — | Batch Client Block |
-| 🏃‍♂️ **Striker Watchface** | 🟢 Yes | 🔴 No | — | Digital Sports |
-| 🧘 **Relaxation Breathing Assistant** | 🟢 Yes | 🔴 No | — | Stable |
-| ⚙️ **System Settings & Info** | 🟢 Yes | 🟢 Yes | `brightness` / `haptic` | NVS + RTC Saved |
-| 📷 **QR Code Generator** | 🟢 Yes | 🔴 No | — | Custom Prompt + SD |
+| Feature | T-Watch Ultra | T-Embed CC1101 & Plus | Web UI | BLE API | Notes / Status |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| 🕰️ **Watchface + System Info** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `status` | Pip-Boy / Chronograph / Striker |
+| 📳 **Haptic / Buzzer Feedback** | 🟢 Yes (DRV2605) | 🟢 Yes (I2S Buzzer) | 🟢 Yes | `haptic` | Stable |
+| ☀️ **Brightness & Screen Off Timer** | 🟢 Yes (AMOLED) | 🟢 Yes (IPS + Light Sleep) | 🟢 Yes | `brightness` | `10s / 15s / 30s / 60s / NEVER` |
+| 🧭 **Compass (BHI260AP Vector)** | 🟢 Yes | 🔴 No | 🔴 No | `compass` | T-Watch Ultra IMU |
+| 📍 **GPS Location & Sats** | 🟢 Yes | 🔴 No | 🟢 Yes | `gps_on/off` | T-Watch Ultra GPS |
+| 📶 **WiFi Recon (2.4GHz Scan)** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `recon_wifi` | Stable |
+| 🛜 **BLE Recon + Target Auto-Sort** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `recon_ble` | Flipper/Mesh/AirTag/Cam |
+| 🚗 **WiFi + BLE Wardriving (WDGWars)** | 🟢 GPS | 🟢 WiFi+BLE | 🟢 Yes | `gps_wardriving_start` | Logs to SD for WDGWars |
+| ⚡ **WiFi Deauth Targeted/Blackout** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `recon_deauth` | Working |
+| 🛡️ **Active Deauth Shield** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Active Defense |
+| 🕵️ **Packet Sniffer & Detect** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `sniffer_start` | Passive |
+| 🛜 **SSID Beacon Spoofer** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Up to 15 SSIDs |
+| 😈 **Evil Twin AP Creator** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `evil_twin` | Captive Portal |
+| 🏷️ **NFC Scan / Save / Emulate / Write** | 🟢 ST25R3916 | 🟢 PN532 | 🟢 Yes | `nfc_scan` | NTAG21x / Mifare Dict / EMV |
+| 🔍 **Skimmer Detector** | 🟢 13.56MHz RF | 🟢 BLE + PN532 | 🔴 No | — | HC-03/05/06/UART + NFC |
+| 📡 **CC1101 Sub-GHz Analyzer / RAW / `.sub`** | 🔴 No | 🟢 Yes (CC1101) | 🔴 No | — | 315 / 433 / 868 / 915 MHz |
+| 🏴‍☠️ **ProtoPirate (Decode + Emulate)** | 🔴 No | 🟢 Yes (CC1101) | 🔴 No | — | 27+ Vehicle & Rolling Protocols |
+| 📻 **RF Jammer + Countdown** | 🟢 SX1262 | 🟢 CC1101 | 🟢 Yes | `rf_status` | Timer-Locked |
+| 📺 **IR Universal Remote + IR Jammer** | 🔴 No | 🟢 Yes (~2,858 codes) | 🔴 No | — | Embedded Flipper DB + Learn |
+| 🌌 **LoRa MeshCore / Meshtastic / POCSAG / Bruce** | 🟢 SX1262 | 🔴 No | 🟢 Yes | `lora_send` | Multi-Region Selector |
+| 🌐 **WDGWars Cloud Sync (WatchDogs Go)** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `wars_sync` | Live Cloud API |
+| 👾 **SCR-Bit Virtual Pet + Bit-Gotchi** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `pet_status` | PCAP → `/bit` on SD |
+| ⌨️ **BadUSB / BadBLE Keyboard** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `hid_status` | 13 Layouts |
+| 🖱️ **Air Mouse (IMU Gyro)** | 🟢 Yes | 🔴 No | 🔴 No | — | T-Watch Ultra IMU |
+| ✈️ **ADS-B Flight Radar (Live)** | 🟢 Yes | 🔴 No | 🔴 No | — | T-Watch Ultra |
+| 🚨 **Anti-Thief Alarm** | 🟢 Yes | 🔴 No | 🔴 No | — | T-Watch Ultra IMU |
+| 🎤 **Audio Recorder (Mic to SD)** | 🟢 Yes | 🟢 Yes | 🔴 No | — | 16kHz 16-bit Mono |
+| 🎨 **Dynamic Theme Engine** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `theme` | Cyan / Green / Amber / Red / Blue |
+| 💡 **Flashlight / Repellent / Timers** | 🟢 Yes | 🟢 Yes (RGB Ring) | 🔴 No | — | Haptic / Buzzer Alarms |
+| 🕵️‍♂️ **BLE Whisper Pair Auditor** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Vulnerability Testing |
+| 📡 **Wi-Fi CSI Human Radar** | 🟢 Yes | 🟢 Yes | 🔴 No | — | 13-Ch Passive + 33Hz Probe |
+| ⚔️ **ARP MitM & Group Block** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Active Spoofing |
+| 🧘 **Relaxation Breathing Assistant** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Stable |
+| ⚙️ **System Settings & Info** | 🟢 Yes | 🟢 Yes | 🟢 Yes | `brightness` / `haptic` | NVS + RTC Saved |
+| 📷 **QR Code Generator** | 🟢 Yes | 🟢 Yes | 🔴 No | — | Custom Prompt + SD + NFC |
 
 ---
 
 ## ⚙️ Hardware Specifications (English)
 
+### LilyGO T-Watch S3 Ultra
 *   **SoC:** ESP32-S3 (8MB PSRAM, 16MB Flash)
 *   **Display:** 1.96-inch Touch AMOLED (410×502)
-*   **NFC:** ST25R3916 HF transceiver (Reader/Writer only)
-*   **Sub-GHz RF:** SX1262 LoRa @ 869.618 MHz (Public MeshCore frequency)
+*   **NFC:** ST25R3916 HF transceiver
+*   **Sub-GHz RF:** SX1262 LoRa @ 868 / 915 MHz
 *   **Sensors:** BHI260AP Smart IMU + GPS module
-*   **Haptics:** LRA motor driven by DRV2605
-*   **Power:** Li-Ion Battery & AXP2101 PMU
+*   **Haptics & Power:** LRA motor (DRV2605), Li-Ion Battery & AXP2101 PMU
+
+### LilyGO T-Embed CC1101 & T-Embed CC1101 Plus
+*   **SoC:** ESP32-S3 (8MB PSRAM, 16MB Flash)
+*   **Display & Input:** 1.9-inch IPS TFT (320×170 ST7789) + Rotary Encoder + Back Button
+*   **Sub-GHz RF:** CC1101 (315 / 433 / 868 / 915 MHz, built-in antenna switch)
+*   **NFC:** PN532 13.56 MHz HF transceiver
+*   **Infrared & Audio & RGB:** IR TX/RX, MAX98357A I2S Speaker, 8× WS2812B RGB Ring
+*   **Power:** Li-Po Battery, BQ27220 Fuel Gauge & BQ25896 Charger
 
 ---
 
@@ -367,8 +374,11 @@ cd WDGWatch
 # Setup WiFi Credentials (Optional)
 # Copy src/wifi_config.example.h to src/wifi_config.h and fill SSID/Passwords
 
-# Build & upload firmware via USB
-pio run --target upload --upload-port /dev/ttyACM0
+# Build & upload for LilyGO T-Watch Ultra
+pio run -e twatch-ultra --target upload --upload-port /dev/ttyACM0
+
+# Build & upload for LilyGO T-Embed CC1101 / Plus
+pio run -e t-embed-cc1101 --target upload --upload-port /dev/ttyACM0
 
 # Start serial monitor
 pio device monitor --baud 115200
@@ -526,7 +536,7 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 
 ---
 
-# 📟 SCR Terminal (eski adıyla WDGWatch) — LilyGO T-Watch Ultra Özel Yazılımı
+# 📟 SCR Terminal (eski adıyla WDGWatch) — LilyGO T-Watch Ultra & T-Embed CC1101 / Plus Özel Yazılımı
 
 ```text
 ===================================================
@@ -538,7 +548,7 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 ```
 
 ![Tema](https://img.shields.io/badge/Tema-Retro%20Camg%C3%B6be%C4%9Fi-00E5FF?style=for-the-badge&logoColor=black)
-![Cihaz](https://img.shields.io/badge/Donan%C4%B1m-T--Watch%20Ultra-blue?style=for-the-badge)
+![Cihaz](https://img.shields.io/badge/Donan%C4%B1m-T--Watch%20Ultra%20%7C%20T--Embed%20CC1101%20%26%20Plus-blue?style=for-the-badge)
 ![Amaç](https://img.shields.io/badge/Ama%C3%A7-G%C3%BCvenlik%20ve%20Ara%C5%9Ft%C4%B1rma-red?style=for-the-badge)
 ![Lisans](https://img.shields.io/badge/Lisans-GPL--3.0-green?style=for-the-badge)
 [![Total Visitors](https://hits.sh/gitlab.com/sacriphanius/scr-terminal.svg?label=Total%20Visitors&color=00e5ff&labelColor=00151c)](https://hits.sh/gitlab.com/sacriphanius/scr-terminal/)
@@ -558,11 +568,19 @@ The **SCR Terminal** exposes a Bluetooth Low Energy (BLE) Serial Interface using
 
 </div>
 
-**LilyGO T-Watch S3 Ultra** (ESP32-S3, 410×502 AMOLED) için geliştirilmiş, **SCR Terminal** olarak yeniden markalanan gelişmiş ve zengin özellikli özel yazılımdır. Giyilebilir cihazınızı retro-siberbiyotik bir terminal arayüzüne dönüştürerek güvenlik araştırması, sanal pet yetiştiriciliği ve **Watch Dogs Go** mesh ekosistemi için bir companion sunar.
+**LilyGO T-Watch S3 Ultra** (ESP32-S3, 410×502 AMOLED) ve **LilyGO T-Embed CC1101 & T-Embed CC1101 Plus** (ESP32-S3, 320×170 IPS, Döner Çark/Encoder) için geliştirilmiş, **SCR Terminal** olarak yeniden markalanan gelişmiş özel yazılımdır. Cihazınızı retro-siberbiyotik bir Pip-Boy terminaline dönüştürerek güvenlik araştırması, sanal pet yetiştiriciliği ve **Watch Dogs Go** mesh ekosistemi için tam donanımlı bir araç sunar.
 
 ---
 
 ## 🚀 Detaylı Önemli Özellikler (Türkçe)
+
+### 🆕 LilyGO T-Embed CC1101 & Plus Desteği (Pip-Boy Sürümü)
+*   **320×170 IPS Pip-Boy Arayüzü & Döner Çark Kontrolü:** Yüksek kontrastlı kalın IPS yazı tipi, döner çark (encoder) odaklı menü ve ekran klavyesi, `BACK` tuşuna 5 saniye basılı tutunca güvenli kapanma.
+*   **CC1101 Sub-GHz & ProtoPirate Paketi:** 10 kanallı Frekans Analizörü, `READ RAW` (`OOK` / `2-FSK`), kayıtlı `.sub` oynatma, RF Jammer ve araç anahtarı kod çözücü/emülatör (**ProtoPirate**: `Kia V0–V7`, `Ford`, `Fiat`, `Honda`, `Renault`, `PSA`, `VAG`, `Subaru`, `Chrysler`, `Mazda`, `KeeLoq`, `FAAC`, `Nice`, `CAME`, `Somfy`, `SecPlus`).
+*   **IR Evrensel Kumanda & IR Jammer:** Firmware içine sıkıştırılmış **~2.858 sinyallik** Flipper `.ir` veritabanı (`TV`, `Audio`, `Proj`, `LED`, `Fan`, `AC` — SD öncelikli), IR öğrenme/kaydetme ve 3 modlu IR Jammer (`38K FLOOD`, `SWEEP 36-40K`, `NEC STORM`).
+*   **PN532 NFC + BLE & PN532 Skimmer Dedektörü:** ISO-14443A okuma, NDEF, Mifare Classic sözlük saldırısı, EMV okuyucu, NTAG yazıcı, kart emülasyonu ve `NimBLE` (`HC-03/05/06/BT-05/UART`) + `PN532` kombo Skimmer Dedektörü (RGB & buzzer alarmlı).
+*   **WiFi + BLE Wardriving (WDGWars):** WiFi menüsü üzerinden durdurulana kadar ardışık Wi-Fi ve BLE taraması yaparak `/wdgwars/wardriving.csv` ve `/wdgwars/ble_wardriving.csv` dosyalarına doğrudan WDGWars senkronizasyonu için kayıt tutar.
+*   **Güç Yönetimi & Light Sleep:** `BQ27220` + `BQ25896` gerçek LiPo voltaj eğrisi, ayarlardan seçilebilen `SCREEN OFF` süresi (`10s / 15s / 30s / 60s / NEVER`), ST7789 `SLPIN/SLPOUT` ve pil modunda ESP32-S3 Light Sleep.
 
 ### 🆕 Saat Kalibrasyonu, LoRa Frekans Seçici & Birleşik Recon Radarı
 *   **Ayarlar — Saat Kalibrasyonu ve Manuel Saat Penceresi:** `-1 HOUR` / `+1 HOUR` butonlarının yanına `Manual C` eklendi; yukarı/aşağı oklar ve `OK` butonu içeren büyütülmüş `MANUAL TIME` penceresi ile çevrimdışı saat/dilim değişiklikleri `setenv("TZ")` ve `PCF8563` donanım RTC senkronizasyonu (`hwClockWrite`) sayesinde kalıcı hale getirildi.
@@ -819,64 +837,63 @@ SCR Terminal'inizi **WatchDogs Go (WDGWars) Bulut Altyapısı** ile tam senkroni
 
 ## 📊 Özellik Tablosu (Türkçe)
 
-| Özellik | Saat Arayüzü | Web Arayüzü | BLE API | Durum |
-| :--- | :---: | :---: | :---: | :---: |
-| 🕰️ **Saat Arayüzü & Sistem Bilgisi** | 🟢 Evet | 🟢 Evet | `status` | Kararlı |
-| 📳 **Haptik Titreşim Geri Bildirimi** | 🟢 Evet | 🟢 Evet | `haptic` | Kararlı |
-| ☀️ **AMOLED Parlaklık Ayarı** | 🟢 Evet | 🟢 Evet | `brightness` | Kararlı |
-| 🧭 **Pusula (BHI260AP Vektör)** | 🟢 Evet | 🔴 Hayır | `compass` | Kalibre Edilebilir |
-| 📍 **GPS Konum ve Uydu Bilgisi** | 🟢 Evet | 🟢 Evet | `gps_on/off` | Kararlı |
-| 📶 **WiFi Recon (2.4GHz Tarama)** | 🟢 Evet | 🟢 Evet | `recon_wifi` | Kararlı |
-| 🛜 **BLE Tarama + AirTag Bulucu** | 🟢 Evet | 🟢 Evet | `recon_ble` | Kararlı |
-| ⚡ **Hedefli WiFi Deauth / Blackout** | 🟢 Evet | 🟢 Evet | `recon_deauth` | Çalışıyor |
-| 🛡️ **Aktif Deauth Kalkanı (Shield)** | 🟢 Evet | 🔴 Hayır | — | Aktif Savunma |
-| 🕵️ **Paket Koklayıcı & Deauth Algılayıcı** | 🟢 Evet | 🟢 Evet | `sniffer_start` | Pasif |
-| 🛜 **SSID Beacon Spoofer** | 🟢 Evet | 🔴 Hayır | — | 15 SSID'ye Kadar |
-| 😈 **Evil Twin AP Oluşturucu** | 🟢 Evet | 🟢 Evet | `evil_twin` | Temel AP |
-| 🏷️ **NFC Tarama (ISO-14443A/NDEF)** | 🟢 Evet | 🟢 Evet | `nfc_scan` | Kararlı |
-| 📡 **Canlı NFC Spektrum İzleyici** | 🟢 Evet | 🔴 Hayır | — | ⚡ 400ms Sayaç |
-| 🏷️ **NFC Karta Yazma (NTAG21x)** | 🟢 Evet | 🔴 Hayır | `nfc_write` | Kararlı |
-| 🔑 **Mifare Classic Şifre Kırma** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
-| 💳 **EMV Temassız Kart Okuyucu** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
-| 🌌 **LoRa MeshCore Düğümü ("SCRW")** | 🟢 Evet | 🟢 Evet | `lora_send` | 869.618 MHz |
-| 🌐 **WDGWars Bulut Senkronizasyonu** | 🟢 Evet | 🟢 Evet | `wars_sync` | 🚀 Canlı Bulut API |
-| 🛜 **Meshtastic Sohbet (LongFast)** | 🟢 Evet | 🟢 Evet | — | 869.525 MHz |
-| 📟 **POCSAG Pager (FSK)** | 🟢 Evet | 🟢 Evet | — | RIC Kod Girişi |
-| 📻 **Bruce Sohbet (FSK)** | 🟢 Evet | 🟢 Evet | — | 433/868/915 MHz |
-| 🔐 **LoRa Ed25519 İmzalı Reklamlar** | 🟢 Oto | 🔴 Hayır | — | Kriptografik |
-| 👾 **SCR-Bit Sanal Pet** | 🟢 Evet | 🟢 Evet | `pet_status` | Sıfır Güç Tüketimi |
-| 📻 **SX1262 Jammer + Geri Sayım** | 🟢 Evet | 🟢 Evet | `rf_status` | Süre Kilitli |
-| ⌨️ **BadUSB/BadBLE Klavye (HID)** | 🟢 Evet | 🟢 Evet | `hid_status` | SCR-Keyboard |
-| 🔒 **Retro Boot Ekranı** | 🟢 Evet | 🔴 Hayır | — | El Hareketi Kilitli |
-| 🕰️ **Dinamik Saat Dilimi ve NTP** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
-| 🎤 **Ses Kaydedici (SD Karta Kayıt)** | 🟢 Evet | 🔴 Hayır | — | 16kHz 16-bit Mono |
-| ✈️ **ADS-B Uçuş Radarı (Canlı)** | 🟢 Evet | 🔴 Hayır | — | adsb.fi API / GPS |
-| 🦋 **Bit-Gotchi Recon Ajanı** | 🟢 Evet | 🔴 Hayır | — | PCAP → SD `/bit` |
-| 🎨 **Dinamik Tema Motoru** | 🟢 Evet | 🟢 Evet | `theme` | Yeniden Başlatma Gerektirmez |
-| 💡 **El Feneri ve Sayaçlar** | 🟢 Evet | 🔴 Hayır | — | Titreşimli Alarmlar |
-| 🪧 **LED Tabela Kontrolcüsü** | 🟢 Evet | 🔴 Hayır | — | WiFi Yayın Desteği |
-| 🕵️‍♂️ **BLE Whisper Pair Denetleyicisi** | 🟢 Evet | 🔴 Hayır | — | Zafiyet Testi |
-| 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🔴 Hayır | — | 33Hz Hareket Algılama |
-| 🧭 **Premium Kronograf Kadranı** | 🟢 Evet | 🔴 Hayır | — | Analog Düzen |
-| 📡 **Deauth Radar Analizörü** | 🟢 Evet | 🔴 Hayır | — | Adli Arayüz |
-| ⚔️ **ARP MitM Zehirleyici** | 🟢 Evet | 🔴 Hayır | — | Aktif Zehirleme |
-| 👥 **Toplu Bloklama (Group Block)** | 🟢 Evet | 🔴 Hayır | — | Toplu İstemci Engelleme |
-| 🏃‍♂️ **Striker Saat Kadranı** | 🟢 Evet | 🔴 Hayır | — | Dijital Spor |
-| 🧘 **Gevşeme Nefes Asistanı** | 🟢 Evet | 🔴 Hayır | — | Kararlı |
-| ⚙️ **Sistem Ayarları ve Bilgisi** | 🟢 Evet | 🟢 Evet | `brightness` / `haptic` | NVS Kayıtlı |
-| 📷 **QR Kod Üreteci** | 🟢 Evet | 🔴 Hayır | — | NFC Deep-Link + SD Kayıt |
+| Özellik | T-Watch Ultra | T-Embed CC1101 & Plus | Web Arayüzü | BLE API | Not / Durum |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| 🕰️ **Saat Arayüzü & Sistem Bilgisi** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `status` | Pip-Boy / Kronograf / Striker |
+| 📳 **Haptik / Buzzer Geri Bildirimi** | 🟢 Evet (DRV2605) | 🟢 Evet (I2S Buzzer) | 🟢 Evet | `haptic` | Kararlı |
+| ☀️ **Parlaklık & Ekran Kapanma Süresi** | 🟢 Evet (AMOLED) | 🟢 Evet (IPS + Light Sleep) | 🟢 Evet | `brightness` | `10s / 15s / 30s / 60s / NEVER` |
+| 🧭 **Pusula (BHI260AP Vektör)** | 🟢 Evet | 🔴 Hayır | 🔴 Hayır | `compass` | T-Watch Ultra IMU |
+| 📍 **GPS Konum ve Uydu Bilgisi** | 🟢 Evet | 🔴 Hayır | 🟢 Evet | `gps_on/off` | T-Watch Ultra GPS |
+| 📶 **WiFi Recon (2.4GHz Tarama)** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `recon_wifi` | Kararlı |
+| 🛜 **BLE Tarama + Hedef Sıralama** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `recon_ble` | Flipper/Mesh/AirTag/Kamera |
+| 🚗 **WiFi + BLE Wardriving (WDGWars)** | 🟢 GPS | 🟢 WiFi+BLE | 🟢 Evet | `gps_wardriving_start` | SD'ye WDGWars CSV Kaydı |
+| ⚡ **Hedefli WiFi Deauth / Blackout** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `recon_deauth` | Çalışıyor |
+| 🛡️ **Aktif Deauth Kalkanı (Shield)** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | Aktif Savunma |
+| 🕵️ **Paket Koklayıcı & Deauth Algılayıcı** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `sniffer_start` | Pasif |
+| 🛜 **SSID Beacon Spoofer** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | 15 SSID'ye Kadar |
+| 😈 **Evil Twin AP Oluşturucu** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `evil_twin` | Sahte Portal |
+| 🏷️ **NFC Tarama / Kayıt / Emülasyon / Yazma** | 🟢 ST25R3916 | 🟢 PN532 | 🟢 Evet | `nfc_scan` | NTAG21x / Mifare Dict / EMV |
+| 🔍 **Skimmer Dedektörü** | 🟢 13.56MHz RF | 🟢 BLE + PN532 | 🔴 Hayır | — | HC-03/05/06/UART + NFC |
+| 📡 **CC1101 Sub-GHz Analizör / RAW / `.sub`** | 🔴 Hayır | 🟢 Evet (CC1101) | 🔴 Hayır | — | 315 / 433 / 868 / 915 MHz |
+| 🏴‍☠️ **ProtoPirate (Decode + Emulate)** | 🔴 Hayır | 🟢 Evet (CC1101) | 🔴 Hayır | — | 27+ Araç & Rolling Protokol |
+| 📻 **RF Jammer + Geri Sayım** | 🟢 SX1262 | 🟢 CC1101 | 🟢 Evet | `rf_status` | Süre Kilitli |
+| 📺 **IR Evrensel Kumanda + IR Jammer** | 🔴 Hayır | 🟢 Evet (~2.858 kod) | 🔴 Hayır | — | Gömülü Flipper DB + Öğrenme |
+| 🌌 **LoRa MeshCore / Meshtastic / POCSAG / Bruce** | 🟢 SX1262 | 🔴 Hayır | 🟢 Evet | `lora_send` | Çoklu Bölge Frekans Seçici |
+| 🌐 **WDGWars Bulut Senkronizasyonu** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `wars_sync` | Canlı Bulut API |
+| 👾 **SCR-Bit Sanal Pet + Bit-Gotchi** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `pet_status` | PCAP → SD `/bit` |
+| ⌨️ **BadUSB / BadBLE Klavye (HID)** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `hid_status` | 13 Klavye Düzeni |
+| 🖱️ **Air Mouse (IMU Jiroskop)** | 🟢 Evet | 🔴 Hayır | 🔴 Hayır | — | T-Watch Ultra IMU |
+| ✈️ **ADS-B Uçuş Radarı (Canlı)** | 🟢 Evet | 🔴 Hayır | 🔴 Hayır | — | T-Watch Ultra |
+| 🚨 **Hırsızlık Alarmı (Anti-Thief)** | 🟢 Evet | 🔴 Hayır | 🔴 Hayır | — | T-Watch Ultra IMU |
+| 🎤 **Ses Kaydedici (SD Karta Kayıt)** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | 16kHz 16-bit Mono |
+| 🎨 **Dinamik Tema Motoru** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `theme` | Camgöbeği/Yeşil/Kehribar/Kırmızı/Mavi |
+| 💡 **El Feneri / Kovucu / Sayaçlar** | 🟢 Evet | 🟢 Evet (RGB Halka) | 🔴 Hayır | — | Haptik / Buzzer Alarmları |
+| 🕵️‍♂️ **BLE Whisper Pair Denetleyicisi** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | Zafiyet Testi |
+| 📡 **Wi-Fi CSI İnsan Radarı** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | 13-Kanal + 33Hz Probe |
+| ⚔️ **ARP MitM & Toplu Bloklama** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | Aktif Zehirleme |
+| 🧘 **Gevşeme Nefes Asistanı** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | Kararlı |
+| ⚙️ **Sistem Ayarları ve Bilgisi** | 🟢 Evet | 🟢 Evet | 🟢 Evet | `brightness` / `haptic` | NVS + RTC Kayıtlı |
+| 📷 **QR Kod Üreteci** | 🟢 Evet | 🟢 Evet | 🔴 Hayır | — | SD Kayıt + NFC Deep-Link |
 
 ---
 
 ## ⚙️ Donanım Özellikleri (Türkçe)
 
+### LilyGO T-Watch S3 Ultra
 *   **İşlemci:** ESP32-S3 (8MB PSRAM, 16MB Flash)
 *   **Ekran:** 1.96 inç Dokunmatik AMOLED (410×502)
-*   **NFC:** ST25R3916 HF Alıcı-Verici (Yalnızca Okuyucu/Yazıcı)
-*   **Sub-GHz RF:** SX1262 LoRa @ 869.618 MHz (Ortak MeshCore Frekansı)
+*   **NFC:** ST25R3916 HF Alıcı-Verici
+*   **Sub-GHz RF:** SX1262 LoRa @ 868 / 915 MHz
 *   **Sensörler:** BHI260AP Akıllı IMU + GPS Modülü
-*   **Haptik:** DRV2605 Sürücülü LRA Motoru
-*   **Güç:** Lityum İyon Batarya & AXP2101 Güç Yönetim Çipi (PMU)
+*   **Haptik & Güç:** DRV2605 LRA Motor, Li-Ion Batarya & AXP2101 PMU
+
+### LilyGO T-Embed CC1101 & T-Embed CC1101 Plus
+*   **İşlemci:** ESP32-S3 (8MB PSRAM, 16MB Flash)
+*   **Ekran & Giriş:** 1.9 inç IPS TFT (320×170 ST7789) + Döner Çark (Encoder) + Geri Tuşu
+*   **Sub-GHz RF:** CC1101 (315 / 433 / 868 / 915 MHz, dahili anten anahtarı)
+*   **NFC:** PN532 13.56 MHz HF Alıcı-Verici
+*   **Kızılötesi, Ses & RGB:** IR TX/RX, MAX98357A I2S Hoparlör, 8× WS2812B RGB Halka
+*   **Güç:** Li-Po Batarya, BQ27220 Yakıt Göstergesi & BQ25896 Şarj Çipi
 
 ---
 
@@ -892,8 +909,11 @@ cd WDGWatch
 # Wi-Fi Ağ Ayarları (İsteğe Bağlı)
 # src/wifi_config.example.h dosyasını src/wifi_config.h olarak kopyalayın ve Wi-Fi bilgilerinizi doldurun.
 
-# USB üzerinden firmware derleyin ve yükleyin
-pio run --target upload --upload-port /dev/ttyACM0
+# LilyGO T-Watch Ultra için derleyin ve yükleyin
+pio run -e twatch-ultra --target upload --upload-port /dev/ttyACM0
+
+# LilyGO T-Embed CC1101 & Plus için derleyin ve yükleyin
+pio run -e t-embed-cc1101 --target upload --upload-port /dev/ttyACM0
 
 # Seri haberleşme ekranını başlatın
 pio device monitor --baud 115200
