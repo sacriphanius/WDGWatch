@@ -11,6 +11,9 @@
 #include "../hal/sound_settings.h"
 #include "../hal/time_sync.h"
 #include "../hal/power_hal.h"
+#ifdef ARDUINO_T_EMBED_CC1101
+#include "../hal/tembed_periph.h"
+#endif
 #include "app_common.h"
 #include "../ui/theme.h"
 #include "../ui/watchface.h"
@@ -133,6 +136,59 @@ static void manual_c_btn_cb(lv_event_t *e) {
     manual_min = t.tm_min;
 
     manual_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(manual_modal, 244, 154);
+    lv_obj_center(manual_modal);
+    lv_obj_set_style_bg_color(manual_modal, lv_color_hex(0x050A05), 0);
+    lv_obj_set_style_bg_opa(manual_modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(manual_modal, G, 0);
+    lv_obj_set_style_border_width(manual_modal, 2, 0);
+    lv_obj_set_style_radius(manual_modal, 6, 0);
+    lv_obj_set_style_pad_all(manual_modal, 6, 0);
+    lv_obj_clear_flag(manual_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(manual_modal);
+    lv_label_set_text(title, "[ MANUAL TIME ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+
+    lv_obj_t *b_hr_up = tembed_make_btn(manual_modal, 48, 24, LV_SYMBOL_UP, manual_hr_adj_cb, (void*)(intptr_t)1);
+    lv_obj_align(b_hr_up, LV_ALIGN_TOP_MID, -40, 22);
+    lv_obj_t *b_mn_up = tembed_make_btn(manual_modal, 48, 24, LV_SYMBOL_UP, manual_min_adj_cb, (void*)(intptr_t)1);
+    lv_obj_align(b_mn_up, LV_ALIGN_TOP_MID, 40, 22);
+
+    lbl_manual_hr = lv_label_create(manual_modal);
+    lv_obj_set_style_text_color(lbl_manual_hr, G, 0);
+    lv_obj_set_style_text_font(lbl_manual_hr, &lv_font_montserrat_22, 0);
+    lv_obj_align(lbl_manual_hr, LV_ALIGN_TOP_MID, -40, 52);
+
+    lv_obj_t *colon = lv_label_create(manual_modal);
+    lv_label_set_text(colon, ":");
+    lv_obj_set_style_text_color(colon, G, 0);
+    lv_obj_set_style_text_font(colon, &lv_font_montserrat_22, 0);
+    lv_obj_align(colon, LV_ALIGN_TOP_MID, 0, 52);
+
+    lbl_manual_min = lv_label_create(manual_modal);
+    lv_obj_set_style_text_color(lbl_manual_min, G, 0);
+    lv_obj_set_style_text_font(lbl_manual_min, &lv_font_montserrat_22, 0);
+    lv_obj_align(lbl_manual_min, LV_ALIGN_TOP_MID, 40, 52);
+
+    manual_update_labels();
+
+    lv_obj_t *b_hr_dn = tembed_make_btn(manual_modal, 48, 24, LV_SYMBOL_DOWN, manual_hr_adj_cb, (void*)(intptr_t)-1);
+    lv_obj_align(b_hr_dn, LV_ALIGN_TOP_MID, -40, 82);
+    lv_obj_t *b_mn_dn = tembed_make_btn(manual_modal, 48, 24, LV_SYMBOL_DOWN, manual_min_adj_cb, (void*)(intptr_t)-1);
+    lv_obj_align(b_mn_dn, LV_ALIGN_TOP_MID, 40, 82);
+
+    lv_obj_t *btn_cancel = tembed_make_btn(manual_modal, 92, 26, "CANCEL", manual_cancel_cb);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_LEFT, 8, -2);
+    lv_obj_t *btn_ok = tembed_make_btn(manual_modal, 92, 26, "OK", manual_ok_cb);
+    lv_obj_align(btn_ok, LV_ALIGN_BOTTOM_RIGHT, -8, -2);
+    lv_obj_set_style_border_color(btn_ok, G, 0);
+
+    tembed_focus_obj(b_hr_up);
+#else
     lv_obj_set_size(manual_modal, 250, 220);
     lv_obj_center(manual_modal);
     lv_obj_set_style_bg_color(manual_modal, lv_color_hex(0x050A05), 0);
@@ -202,6 +258,7 @@ static void manual_c_btn_cb(lv_event_t *e) {
     lv_obj_set_style_text_color(lok, G, 0);
     lv_obj_set_style_text_font(lok, &lv_font_montserrat_16, 0);
     lv_obj_center(lok);
+#endif
 }
 
 static void time_adj_btn_cb(lv_event_t *e) {
@@ -211,6 +268,9 @@ static void time_adj_btn_cb(lv_event_t *e) {
 
     lv_obj_t *parent = lv_obj_get_parent(scr);
     settings_app_destroy();
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (lv_group_t *g = lv_group_get_default()) lv_group_remove_all_objs(g);
+#endif
     settings_app_create(parent);
 }
 
@@ -221,6 +281,9 @@ static void color_btn_cb(lv_event_t *e) {
 
     lv_obj_t *parent = lv_obj_get_parent(scr);
     settings_app_destroy();
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (lv_group_t *g = lv_group_get_default()) lv_group_remove_all_objs(g);
+#endif
     settings_app_create(parent);
 }
 
@@ -245,6 +308,35 @@ static void refresh_info_cb(lv_timer_t *t) {
     int batt_pct = power_hal_battery_percent();
 
     char info[320];
+#ifdef ARDUINO_T_EMBED_CC1101
+    bool chg = power_hal_is_charging();
+    if (tembed_sd_is_mounted()) {
+        snprintf(info, sizeof(info),
+            "Heap: %d KB free\n"
+            "PSRAM: %d / %d KB\n"
+            "Battery: %.2fV (%d%% %s)\n"
+            "SD: OK (%lu MB) | Up: %s",
+            ESP.getFreeHeap() / 1024,
+            ESP.getFreePsram() / 1024,
+            ESP.getPsramSize() / 1024,
+            batt_v, batt_pct, chg ? "CHG" : "BAT",
+            (unsigned long)tembed_sd_size_mb(),
+            uptime_str
+        );
+    } else {
+        snprintf(info, sizeof(info),
+            "Heap: %d KB free\n"
+            "PSRAM: %d / %d KB\n"
+            "Battery: %.2fV (%d%% %s)\n"
+            "SD: NO CARD | Up: %s",
+            ESP.getFreeHeap() / 1024,
+            ESP.getFreePsram() / 1024,
+            ESP.getPsramSize() / 1024,
+            batt_v, batt_pct, chg ? "CHG" : "BAT",
+            uptime_str
+        );
+    }
+#else
     snprintf(info, sizeof(info),
         "Heap: %d KB free\n"
         "PSRAM: %d / %d KB\n"
@@ -256,6 +348,7 @@ static void refresh_info_cb(lv_timer_t *t) {
         batt_v, batt_pct,
         uptime_str
     );
+#endif
     lv_label_set_text(info_label, info);
 }
 
@@ -291,6 +384,157 @@ void settings_app_create(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ SETTINGS ]");
+
+    lv_obj_t *cont = lv_obj_create(scr);
+    lv_obj_remove_style_all(cont);
+    lv_obj_set_size(cont, 312, 144);
+    lv_obj_set_pos(cont, 4, 22);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_all(cont, 4, 0);
+    lv_obj_set_style_pad_row(cont, 6, 0);
+    lv_obj_set_scroll_dir(cont, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(cont, LV_SCROLLBAR_MODE_AUTO);
+
+    Preferences prefs;
+    prefs.begin("settings", true);
+    current_brightness = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
+    prefs.end();
+
+    lv_obj_t *b_row = lv_obj_create(cont);
+    lv_obj_remove_style_all(b_row);
+    lv_obj_set_size(b_row, 296, 22);
+    lv_obj_t *bl = lv_label_create(b_row);
+    lv_label_set_text(bl, "BRIGHT");
+    lv_obj_set_style_text_color(bl, D, 0);
+    lv_obj_set_style_text_font(bl, &tembed_font_bold_14, 0);
+    lv_obj_align(bl, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t *slider = lv_slider_create(b_row);
+    lv_obj_set_size(slider, 210, 12);
+    lv_obj_align(slider, LV_ALIGN_RIGHT_MID, -6, 0);
+    lv_slider_set_range(slider, 10, 255);
+    lv_slider_set_value(slider, current_brightness, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(slider, DK, 0);
+    lv_obj_set_style_bg_color(slider, G, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider, G, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider, 3, LV_PART_KNOB);
+    lv_obj_add_event_cb(slider, brightness_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    tembed_style_focus(slider);
+
+    lv_obj_t *v_row = lv_obj_create(cont);
+    lv_obj_remove_style_all(v_row);
+    lv_obj_set_size(v_row, 296, 22);
+    lv_obj_t *vl = lv_label_create(v_row);
+    lv_label_set_text(vl, "VOLUME");
+    lv_obj_set_style_text_color(vl, D, 0);
+    lv_obj_set_style_text_font(vl, &tembed_font_bold_14, 0);
+    lv_obj_align(vl, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t *vol_slider = lv_slider_create(v_row);
+    lv_obj_set_size(vol_slider, 210, 12);
+    lv_obj_align(vol_slider, LV_ALIGN_RIGHT_MID, -6, 0);
+    lv_slider_set_range(vol_slider, 0, 100);
+    lv_slider_set_value(vol_slider, sound_get_volume(), LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(vol_slider, DK, 0);
+    lv_obj_set_style_bg_color(vol_slider, G, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(vol_slider, G, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(vol_slider, 3, LV_PART_KNOB);
+    lv_obj_add_event_cb(vol_slider, volume_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    tembed_style_focus(vol_slider);
+
+    lv_obj_t *color_row = lv_obj_create(cont);
+    lv_obj_remove_style_all(color_row);
+    lv_obj_set_size(color_row, 296, 26);
+    lv_obj_set_flex_flow(color_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(color_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    static const uint32_t t_colors[] = {0x00E5FF, 0x00FF66, 0xFF9F00, 0xFF3333, 0x3399FF};
+    static const char *t_names[] = {"CYN", "GRN", "AMB", "RED", "BLU"};
+    for (int i = 0; i < 5; i++) {
+        lv_obj_t *btn = tembed_make_btn(color_row, 54, 22, t_names[i], color_btn_cb, (void*)(intptr_t)i);
+        lv_obj_set_style_bg_color(btn, lv_color_hex(t_colors[i]), 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), BG, 0);
+        if (theme_color_get_idx() == i) {
+            lv_obj_set_style_border_color(btn, lv_color_hex(0xFFFFFF), 0);
+            lv_obj_set_style_border_width(btn, 2, 0);
+        }
+    }
+
+    lv_obj_t *time_hdr = lv_obj_create(cont);
+    lv_obj_remove_style_all(time_hdr);
+    lv_obj_set_size(time_hdr, 296, 16);
+    lv_obj_set_flex_flow(time_hdr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(time_hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *tl = lv_label_create(time_hdr);
+    lv_label_set_text(tl, "TIME CALIBRATE");
+    lv_obj_set_style_text_color(tl, D, 0);
+    lv_obj_set_style_text_font(tl, &tembed_font_bold_12, 0);
+    lv_obj_t *lbl_tz = lv_label_create(time_hdr);
+    lv_label_set_text(lbl_tz, time_sync_get_timezone().c_str());
+    lv_obj_set_style_text_color(lbl_tz, G, 0);
+    lv_obj_set_style_text_font(lbl_tz, &tembed_font_bold_12, 0);
+
+    lv_obj_t *time_row = lv_obj_create(cont);
+    lv_obj_remove_style_all(time_row);
+    lv_obj_set_size(time_row, 296, 26);
+    lv_obj_set_flex_flow(time_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(time_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    tembed_make_btn(time_row, 92, 24, "-1 HOUR", time_adj_btn_cb, (void*)(intptr_t)-1);
+    tembed_make_btn(time_row, 92, 24, "+1 HOUR", time_adj_btn_cb, (void*)(intptr_t)1);
+    tembed_make_btn(time_row, 92, 24, "MANUAL", manual_c_btn_cb, nullptr);
+
+    static const uint32_t sleep_opts[] = {10000, 15000, 30000, 60000, 0};
+    static const char *sleep_lbls[] = {
+        "SCREEN OFF: 10s", "SCREEN OFF: 15s", "SCREEN OFF: 30s",
+        "SCREEN OFF: 60s", "SCREEN OFF: NEVER"
+    };
+    static int sleep_idx = 1;
+    uint32_t cur_sleep = power_hal_get_sleep_timeout_ms();
+    sleep_idx = 1;
+    for (int i = 0; i < 5; i++) {
+        if (sleep_opts[i] == cur_sleep) { sleep_idx = i; break; }
+    }
+    lv_obj_t *btn_sleep = tembed_make_btn(cont, 296, 24, sleep_lbls[sleep_idx], [](lv_event_t *e){
+        haptic_click();
+        lv_obj_t *btn = (lv_obj_t *)lv_event_get_target(e);
+        sleep_idx = (sleep_idx + 1) % 5;
+        power_hal_set_sleep_timeout_ms(sleep_opts[sleep_idx]);
+        lv_label_set_text(lv_obj_get_child(btn, 0), sleep_lbls[sleep_idx]);
+        Preferences p;
+        p.begin("settings", false);
+        p.putUInt("sleep_ms", sleep_opts[sleep_idx]);
+        p.end();
+    });
+    (void)btn_sleep;
+
+    lv_obj_t *btn_save = tembed_make_btn(cont, 296, 26, "SAVE & QUIT", [](lv_event_t *e){
+        (void)e;
+        haptic_click();
+        Preferences p;
+        p.begin("settings", false);
+        p.putUChar("brightness", current_brightness);
+        p.putBool("haptic", haptic_is_enabled());
+        p.putUInt("sleep_ms", power_hal_get_sleep_timeout_ms());
+        p.end();
+        watchface_save_style();
+        app_manager_show(APP_WATCHFACE);
+    });
+    lv_obj_set_style_bg_color(btn_save, DK, 0);
+    lv_obj_set_style_border_color(btn_save, G, 0);
+
+    info_label = lv_label_create(cont);
+    lv_obj_set_style_text_color(info_label, D, 0);
+    lv_obj_set_style_text_font(info_label, &tembed_font_bold_12, 0);
+    lv_obj_set_width(info_label, 296);
+    lv_label_set_long_mode(info_label, LV_LABEL_LONG_WRAP);
+
+    refresh_info_cb(nullptr);
+    refresh_timer = lv_timer_create(refresh_info_cb, 2000, nullptr);
+    tembed_focus_obj(slider);
+#else
     lv_obj_t *cont = lv_obj_create(scr);
     lv_obj_remove_style_all(cont);
     lv_obj_set_size(cont, CW, CH);
@@ -489,6 +733,7 @@ void settings_app_create(lv_obj_t *parent) {
 
     refresh_info_cb(nullptr);
     refresh_timer = lv_timer_create(refresh_info_cb, 2000, nullptr);
+#endif
 }
 
 void settings_app_destroy(void) {

@@ -9,6 +9,7 @@
 #include "../hal/haptic.h"
 #include "../app_manager.h"
 #include "../hal/compass_hal.h"
+#include "app_common.h"
 #include <bosch/bhy2_parse.h>
 
 #define G  lv_color_hex(PIPBOY_GREEN)
@@ -17,9 +18,15 @@
 #define DK lv_color_hex(PIPBOY_GREEN_DARK)
 #define R  lv_color_hex(0xFF3333)
 
+#ifdef ARDUINO_T_EMBED_CC1101
+#define RADAR_R 62
+#define CENTER_X 78
+#define CENTER_Y 96
+#else
 #define RADAR_R 130
 #define CENTER_X 205
 #define CENTER_Y 215
+#endif
 #define SWEEP_TRAILS 1
 #define MAX_TARGET_DOTS 4
 
@@ -625,7 +632,11 @@ static void redetect_click_cb(lv_event_t *e) {
 static void cancel_click_cb(lv_event_t *e) {
     (void)e;
     haptic_success();
+#ifdef ARDUINO_T_EMBED_CC1101
+    app_manager_back();
+#else
     app_manager_show(APP_SENSOR);
+#endif
 }
 
 void csi_radar_app_create(lv_obj_t *parent) {
@@ -664,6 +675,9 @@ void csi_radar_app_create(lv_obj_t *parent) {
     csi_packet_count = 0;
     csi_matched_packet_count = 0;
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ HUMAN RADAR ]");
+#else
     lbl_title = lv_label_create(scr);
     lv_label_set_text(lbl_title, "[ HUMAN RADAR ]");
     lv_obj_set_style_text_color(lbl_title, G, 0);
@@ -684,6 +698,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(lbl_cancel, R, 0);
     lv_obj_set_style_text_font(lbl_cancel, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_cancel);
+#endif
 
     lv_obj_t *radar_bg = lv_obj_create(scr);
     lv_obj_remove_style_all(radar_bg);
@@ -754,6 +769,39 @@ void csi_radar_app_create(lv_obj_t *parent) {
         target_opacities[i] = 0;
     }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lbl_status = lv_label_create(scr);
+    lv_obj_set_size(lbl_status, 156, 26);
+    lv_obj_set_pos(lbl_status, 158, 24);
+    lv_obj_set_style_text_color(lbl_status, D, 0);
+    lv_obj_set_style_text_font(lbl_status, &tembed_font_bold_12, 0);
+    lv_label_set_long_mode(lbl_status, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(lbl_status, "IMU: INIT");
+
+    lbl_console = lv_label_create(scr);
+    lv_obj_set_size(lbl_console, 156, 86);
+    lv_obj_set_pos(lbl_console, 158, 52);
+    lv_obj_set_style_text_color(lbl_console, G, 0);
+    lv_obj_set_style_text_font(lbl_console, &tembed_font_bold_12, 0);
+    lv_obj_set_style_border_color(lbl_console, D, 0);
+    lv_obj_set_style_border_width(lbl_console, 1, 0);
+    lv_obj_set_style_pad_all(lbl_console, 4, 0);
+    lv_obj_set_style_bg_color(lbl_console, DK, 0);
+    lv_obj_set_style_bg_opa(lbl_console, LV_OPA_COVER, 0);
+    lv_label_set_long_mode(lbl_console, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(lbl_console, "INITIALIZING...");
+
+    lv_obj_t *btn_redetect = tembed_make_btn(scr, 86, 24, "REDETECT", redetect_click_cb);
+    lv_obj_set_pos(btn_redetect, 158, 142);
+
+    btn_cancel = tembed_make_btn(scr, 66, 24, "EXIT", cancel_click_cb);
+    lv_obj_set_pos(btn_cancel, 248, 142);
+    lv_obj_set_style_border_color(btn_cancel, R, 0);
+    lv_obj_t *lc = lv_obj_get_child(btn_cancel, 0);
+    if (lc) lv_obj_set_style_text_color(lc, R, 0);
+
+    tembed_focus_obj(btn_redetect);
+#else
     lbl_console = lv_label_create(scr);
     lv_obj_set_size(lbl_console, 360, 95);
     lv_obj_set_pos(lbl_console, SAFE_LEFT, 365);
@@ -788,6 +836,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(lbl_status, D, 0);
     lv_obj_set_style_text_font(lbl_status, &lv_font_montserrat_12, 0);
     lv_label_set_text(lbl_status, "IMU: INITIALIZING");
+#endif
 
     instance.sensor.configure(SensorBHI260AP::GAME_ROTATION_VECTOR, 50.0f, 0);
     instance.sensor.onResultEvent(SensorBHI260AP::GAME_ROTATION_VECTOR, csi_imu_cb);
@@ -798,6 +847,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     esp_wifi_set_csi_rx_cb(nullptr, nullptr);
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(nullptr);
+    WiFi.setAutoReconnect(false);
     WiFi.disconnect(false);
     WiFi.mode(WIFI_STA);
     delay(100);
@@ -851,7 +901,7 @@ void csi_radar_app_create(lv_obj_t *parent) {
     wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
     esp_wifi_set_promiscuous_filter(&filter);
 
-    wifi_csi_config_t csi_config;
+    wifi_csi_config_t csi_config = {};
     csi_config.lltf_en = true;
     csi_config.htltf_en = true;
     csi_config.stbc_htltf2_en = true;
@@ -860,9 +910,12 @@ void csi_radar_app_create(lv_obj_t *parent) {
     csi_config.manu_scale = false;
     csi_config.shift = 0;
     csi_config.dump_ack_en = false;
-    esp_wifi_set_csi_config(&csi_config);
+    esp_err_t csi_cfg_err = esp_wifi_set_csi_config(&csi_config);
     esp_wifi_set_csi_rx_cb(&csi_rx_cb, NULL);
-    esp_wifi_set_csi(true);
+    esp_err_t csi_en_err = esp_wifi_set_csi(true);
+    if (csi_cfg_err != ESP_OK || csi_en_err != ESP_OK) {
+        Serial.printf("[CSI RADAR] CSI init err: cfg=%d en=%d\n", (int)csi_cfg_err, (int)csi_en_err);
+    }
 
     current_wifi_channel = -1;
 

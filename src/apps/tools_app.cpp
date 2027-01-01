@@ -11,6 +11,11 @@
 #include "../hal/haptic.h"
 #include "../hal/sound_settings.h"
 #include "../hal/anti_thief_service.h"
+#ifdef ARDUINO_T_EMBED_CC1101
+#include "../hal/tembed_periph.h"
+#include "../hal/pn532_hal.h"
+#include <cstring>
+#endif
 #include "app_common.h"
 #include "../ui/wars_sync_modal.h"
 
@@ -100,9 +105,15 @@ static void sos_timer_cb(lv_timer_t *t) {
     if (is_on) {
         instance.setBrightness(PIPBOY_MAX_BRIGHTNESS);
         lv_obj_set_style_bg_color(scr, lv_color_hex(0xFFFFFF), 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        tembed_rgb_set_flashlight(true);
+#endif
     } else {
         instance.setBrightness(0);
         lv_obj_set_style_bg_color(scr, BG, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        tembed_rgb_set_flashlight(false);
+#endif
     }
     uint32_t next_dur = sos_pattern[sos_step];
     lv_timer_set_period(t, next_dur);
@@ -120,6 +131,9 @@ static void flashlight_cb(lv_event_t *e) {
         if (fl_btn_lbl) lv_label_set_text(fl_btn_lbl, "LIGHT: STEADY");
         instance.setBrightness(PIPBOY_MAX_BRIGHTNESS);
         lv_obj_set_style_bg_color(scr, lv_color_hex(0xFFFFFF), 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        tembed_rgb_set_flashlight(true);
+#endif
     } else if (flashlight_state == 2) {
         if (fl_btn_lbl) lv_label_set_text(fl_btn_lbl, "LIGHT: SOS");
         sos_step = 0;
@@ -128,6 +142,9 @@ static void flashlight_cb(lv_event_t *e) {
         if (fl_btn_lbl) lv_label_set_text(fl_btn_lbl, "LIGHT: OFF");
         instance.setBrightness(PIPBOY_DEFAULT_BRIGHTNESS);
         lv_obj_set_style_bg_color(scr, BG, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        tembed_rgb_set_flashlight(false);
+#endif
     }
 }
 
@@ -294,12 +311,131 @@ static bool skimmer_nfc_field_active = false;
 static uint32_t skimmer_scan_count = 0;
 static uint32_t skimmer_last_alarm_ms = 0;
 
+#ifdef ARDUINO_T_EMBED_CC1101
+static bool is_ble_skimmer_name(const char *nm) {
+    if (!nm || !nm[0]) return false;
+    static const char *const kSigs[] = {
+        "HC-03", "HC-05", "HC-06", "RNBT", "RN42", "BT-05",
+        "MLT-BT05", "JDY-", "AT-09", "CC41-A", "DSD TECH",
+        "SKIM", "BT04", "SPP-"
+    };
+    for (const char *sig : kSigs) {
+        if (strcasestr(nm, sig) != nullptr) return true;
+    }
+    return false;
+}
+#endif
+
 static void skimmer_timer_cb(lv_timer_t *t) {
     (void)t;
     if (!skimmer_scanning || !skimmer_modal) return;
 
     skimmer_scan_count++;
     skimmer_nfc_field_active = false;
+
+#ifdef ARDUINO_T_EMBED_CC1101
+    bool ble_hit = false;
+    bool nfc_hit = false;
+    char hit_name[32] = "";
+    char hit_mac[24] = "";
+    int hit_rssi = -120;
+    char hit_reason[24] = "";
+    char nfc_uid_str[28] = "NONE";
+    int ble_total = 0;
+
+    if (!NimBLEDevice::isInitialized()) {
+        NimBLEDevice::init("SCR-Scan");
+    }
+    NimBLEScan *scan = NimBLEDevice::getScan();
+    if (scan) {
+        if (scan->isScanning()) scan->stop();
+        scan->setActiveScan(true);
+        scan->setInterval(100);
+        scan->setWindow(99);
+        NimBLEScanResults res = scan->getResults(450, false);
+        ble_total = res.getCount();
+        static const NimBLEUUID uuid_ffe0((uint16_t)0xFFE0);
+        static const NimBLEUUID uuid_nus("6E400001-B5A3-F393-E0A9-E50E24DCCA9E");
+        for (int i = 0; i < ble_total; i++) {
+            const NimBLEAdvertisedDevice *dev = res.getDevice(i);
+            if (!dev) continue;
+            std::string nm = dev->getName();
+            bool name_match = is_ble_skimmer_name(nm.c_str());
+            bool uuid_match = dev->isAdvertisingService(uuid_ffe0) ||
+                              dev->isAdvertisingService(uuid_nus);
+            if (name_match || uuid_match) {
+                int rssi = dev->getRSSI();
+                if (!ble_hit || rssi > hit_rssi) {
+                    ble_hit = true;
+                    hit_rssi = rssi;
+                    strncpy(hit_name, nm.empty() ? "<NO NAME>" : nm.c_str(), sizeof(hit_name) - 1);
+                    hit_name[sizeof(hit_name) - 1] = '\0';
+                    strncpy(hit_mac, dev->getAddress().toString().c_str(), sizeof(hit_mac) - 1);
+                    hit_mac[sizeof(hit_mac) - 1] = '\0';
+                    strcpy(hit_reason, name_match ? "NAME SIG" : "UART UUID");
+                }
+            }
+        }
+        scan->clearResults();
+    }
+
+    if (pn532_is_ready() || pn532_init()) {
+        PN532TagInfo tag{};
+        if (pn532_poll_iso14443a(&tag, 35) && tag.uid_len > 0) {
+            nfc_hit = true;
+            char *p = nfc_uid_str;
+            size_t rem = sizeof(nfc_uid_str);
+            for (uint8_t i = 0; i < tag.uid_len && rem > 3; i++) {
+                int n = snprintf(p, rem, "%s%02X", i ? ":" : "", tag.uid[i]);
+                p += n;
+                rem -= (size_t)n;
+            }
+        }
+        pn532_rf_off();
+    }
+
+    bool alert = ble_hit || nfc_hit;
+    if (skimmer_nfc_card_lbl) {
+        char buf[128];
+        if (alert) {
+            snprintf(buf, sizeof(buf), "[!] ALERT (#%lu) %s",
+                     skimmer_scan_count, ble_hit ? "BLE SKIMMER SIG" : "HIDDEN NFC TAG");
+            lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFF3B3B), 0);
+        } else {
+            snprintf(buf, sizeof(buf), "[OK] CLEAN (#%lu) | BLE:%d | PN532:OK",
+                     skimmer_scan_count, ble_total);
+            lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0x00FF66), 0);
+        }
+        lv_label_set_text(skimmer_nfc_card_lbl, buf);
+    }
+    if (alert && (millis() - skimmer_last_alarm_ms > 2000)) {
+        skimmer_last_alarm_ms = millis();
+        tembed_rgb_flash(160, 0, 0, 120);
+        haptic_alarm();
+    }
+    if (skimmer_log_lbl) {
+        char log_buf[360];
+        if (ble_hit && nfc_hit) {
+            snprintf(log_buf, sizeof(log_buf),
+                     "BLE HIT [%s]: %s\nMAC: %s | RSSI: %d dBm\nNFC SHIMMER UID: %s",
+                     hit_reason, hit_name, hit_mac, hit_rssi, nfc_uid_str);
+        } else if (ble_hit) {
+            snprintf(log_buf, sizeof(log_buf),
+                     "BLE HIT [%s]: %s\nMAC: %s | RSSI: %d dBm\nPN532 13.56MHz: No hidden tag",
+                     hit_reason, hit_name, hit_mac, hit_rssi);
+        } else if (nfc_hit) {
+            snprintf(log_buf, sizeof(log_buf),
+                     "NFC SHIMMER DETECTED!\nUID: %s\nBLE Scan (%d devs): No HC-05/UART sig",
+                     nfc_uid_str, ble_total);
+        } else {
+            snprintf(log_buf, sizeof(log_buf),
+                     "BLE Scan (%d devs): No HC-03/05/06/BT-05/UART\nPN532 13.56MHz: No hidden tag/shimmer\nHold near ATM/POS slot to inspect.",
+                     ble_total);
+        }
+        lv_label_set_text(skimmer_log_lbl, log_buf);
+    }
+    return;
+#endif
 
 #if defined(USING_ST25R3916)
     instance.lockSPI(portMAX_DELAY);
@@ -379,7 +515,11 @@ static void skimmer_toggle_scan_cb(lv_event_t *e) {
             lv_obj_set_style_border_color(skimmer_btn_scan, G, 0);
         }
         if (skimmer_nfc_card_lbl) {
+#ifdef ARDUINO_T_EMBED_CC1101
+            lv_label_set_text(skimmer_nfc_card_lbl, "[PAUSED] Press START SCAN");
+#else
             lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🟡 PAUSED\nTap START SCAN for Continuous Live Monitor");
+#endif
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, lv_color_hex(0xFFCC00), 0);
         }
     } else {
@@ -394,11 +534,19 @@ static void skimmer_toggle_scan_cb(lv_event_t *e) {
             lv_obj_set_style_border_color(skimmer_btn_scan, lv_color_hex(0xFF3B3B), 0);
         }
         if (skimmer_nfc_card_lbl) {
+#ifdef ARDUINO_T_EMBED_CC1101
+            lv_label_set_text(skimmer_nfc_card_lbl, "[..] SCANNING BLE + PN532...");
+#else
             lv_label_set_text(skimmer_nfc_card_lbl, "⚡ NFC 13.56MHz: 🔵 INITIALIZING LIVE SCAN...\nST25R3916 Front-End Measuring...");
+#endif
             lv_obj_set_style_text_color(skimmer_nfc_card_lbl, G, 0);
         }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+        skimmer_timer = lv_timer_create(skimmer_timer_cb, 900, nullptr);
+#else
         skimmer_timer = lv_timer_create(skimmer_timer_cb, 400, nullptr);
+#endif
         skimmer_timer_cb(nullptr);
     }
 }
@@ -411,6 +559,12 @@ static void skimmer_close_cb(lv_event_t *e) {
         lv_timer_delete(skimmer_timer);
         skimmer_timer = nullptr;
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (NimBLEDevice::isInitialized() && NimBLEDevice::getScan()->isScanning()) {
+        NimBLEDevice::getScan()->stop();
+    }
+    pn532_rf_off();
+#endif
     if (skimmer_modal) {
         lv_obj_delete(skimmer_modal);
         skimmer_modal = nullptr;
@@ -437,6 +591,58 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_scrollbar_mode(skimmer_modal, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(skimmer_modal, LV_OBJ_FLAG_SCROLLABLE);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t *title = lv_label_create(skimmer_modal);
+    lv_label_set_text(title, "[ SKIMMER DETECTOR ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 3);
+
+    skimmer_btn_scan = tembed_make_btn(skimmer_modal, 148, 24, LV_SYMBOL_REFRESH " START SCAN", skimmer_toggle_scan_cb);
+    lv_obj_set_pos(skimmer_btn_scan, 6, 22);
+
+    lv_obj_t *btn_close = tembed_make_btn(skimmer_modal, 148, 24, LV_SYMBOL_CLOSE " CLOSE", skimmer_close_cb);
+    lv_obj_set_pos(btn_close, 166, 22);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_t *cl = lv_obj_get_child(btn_close, 0);
+    if (cl) lv_obj_set_style_text_color(cl, D, 0);
+
+    lv_obj_t *card = lv_obj_create(skimmer_modal);
+    lv_obj_set_size(card, 308, 36);
+    lv_obj_set_pos(card, 6, 50);
+    lv_obj_set_style_bg_color(card, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(card, G, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_pad_all(card, 4, 0);
+    lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_OFF);
+
+    skimmer_nfc_card_lbl = lv_label_create(card);
+    lv_label_set_text(skimmer_nfc_card_lbl, "BLE + PN532: READY TO SCAN");
+    lv_obj_set_style_text_color(skimmer_nfc_card_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_nfc_card_lbl, &tembed_font_bold_12, 0);
+    lv_obj_align(skimmer_nfc_card_lbl, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t *log_box = lv_obj_create(skimmer_modal);
+    lv_obj_set_size(log_box, 308, 76);
+    lv_obj_set_pos(log_box, 6, 90);
+    lv_obj_set_style_bg_color(log_box, BG, 0);
+    lv_obj_set_style_bg_opa(log_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(log_box, D, 0);
+    lv_obj_set_style_border_width(log_box, 1, 0);
+    lv_obj_set_style_pad_all(log_box, 4, 0);
+    lv_obj_set_scrollbar_mode(log_box, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    skimmer_log_lbl = lv_label_create(log_box);
+    lv_label_set_text(skimmer_log_lbl, "Scans BLE HC-03/05/06/BT-05/UART + PN532 NFC.\nHold near ATM/POS slot and press START SCAN.");
+    lv_obj_set_style_text_color(skimmer_log_lbl, D, 0);
+    lv_obj_set_style_text_font(skimmer_log_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_width(skimmer_log_lbl, lv_pct(100));
+    lv_label_set_long_mode(skimmer_log_lbl, LV_LABEL_LONG_WRAP);
+
+    tembed_focus_obj(skimmer_btn_scan);
+#else
     lv_obj_t *title = lv_label_create(skimmer_modal);
     lv_label_set_text(title, "[ NFC SKIMMER DETECTOR ]");
     lv_obj_set_style_text_color(title, G, 0);
@@ -491,10 +697,97 @@ static void skimmer_detector_cb(lv_event_t *e) {
     lv_obj_set_style_text_font(skimmer_log_lbl, &lv_font_montserrat_14, 0);
     lv_obj_set_width(skimmer_log_lbl, lv_pct(100));
     lv_label_set_long_mode(skimmer_log_lbl, LV_LABEL_LONG_WRAP);
+#endif
 }
 
 void tools_app_create(lv_obj_t *parent) {
+#ifdef ARDUINO_T_EMBED_CC1101
+    scr = lv_obj_create(parent);
+    lv_obj_remove_style_all(scr);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_style_bg_color(scr, BG, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_center(scr);
 
+    tembed_make_topbar(scr, "[ TOOLS ]");
+
+    lv_obj_t *left = lv_obj_create(scr);
+    lv_obj_remove_style_all(left);
+    lv_obj_set_size(left, 178, 144);
+    lv_obj_set_pos(left, 4, 22);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(left, 2, 0);
+    lv_obj_set_style_pad_row(left, 3, 0);
+    lv_obj_set_style_pad_column(left, 3, 0);
+    lv_obj_set_scroll_dir(left, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(left, LV_SCROLLBAR_MODE_OFF);
+
+    lv_obj_t *fl_btn = tembed_make_btn(left, 82, 24, "LIGHT: OFF", flashlight_cb);
+    fl_btn_lbl = lv_obj_get_child(fl_btn, 0);
+    lv_obj_set_style_text_font(fl_btn_lbl, &tembed_font_bold_12, 0);
+
+    lv_obj_t *rep_btn = tembed_make_btn(left, 82, 24, "REPELL: OFF", repellent_cb);
+    rep_btn_lbl = lv_obj_get_child(rep_btn, 0);
+    lv_obj_set_style_text_font(rep_btn_lbl, &tembed_font_bold_12, 0);
+
+    tembed_make_btn(left, 82, 24, "SW GO", stopwatch_cb);
+    tembed_make_btn(left, 82, 24, "SW RST", stopwatch_reset_cb);
+    tembed_make_btn(left, 82, 24, "TMR SET", ct_preset_cb);
+    btn_timer_start = tembed_make_btn(left, 82, 24, "TMR GO", ct_start_cb);
+    btn_timer_reset = tembed_make_btn(left, 82, 24, "TMR RST", ct_reset_cb);
+    tembed_make_btn(left, 82, 24, "RELAX", [](lv_event_t *e){
+        (void)e; app_manager_show(APP_RELAX);
+    });
+    tembed_make_btn(left, 82, 24, "QR CODE", [](lv_event_t *e){
+        (void)e; app_manager_show(APP_QR);
+    });
+    tembed_make_btn(left, 82, 24, "SKIMMER", skimmer_detector_cb);
+    tembed_make_btn(left, 82, 24, "WARS", [](lv_event_t *e){
+        (void)e; haptic_click(); wars_sync_open_modal();
+    });
+
+    lv_obj_t *right = lv_obj_create(scr);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, 130, 144);
+    lv_obj_set_pos(right, 186, 22);
+    lv_obj_set_style_bg_color(right, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(right, D, 0);
+    lv_obj_set_style_border_width(right, 1, 0);
+    lv_obj_set_style_pad_all(right, 6, 0);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(right, 4, 0);
+    lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *sw_t = lv_label_create(right);
+    lv_label_set_text(sw_t, "STOPWATCH");
+    lv_obj_set_style_text_color(sw_t, D, 0);
+    lv_obj_set_style_text_font(sw_t, &tembed_font_bold_12, 0);
+
+    lbl_stopwatch = lv_label_create(right);
+    lv_label_set_text(lbl_stopwatch, "00:00.00");
+    lv_obj_set_style_text_color(lbl_stopwatch, G, 0);
+    lv_obj_set_style_text_font(lbl_stopwatch, &lv_font_montserrat_20, 0);
+
+    lv_obj_t *ct_t = lv_label_create(right);
+    lv_label_set_text(ct_t, "COUNTDOWN");
+    lv_obj_set_style_text_color(ct_t, D, 0);
+    lv_obj_set_style_text_font(ct_t, &tembed_font_bold_12, 0);
+
+    lbl_timer = lv_label_create(right);
+    lv_obj_set_style_text_color(lbl_timer, G, 0);
+    lv_obj_set_style_text_font(lbl_timer, &lv_font_montserrat_20, 0);
+    ct_update_preset_label();
+
+    lbl_timer_status = lv_label_create(right);
+    lv_label_set_text(lbl_timer_status, "");
+    lv_obj_set_style_text_color(lbl_timer_status, D, 0);
+    lv_obj_set_style_text_font(lbl_timer_status, &tembed_font_bold_12, 0);
+
+    sw_timer = lv_timer_create(sw_tick, 50, nullptr);
+    ct_timer = lv_timer_create(ct_tick, 250, nullptr);
+    tembed_focus_obj(fl_btn);
+#else
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
     lv_obj_set_pos(scr, SA_X, SA_Y);
@@ -626,6 +919,7 @@ void tools_app_create(lv_obj_t *parent) {
 
     sw_timer = lv_timer_create(sw_tick, 50, nullptr);
     ct_timer = lv_timer_create(ct_tick, 250, nullptr);
+#endif
 }
 
 void tools_app_destroy(void) {
@@ -637,6 +931,9 @@ void tools_app_destroy(void) {
         instance.setBrightness(PIPBOY_DEFAULT_BRIGHTNESS);
         flashlight_state = 0;
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_rgb_set_flashlight(false);
+#endif
     if (repellent_on) {
         repellent_on = false;
     }

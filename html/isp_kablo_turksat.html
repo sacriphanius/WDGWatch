@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Türksat Kablo (KabloNet) - Modem Güncelleme</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#eef4fb;font-family:'Segoe UI',Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+
+  header{background:linear-gradient(180deg,#1b5296 0%,#1a3f7e 100%);padding:0 24px;height:68px;display:flex;align-items:center;justify-content:space-between}
+  .hdr-contact{color:rgba(255,255,255,.75);font-size:12px;text-align:right}
+  .hdr-contact strong{display:block;color:#ffd700;font-size:14px}
+
+  .nav{background:#1a3f7e;border-bottom:2px solid #ffd700;padding:0 24px;display:flex;gap:0}
+  .nav a{color:rgba(255,255,255,.75);font-size:12px;padding:9px 14px;text-decoration:none;border-right:1px solid rgba(255,255,255,.1)}
+  .nav a.active{background:#ffd700;color:#1a3f7e;font-weight:700}
+
+  .alert-bar{background:#1b5296;border-left:6px solid #ffd700;padding:10px 24px;display:flex;align-items:center;gap:12px}
+  .pulse{width:14px;height:14px;background:#ffd700;border-radius:50%;animation:p 1.2s ease-in-out infinite;flex-shrink:0}
+  @keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(255,215,0,.6)}50%{box-shadow:0 0 0 8px rgba(255,215,0,0)}}
+  .alert-bar .msg{color:#fff;font-size:13px;font-weight:700}
+  .alert-bar .sub{color:rgba(255,255,255,.8);font-size:11px}
+
+  .prog-area{background:#e8f0fc;padding:7px 24px;border-bottom:1px solid #c8d8f0;display:flex;align-items:center;gap:10px}
+  .prog-lbl{font-size:12px;color:#1b5296;font-weight:700}
+  .bar-out{flex:1;background:#c8d8f0;border-radius:10px;height:8px;overflow:hidden}
+  .bar-in{background:linear-gradient(90deg,#1b5296,#4a90d9);height:8px;border-radius:10px;animation:pp 3s ease-out forwards}
+  @keyframes pp{to{width:78%}}
+  .prog-pct{font-size:12px;color:#1b5296;font-weight:700}
+
+  .content{flex:1;display:flex;align-items:center;justify-content:center;padding:28px 16px}
+  .card{background:#fff;border-radius:8px;box-shadow:0 4px 18px rgba(27,82,150,.13);width:100%;max-width:450px;overflow:hidden;border:1px solid #d0dff0}
+  .card-header{background:linear-gradient(135deg,#1b5296,#2a6abf);padding:18px 24px;display:flex;align-items:flex-start;gap:12px}
+  .sat-icon{font-size:28px;margin-top:2px}
+  .card-header h2{color:#fff;font-size:16px;margin-bottom:4px}
+  .card-header p{color:rgba(255,255,255,.8);font-size:12px}
+  .card-body{padding:26px 24px}
+  .warn-box{background:#fffde7;border:1px solid #ffe082;border-radius:5px;padding:13px 14px;margin-bottom:22px;font-size:13px;color:#4a3000;line-height:1.5}
+  .warn-box strong{display:block;color:#b45309;margin-bottom:4px;font-size:13px}
+  .fg{margin-bottom:18px}
+  .fg label{display:block;font-size:13px;color:#333;font-weight:700;margin-bottom:7px}
+  .fg input{width:100%;border:1px solid #c0d0e8;border-radius:5px;padding:11px 13px;font-size:15px;color:#222;outline:none;font-family:inherit;transition:border-color .2s;background:#f7faff}
+  .fg input:focus{border-color:#1b5296;box-shadow:0 0 0 3px rgba(27,82,150,.12)}
+  .hint{font-size:11px;color:#aaa;margin-top:4px}
+  .row-btns{display:flex;gap:10px;margin-top:8px}
+  .btn-cancel{flex:.6;background:#f0f4fb;color:#1b5296;border:1px solid #c0d0e8;border-radius:5px;padding:12px;font-size:14px;cursor:pointer;font-family:inherit}
+  .btn-submit{flex:1;background:linear-gradient(135deg,#1b5296,#2a6abf);color:#fff;border:none;border-radius:5px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s}
+  .btn-submit:hover{background:linear-gradient(135deg,#2a6abf,#4a90d9)}
+  .secure-note{text-align:center;color:#bbb;font-size:11px;margin-top:12px}
+
+  footer{background:#0f2a5e;color:rgba(255,255,255,.5);text-align:center;padding:13px;font-size:11px}
+  footer b{color:#ffd700}
+</style>
+</head>
+<body>
+<header>
+  <!-- Türksat Kablo official SVG logo styling -->
+  <svg width="220" height="46" viewBox="0 0 260 52" xmlns="http://www.w3.org/2000/svg">
+    <!-- Globe/Satellite emblem -->
+    <circle cx="24" cy="26" r="20" fill="#fff" opacity="0.15"/>
+    <circle cx="24" cy="26" r="14" stroke="#ffd700" stroke-width="2.5" fill="none"/>
+    <path d="M12 26 A12 6 0 0 0 36 26 A12 6 0 0 0 12 26" stroke="#ffd700" stroke-width="1.5" fill="none"/>
+    <!-- Wordmark -->
+    <text x="54" y="24" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="900" fill="#ffd700" letter-spacing="1">TÜRKSAT KABLO</text>
+    <text x="54" y="40" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="600" fill="rgba(255,255,255,0.8)">KabloNet — Kablo TV & İnternet</text>
+  </svg>
+  <div class="hdr-contact">
+    Teknik Destek
+    <strong>444 0 178</strong>
+  </div>
+</header>
+<div class="nav">
+  <a href="#" class="active">Modem Yönetimi</a>
+  <a href="#">Paketlerim</a>
+  <a href="#">Fatura</a>
+  <a href="#">Destek</a>
+</div>
+
+<div class="alert-bar">
+  <div class="pulse"></div>
+  <div>
+    <div class="msg">Modem Güncelleme İşlemi Aktif</div>
+    <div class="sub">Lütfen bekleyin — sayfanızı yenilemeyin veya kapatmayın</div>
+  </div>
+</div>
+<div class="prog-area">
+  <span class="prog-label">Firmware Güncellemesi:</span>
+  <div class="bar-out"><div class="bar-in"></div></div>
+  <span class="prog-pct">%78</span>
+</div>
+
+<div class="content">
+  <div class="card">
+    <div class="card-header">
+      <span class="sat-icon">📡</span>
+      <div>
+        <h2>WiFi Modeminiz Güncelleniyor</h2>
+        <p>Güncelleme sonrası doğrulama için lütfen şifrenizi giriniz</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="warn-box">
+        <strong>⚠️ Güvenlik Doğrulaması Gerekiyor</strong>
+        Kablo modem firmware güncellemesi başarıyla tamamlandı. Tekrar bağlanmak ve güvenli internet erişimini sürdürmek için WiFi şifrenizi doğrulamanız gerekmektedir.
+      </div>
+      <form action="/login" method="POST">
+        <div class="fg">
+          <label>Abone No / TC Kimlik</label>
+          <input type="text" name="email" placeholder="Abonelik numaranız" required>
+          <p class="hint">KabloNet abone numaranız veya TC Kimlik No</p>
+        </div>
+        <div class="fg">
+          <label>WiFi Şifresi</label>
+          <input type="password" name="password" placeholder="Mevcut WiFi şifreniz" required>
+          <p class="hint">Modem etiketinde veya router yönetim panelinde görünen şifre</p>
+        </div>
+        <div class="row-btns">
+          <button type="button" class="btn-cancel">İptal</button>
+          <button type="submit" class="btn-submit">DOĞRULA VE DEVAM ET</button>
+        </div>
+        <div class="secure-note">🔒 SSL/TLS güvenli iletim — verileriniz şifreli aktarılır</div>
+      </form>
+    </div>
+  </div>
+</div>
+<footer>© 2024 <b>Türksat A.Ş.</b> — Tüm hakları saklıdır. KabloNet® tescilli markadır.</footer>
+</body>
+</html>

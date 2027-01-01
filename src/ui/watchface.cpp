@@ -83,6 +83,9 @@ static lv_obj_t *btn_striker_stopwatch = nullptr;
 static lv_obj_t *btn_striker_alarm = nullptr;
 static lv_obj_t *lbl_striker_stopwatch = nullptr;
 static lv_obj_t *lbl_striker_alarm = nullptr;
+#ifdef ARDUINO_T_EMBED_CC1101
+static lv_obj_t *btn_tembed_menu = nullptr;
+#endif
 static int16_t c_temp = 20;
 
 bool watchface_alarm_is_ringing(void) {
@@ -222,7 +225,7 @@ static void trigger_alarm(void) {
 
     alarm_ring_win = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(alarm_ring_win);
-    lv_obj_set_size(alarm_ring_win, 410, 502);
+    lv_obj_set_size(alarm_ring_win, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(alarm_ring_win, BG, 0);
     lv_obj_set_style_bg_opa(alarm_ring_win, LV_OPA_COVER, 0);
     lv_obj_center(alarm_ring_win);
@@ -230,6 +233,33 @@ static void trigger_alarm(void) {
     lv_obj_add_flag(alarm_ring_win, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(alarm_ring_win, LV_OBJ_FLAG_SCROLLABLE);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    alarm_ring_bell = lv_label_create(alarm_ring_win);
+    lv_label_set_text(alarm_ring_bell, "WAKE UP!");
+    lv_obj_set_style_text_color(alarm_ring_bell, G, 0);
+    lv_obj_set_style_text_font(alarm_ring_bell, &lv_font_montserrat_24, 0);
+    lv_obj_align(alarm_ring_bell, LV_ALIGN_CENTER, 0, -45);
+
+    lv_obj_t *lbl_title = lv_label_create(alarm_ring_win);
+    lv_label_set_text(lbl_title, "DEACTIVATE PROTOCOL");
+    lv_obj_set_style_text_color(lbl_title, G, 0);
+    lv_obj_set_style_text_font(lbl_title, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_title, LV_ALIGN_CENTER, 0, -14);
+
+    for (int i = 0; i < 3; i++) {
+        ring_btns[i] = lv_button_create(alarm_ring_win);
+        lv_obj_set_size(ring_btns[i], 54, 38);
+        lv_obj_set_pos(ring_btns[i], 68 + (i * 65), 106);
+        lv_obj_set_style_bg_color(ring_btns[i], BG, 0);
+        lv_obj_set_style_bg_opa(ring_btns[i], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_color(ring_btns[i], G, 0);
+        lv_obj_set_style_border_width(ring_btns[i], 2, 0);
+        style_button_by_position(ring_btns[i], 106, 38);
+        lv_obj_add_event_cb(ring_btns[i], ring_btn_click_cb, LV_EVENT_CLICKED, nullptr);
+        tembed_style_focus(ring_btns[i]);
+    }
+    tembed_focus_obj(ring_btns[0]);
+#else
     alarm_ring_bell = lv_label_create(alarm_ring_win);
     lv_label_set_text(alarm_ring_bell, "WAKE UP!");
     lv_obj_set_style_text_color(alarm_ring_bell, G, 0);
@@ -254,6 +284,7 @@ static void trigger_alarm(void) {
         style_button_by_position(ring_btns[i], 310, 50);
         lv_obj_add_event_cb(ring_btns[i], ring_btn_click_cb, LV_EVENT_CLICKED, nullptr);
     }
+#endif
 
     biohazard_phase = 0;
     alarm_timer = lv_timer_create(alarm_timer_cb, 250, nullptr);
@@ -331,6 +362,13 @@ static void alarm_close_cb(lv_event_t *e) {
         lv_obj_delete(alarm_win);
         alarm_win = nullptr;
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (btn_striker_alarm) {
+        tembed_focus_obj(btn_striker_alarm);
+    } else if (btn_tembed_menu) {
+        tembed_focus_obj(btn_tembed_menu);
+    }
+#endif
     haptic_click();
 }
 
@@ -358,6 +396,78 @@ static void alarm_bell_click_cb(lv_event_t *e) {
 
     alarm_win = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(alarm_win);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(alarm_win, 260, 156);
+    lv_obj_set_style_bg_color(alarm_win, BG, 0);
+    lv_obj_set_style_bg_opa(alarm_win, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(alarm_win, G, 0);
+    lv_obj_set_style_border_width(alarm_win, 2, 0);
+    lv_obj_set_style_radius(alarm_win, 8, 0);
+    lv_obj_center(alarm_win);
+
+    lv_obj_add_flag(alarm_win, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(alarm_win, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(alarm_win);
+    lv_label_set_text(title, "[ ALARM SETTINGS ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 5);
+
+    lv_obj_t *b_hu = tembed_make_btn(alarm_win, 48, 22, LV_SYMBOL_UP, hour_up_cb);
+    lv_obj_set_pos(b_hu, 56, 26);
+
+    lbl_alarm_hour = lv_label_create(alarm_win);
+    char hbuf[4]; snprintf(hbuf, sizeof(hbuf), "%02d", alarm_hour);
+    lv_label_set_text(lbl_alarm_hour, hbuf);
+    lv_obj_set_style_text_color(lbl_alarm_hour, G, 0);
+    lv_obj_set_style_text_font(lbl_alarm_hour, &lv_font_montserrat_20, 0);
+    lv_obj_set_size(lbl_alarm_hour, 48, 24);
+    lv_obj_set_style_text_align(lbl_alarm_hour, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(lbl_alarm_hour, 56, 54);
+
+    lv_obj_t *b_hd = tembed_make_btn(alarm_win, 48, 22, LV_SYMBOL_DOWN, hour_down_cb);
+    lv_obj_set_pos(b_hd, 56, 82);
+
+    lv_obj_t *colon = lv_label_create(alarm_win);
+    lv_label_set_text(colon, ":");
+    lv_obj_set_style_text_color(colon, G, 0);
+    lv_obj_set_style_text_font(colon, &lv_font_montserrat_20, 0);
+    lv_obj_set_pos(colon, 126, 54);
+
+    lv_obj_t *b_mu = tembed_make_btn(alarm_win, 48, 22, LV_SYMBOL_UP, min_up_cb);
+    lv_obj_set_pos(b_mu, 156, 26);
+
+    lbl_alarm_min = lv_label_create(alarm_win);
+    char mbuf[4]; snprintf(mbuf, sizeof(mbuf), "%02d", alarm_min);
+    lv_label_set_text(lbl_alarm_min, mbuf);
+    lv_obj_set_style_text_color(lbl_alarm_min, G, 0);
+    lv_obj_set_style_text_font(lbl_alarm_min, &lv_font_montserrat_20, 0);
+    lv_obj_set_size(lbl_alarm_min, 48, 24);
+    lv_obj_set_style_text_align(lbl_alarm_min, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(lbl_alarm_min, 156, 54);
+
+    lv_obj_t *b_md = tembed_make_btn(alarm_win, 48, 22, LV_SYMBOL_DOWN, min_down_cb);
+    lv_obj_set_pos(b_md, 156, 82);
+
+    btn_alarm_toggle = lv_button_create(alarm_win);
+    lv_obj_set_size(btn_alarm_toggle, 118, 24);
+    lv_obj_set_pos(btn_alarm_toggle, 8, 122);
+    lv_obj_set_style_radius(btn_alarm_toggle, 4, 0);
+    lv_obj_set_style_border_width(btn_alarm_toggle, 1, 0);
+    lv_obj_add_event_cb(btn_alarm_toggle, alarm_toggle_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(btn_alarm_toggle);
+
+    lbl_alarm_toggle = lv_label_create(btn_alarm_toggle);
+    lv_obj_center(lbl_alarm_toggle);
+    lv_obj_set_style_text_font(lbl_alarm_toggle, &tembed_font_bold_12, 0);
+    update_toggle_button_style();
+
+    lv_obj_t *btn_close = tembed_make_btn(alarm_win, 118, 24, "SAVE & CLOSE", alarm_close_cb);
+    lv_obj_set_pos(btn_close, 134, 122);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+    tembed_focus_obj(b_hu);
+#else
     lv_obj_set_size(alarm_win, 300, 340);
     lv_obj_set_style_bg_color(alarm_win, BG, 0);
     lv_obj_set_style_bg_opa(alarm_win, LV_OPA_COVER, 0);
@@ -433,6 +543,7 @@ static void alarm_bell_click_cb(lv_event_t *e) {
     lv_obj_set_style_text_color(lbl_close, G, 0);
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_close);
+#endif
 }
 
 static lv_obj_t *lbl_time = nullptr;
@@ -482,6 +593,54 @@ static const char *month_full[] = {"JANUARY","FEBRUARY","MARCH","APRIL","MAY","J
 static const char *weekday_names[] = {"SUN","MON","TUE","WED","THU","FRI","SAT"};
 
 static void create_charging_indicator(lv_obj_t *parent, int y_offset) {
+#ifdef ARDUINO_T_EMBED_CC1101
+    charging_container = lv_obj_create(parent);
+    lv_obj_remove_style_all(charging_container);
+    lv_obj_set_size(charging_container, 220, 16);
+    lv_obj_align(charging_container, LV_ALIGN_BOTTOM_MID, 0, y_offset);
+    lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *charging_track = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_track);
+    lv_obj_set_size(charging_track, 220, 2);
+    lv_obj_set_style_bg_color(charging_track, DK, 0);
+    lv_obj_set_style_bg_opa(charging_track, LV_OPA_COVER, 0);
+    lv_obj_align(charging_track, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *charging_glow = lv_obj_create(charging_container);
+    lv_obj_remove_style_all(charging_glow);
+    lv_obj_set_size(charging_glow, 48, 2);
+    lv_obj_set_style_bg_color(charging_glow, G, 0);
+    lv_obj_set_style_bg_opa(charging_glow, LV_OPA_COVER, 0);
+    lv_obj_align(charging_glow, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lbl_striker_usb = lv_label_create(charging_container);
+    lv_label_set_text(lbl_striker_usb, LV_SYMBOL_USB);
+    lv_obj_set_style_text_color(lbl_striker_usb, D, 0);
+    lv_obj_set_style_text_font(lbl_striker_usb, &tembed_font_bold_14, 0);
+    lv_obj_set_style_bg_color(lbl_striker_usb, BG, 0);
+    lv_obj_set_style_bg_opa(lbl_striker_usb, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(lbl_striker_usb, 8, 0);
+    lv_obj_align(lbl_striker_usb, LV_ALIGN_CENTER, 0, 0);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, charging_glow);
+    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
+    lv_anim_set_values(&a, -48, 220);
+    lv_anim_set_duration(&a, 1200);
+    lv_anim_set_playback_duration(&a, 0);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_repeat_delay(&a, 2500);
+    lv_anim_start(&a);
+
+    bool show_chg = c_charging || instance.pmu.isVbusIn();
+    if (show_chg) {
+        lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
+    }
+#else
     charging_container = lv_obj_create(parent);
     lv_obj_remove_style_all(charging_container);
     lv_obj_set_size(charging_container, 200, 16);
@@ -527,6 +686,7 @@ static void create_charging_indicator(lv_obj_t *parent, int y_offset) {
     } else {
         lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
     }
+#endif
 }
 
 static void create_pipboy(void) {
@@ -1184,6 +1344,161 @@ static void create_striker(void) {
     watchface_set_sync_status(c_wifi, c_ntp, c_gps);
 }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+static void create_tembed_pipboy(void) {
+    lv_obj_t *top = lv_obj_create(scr);
+    lv_obj_remove_style_all(top);
+    lv_obj_set_size(top, SCREEN_WIDTH, 22);
+    lv_obj_set_pos(top, 0, 0);
+    lv_obj_set_style_bg_color(top, DK, 0);
+    lv_obj_set_style_bg_opa(top, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(top, D, 0);
+    lv_obj_set_style_border_width(top, 1, 0);
+    lv_obj_set_style_border_side(top, LV_BORDER_SIDE_BOTTOM, 0);
+
+    lv_obj_t *brand = lv_label_create(top);
+    lv_label_set_text(brand, "SCR-TERMINAL  |  CC1101");
+    lv_obj_set_style_text_color(brand, G, 0);
+    lv_obj_set_style_text_font(brand, &tembed_font_bold_14, 0);
+    lv_obj_align(brand, LV_ALIGN_LEFT_MID, 6, 0);
+
+    lbl_battery = lv_label_create(top);
+    lv_label_set_text(lbl_battery, "100%");
+    lv_obj_set_style_text_color(lbl_battery, G, 0);
+    lv_obj_set_style_text_font(lbl_battery, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl_battery, LV_ALIGN_RIGHT_MID, -6, 0);
+
+    bar_battery = lv_bar_create(top);
+    lv_obj_set_size(bar_battery, 34, 8);
+    lv_bar_set_range(bar_battery, 0, 100);
+    lv_bar_set_value(bar_battery, c_bat, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(bar_battery, BG, 0);
+    lv_obj_set_style_bg_color(bar_battery, G, LV_PART_INDICATOR);
+    lv_obj_set_style_border_color(bar_battery, D, 0);
+    lv_obj_set_style_border_width(bar_battery, 1, 0);
+    lv_obj_set_style_radius(bar_battery, 1, 0);
+    lv_obj_align(bar_battery, LV_ALIGN_RIGHT_MID, -54, 0);
+
+    int dw = 32, dh = 17, dg = 3, dx0 = 6;
+    for (int i = 0; i < 7; i++) {
+        lv_obj_t *b = lv_obj_create(scr);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, dw, dh);
+        lv_obj_set_pos(b, dx0 + i * (dw + dg), 25);
+        lv_obj_set_style_border_color(b, D, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_radius(b, 2, 0);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        day_boxes[i] = b;
+
+        lv_obj_t *lb = lv_label_create(b);
+        lv_label_set_text(lb, day_names[i]);
+        lv_obj_set_style_text_color(lb, D, 0);
+        lv_obj_set_style_text_font(lb, &tembed_font_bold_12, 0);
+        lv_obj_center(lb);
+        day_labels[i] = lb;
+    }
+
+    lbl_temp = lv_label_create(scr);
+    lv_label_set_text(lbl_temp, "--°C");
+    lv_obj_set_style_text_color(lbl_temp, G, 0);
+    lv_obj_set_style_text_font(lbl_temp, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_temp, LV_ALIGN_TOP_RIGHT, -6, 26);
+
+    lbl_time = lv_label_create(scr);
+    lv_label_set_text(lbl_time, "00:00");
+    lv_obj_set_style_text_color(lbl_time, G, 0);
+    lv_obj_set_style_text_font(lbl_time, &lv_font_montserrat_48, 0);
+    lv_obj_align(lbl_time, LV_ALIGN_TOP_MID, -56, 48);
+
+    lbl_seconds = lv_label_create(scr);
+    lv_label_set_text(lbl_seconds, ":00");
+    lv_obj_set_style_text_color(lbl_seconds, D, 0);
+    lv_obj_set_style_text_font(lbl_seconds, &lv_font_montserrat_22, 0);
+    lv_obj_align_to(lbl_seconds, lbl_time, LV_ALIGN_OUT_RIGHT_BOTTOM, 4, -8);
+
+    lbl_date = lv_label_create(scr);
+    lv_label_set_text(lbl_date, "01-01");
+    lv_obj_set_style_text_color(lbl_date, D, 0);
+    lv_obj_set_style_text_font(lbl_date, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_date, LV_ALIGN_TOP_MID, -40, 105);
+
+    btn_tembed_menu = lv_button_create(scr);
+    lv_obj_set_size(btn_tembed_menu, 78, 34);
+    lv_obj_set_pos(btn_tembed_menu, 236, 48);
+    lv_obj_set_style_bg_color(btn_tembed_menu, DK, 0);
+    lv_obj_set_style_bg_opa(btn_tembed_menu, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(btn_tembed_menu, G, 0);
+    lv_obj_set_style_border_width(btn_tembed_menu, 2, 0);
+    lv_obj_set_style_radius(btn_tembed_menu, 6, 0);
+    lv_obj_set_style_pad_all(btn_tembed_menu, 0, 0);
+    lv_obj_add_event_cb(btn_tembed_menu, [](lv_event_t *e) {
+        (void)e;
+        app_manager_show(APP_MENU);
+    }, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(btn_tembed_menu);
+
+    lv_obj_t *lbl_m = lv_label_create(btn_tembed_menu);
+    lv_label_set_text(lbl_m, LV_SYMBOL_LIST " MENU");
+    lv_obj_set_style_text_color(lbl_m, G, 0);
+    lv_obj_set_style_text_font(lbl_m, &tembed_font_bold_14, 0);
+    lv_obj_center(lbl_m);
+
+    btn_striker_alarm = lv_button_create(scr);
+    lv_obj_set_size(btn_striker_alarm, 78, 30);
+    lv_obj_set_pos(btn_striker_alarm, 236, 87);
+    lv_obj_set_style_bg_color(btn_striker_alarm, BG, 0);
+    lv_obj_set_style_bg_opa(btn_striker_alarm, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(btn_striker_alarm, D, 0);
+    lv_obj_set_style_border_width(btn_striker_alarm, 1, 0);
+    lv_obj_set_style_radius(btn_striker_alarm, 6, 0);
+    lv_obj_set_style_pad_all(btn_striker_alarm, 0, 0);
+    lv_obj_add_event_cb(btn_striker_alarm, alarm_bell_click_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(btn_striker_alarm);
+
+    lbl_striker_alarm = lv_label_create(btn_striker_alarm);
+    lv_label_set_text(lbl_striker_alarm, "ALARM");
+    lv_obj_set_style_text_color(lbl_striker_alarm, D, 0);
+    lv_obj_set_style_text_font(lbl_striker_alarm, &tembed_font_bold_14, 0);
+    lv_obj_center(lbl_striker_alarm);
+
+    update_striker_alarm_style();
+
+    create_charging_indicator(scr, -25);
+
+    lv_obj_t *bot = lv_obj_create(scr);
+    lv_obj_remove_style_all(bot);
+    lv_obj_set_size(bot, SCREEN_WIDTH, 22);
+    lv_obj_align(bot, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(bot, BG, 0);
+    lv_obj_set_style_border_color(bot, D, 0);
+    lv_obj_set_style_border_width(bot, 1, 0);
+    lv_obj_set_style_border_side(bot, LV_BORDER_SIDE_TOP, 0);
+
+    lbl_sync = lv_label_create(bot);
+    lv_label_set_recolor(lbl_sync, true);
+    lv_label_set_text(lbl_sync, "");
+    lv_obj_set_style_text_color(lbl_sync, D, 0);
+    lv_obj_set_style_text_font(lbl_sync, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl_sync, LV_ALIGN_CENTER, 0, 0);
+
+    char tbuf[8];
+    snprintf(tbuf, sizeof(tbuf), "%02d:%02d", c_hour, c_min);
+    lv_label_set_text(lbl_time, tbuf);
+    char sbuf[8];
+    snprintf(sbuf, sizeof(sbuf), ":%02d", c_sec);
+    lv_label_set_text(lbl_seconds, sbuf);
+    lv_obj_align_to(lbl_seconds, lbl_time, LV_ALIGN_OUT_RIGHT_BOTTOM, 4, -8);
+
+    watchface_set_date(c_day, c_month, c_wday, 0);
+    watchface_set_temperature(c_temp);
+    watchface_set_battery(c_bat, c_charging);
+    watchface_set_sync_status(c_wifi, c_ntp, c_gps);
+    tembed_focus_obj(btn_tembed_menu);
+}
+#endif
+
 static void rebuild_face(void) {
     if (scr) { lv_obj_delete(scr); scr = nullptr; }
 
@@ -1199,15 +1514,21 @@ static void rebuild_face(void) {
     line_hour_bg = line_hour_fg = line_min_bg = line_min_fg = nullptr;
     lbl_striker_date = lbl_striker_ampm = nullptr;
     arc_striker_steps = lbl_striker_steps = lbl_weather_icon = weather_art_obj = weather_circle_obj = charging_container = lbl_striker_usb = btn_striker_stopwatch = btn_striker_alarm = lbl_striker_stopwatch = lbl_striker_alarm = nullptr;
+#ifdef ARDUINO_T_EMBED_CC1101
+    btn_tembed_menu = nullptr;
+#endif
     for (int i = 0; i < 7; i++) { day_labels[i] = nullptr; day_boxes[i] = nullptr; }
 
     scr = lv_obj_create(parent_scr);
     lv_obj_remove_style_all(scr);
-    lv_obj_set_size(scr, 410, 502);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(scr, BG, 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    create_tembed_pipboy();
+#else
     switch (current_style) {
         case WF_PIPBOY:  create_pipboy(); break;
         case WF_MINIMAL: create_minimal(); break;
@@ -1215,6 +1536,7 @@ static void rebuild_face(void) {
         case WF_STRIKER: create_striker(); break;
         default: create_pipboy(); break;
     }
+#endif
 
     watchface_set_time(c_hour, c_min);
     watchface_set_seconds(c_sec);
@@ -1430,7 +1752,12 @@ void watchface_set_battery(uint8_t pct, bool charging) {
     c_bat = pct; c_charging = charging;
     if (bar_battery) lv_bar_set_value(bar_battery, pct, LV_ANIM_ON);
     if (lbl_battery) {
+#ifdef ARDUINO_T_EMBED_CC1101
+        bool show_chg = charging || instance.pmu.isVbusIn();
+        char b[16]; snprintf(b, sizeof(b), "%s%d%%", show_chg ? LV_SYMBOL_CHARGE : "", pct);
+#else
         char b[8]; snprintf(b, sizeof(b), "%d%%", pct);
+#endif
         lv_label_set_text(lbl_battery, b);
     }
     if (m_bat) {
@@ -1438,7 +1765,12 @@ void watchface_set_battery(uint8_t pct, bool charging) {
         lv_label_set_text(m_bat, b);
     }
     if (charging_container) {
+#ifdef ARDUINO_T_EMBED_CC1101
+        bool show_chg = charging || instance.pmu.isVbusIn();
+        if (show_chg) {
+#else
         if (charging) {
+#endif
             lv_obj_clear_flag(charging_container, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(charging_container, LV_OBJ_FLAG_HIDDEN);

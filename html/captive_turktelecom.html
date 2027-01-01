@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Türk Telekom - Kablosuz Ağ Erişimi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f4f4f4;
+    font-family: Arial, Helvetica, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(135deg, #003da5 0%, #0066cc 100%);
+    padding: 0 20px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    background: #fff;
+    color: #003da5;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 4px 10px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+  .logo-sub { color: #fff; font-size: 13px; opacity: 0.9; }
+  .header-right { color: rgba(255,255,255,0.8); font-size: 12px; }
+  .content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .box {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+  }
+  .box-header {
+    background: linear-gradient(135deg, #003da5, #0066cc);
+    padding: 20px 28px;
+    color: #fff;
+  }
+  .box-header h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .box-header p { font-size: 12px; opacity: 0.85; }
+  .box-body { padding: 28px; }
+  .notice {
+    background: #e8f0fe;
+    border-left: 4px solid #003da5;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #003da5;
+    margin-bottom: 22px;
+    border-radius: 0 4px 4px 0;
+  }
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 13px; color: #555; margin-bottom: 7px; font-weight: 600; }
+  .form-group input {
+    width: 100%;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 11px 14px;
+    font-size: 14px;
+    color: #333;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus { border-color: #003da5; }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .check-row input { width: auto; }
+  .check-row label { font-size: 12px; color: #555; margin: 0; font-weight: 400; }
+  .btn-submit {
+    width: 100%;
+    background: #003da5;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: background 0.2s;
+  }
+  .btn-submit:hover { background: #0055cc; }
+  .terms {
+    text-align: center;
+    font-size: 11px;
+    color: #999;
+    margin-top: 14px;
+  }
+  .terms a { color: #003da5; text-decoration: none; }
+  footer {
+    background: #003da5;
+    color: rgba(255,255,255,0.7);
+    text-align: center;
+    padding: 14px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-box">TT</div>
+    <div class="logo-sub">Türk Telekom<br><span style="font-size:10px;opacity:0.7;">Kablosuz İnternet Erişimi</span></div>
+  </div>
+  <div class="header-right">Destek: 444 1 444</div>
+</header>
+<div class="content">
+  <div class="box">
+    <div class="box-header">
+      <h2>🔒 Güvenli Giriş</h2>
+      <p>Lütfen TT mağaza hesabınızla giriş yapın</p>
+    </div>
+    <div class="box-body">
+      <div class="notice">ℹ️ Ücretsiz Wi-Fi kullanımı için hesabınıza giriş yapmanız gerekmektedir.</div>
+      <form action="/login" method="POST">
+        <div class="form-group">
+          <label for="email">E-posta / Telefon Numarası</label>
+          <input type="text" name="email" id="email" placeholder="ornek@email.com" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Şifre</label>
+          <input type="password" name="password" id="password" placeholder="••••••••" required>
+        </div>
+        <div class="check-row">
+          <input type="checkbox" id="remember" checked>
+          <label for="remember">Beni hatırla (30 gün)</label>
+        </div>
+        <button type="submit" class="btn-submit">GİRİŞ YAP</button>
+        <p class="terms">Giriş yaparak <a href="#">Kullanım Şartları</a>'nı kabul etmiş olursunuz.</p>
+      </form>
+    </div>
+  </div>
+</div>
+<footer>&copy; 2024 Türk Telekom A.Ş. Tüm hakları saklıdır.</footer>
+</body>
+</html>

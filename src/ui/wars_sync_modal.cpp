@@ -123,6 +123,62 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_pad_all(wars_modal, 0, 0);
     lv_obj_clear_flag(wars_modal, LV_OBJ_FLAG_SCROLLABLE);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t *tbar = lv_obj_create(wars_modal);
+    lv_obj_remove_style_all(tbar);
+    lv_obj_set_size(tbar, 320, 20);
+    lv_obj_set_pos(tbar, 0, 0);
+    lv_obj_set_style_bg_color(tbar, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(tbar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(tbar, D, 0);
+    lv_obj_set_style_border_width(tbar, 1, 0);
+    lv_obj_set_style_border_side(tbar, LV_BORDER_SIDE_BOTTOM, 0);
+
+    lv_obj_t *title = lv_label_create(tbar);
+    lv_label_set_text(title, "[ WDGWARS SYNC ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_LEFT_MID, 6, 0);
+
+    lbl_key_status = lv_label_create(tbar);
+    lv_label_set_recolor(lbl_key_status, true);
+    lv_label_set_text(lbl_key_status, wars_sync_has_key() ? "#00FF00 KEY OK#" : "#FFCC00 NO KEY#");
+    lv_obj_set_style_text_font(lbl_key_status, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl_key_status, LV_ALIGN_RIGHT_MID, -6, 0);
+
+    lv_obj_t *log_box = lv_obj_create(wars_modal);
+    lv_obj_set_size(log_box, 192, 142);
+    lv_obj_set_pos(log_box, 4, 24);
+    lv_obj_set_style_bg_color(log_box, BG, 0);
+    lv_obj_set_style_bg_opa(log_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(log_box, D, 0);
+    lv_obj_set_style_border_width(log_box, 1, 0);
+    lv_obj_set_style_pad_all(log_box, 4, 0);
+    lv_obj_set_scrollbar_mode(log_box, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lbl_console = lv_label_create(log_box);
+    lv_label_set_recolor(lbl_console, true);
+    console_log = "#00FF00 WDGWARS Ready.#\n#00E5FF Press START SYNC.#";
+    lv_label_set_text(lbl_console, console_log.c_str());
+    lv_obj_set_style_text_color(lbl_console, D, 0);
+    lv_obj_set_style_text_font(lbl_console, &tembed_font_bold_12, 0);
+    lv_obj_set_width(lbl_console, lv_pct(100));
+    lv_label_set_long_mode(lbl_console, LV_LABEL_LONG_WRAP);
+
+    btn_sync = tembed_make_btn(wars_modal, 114, 30, "START SYNC", sync_click_cb);
+    lv_obj_set_pos(btn_sync, 200, 28);
+
+    btn_profile = tembed_make_btn(wars_modal, 114, 30, "MY PROFILE", profile_click_cb);
+    lv_obj_set_pos(btn_profile, 200, 68);
+
+    lv_obj_t *btn_close = tembed_make_btn(wars_modal, 114, 30, "CLOSE", close_modal_cb);
+    lv_obj_set_pos(btn_close, 200, 108);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_close, 0), D, 0);
+
+    tembed_focus_obj(btn_sync);
+#else
     lv_obj_t *title = lv_label_create(wars_modal);
     lv_label_set_text(title, "[ WDGWARS SYNC ]");
     lv_obj_set_style_text_color(title, G, 0);
@@ -204,6 +260,7 @@ void wars_sync_open_modal(void) {
     lv_obj_set_style_text_font(lbl_console, &lv_font_montserrat_14, 0);
     lv_obj_set_width(lbl_console, lv_pct(100));
     lv_label_set_long_mode(lbl_console, LV_LABEL_LONG_WRAP);
+#endif
 }
 
 void wars_sync_close_modal(void) {

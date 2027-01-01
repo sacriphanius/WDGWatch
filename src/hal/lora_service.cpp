@@ -905,6 +905,7 @@ void lora_service_loop(void) {
             snprintf(own, sizeof(own), "%s: %s", node_name, pending_msg);
             store_message("LongFast", own, 0, 0);
         } else if (current_mode == MODE_POCSAG) {
+#ifndef ARDUINO_T_EMBED_CC1101
             PagerClient pager(&radio);
             float freq = custom_freq > 0.0f ? custom_freq : 466.025f;
             pager.begin(freq, 1200, pocsag_invert);
@@ -921,6 +922,7 @@ void lora_service_loop(void) {
             configure_radio();
             radio.setPacketReceivedAction(lora_rx_isr);
             radio.startReceive();
+#endif
         } else if (current_mode == MODE_BRUCE) {
             char msg_to_send[256];
             snprintf(msg_to_send, sizeof(msg_to_send), "WDGW: %s", pending_msg);
@@ -1031,6 +1033,11 @@ static void do_stop(void) {
 }
 
 void lora_svc_start(LoraMode mode) {
+#ifdef ARDUINO_T_EMBED_CC1101
+    (void)mode;
+    Serial.println("[LoRa] Not supported on T-Embed CC1101");
+    return;
+#endif
     if (running && current_mode != mode) {
         do_stop();
     }

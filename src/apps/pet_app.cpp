@@ -368,8 +368,13 @@ static void update_pet_visuals(void) {
         poop_objs[i] = lv_label_create(pet_viewport);
         lv_label_set_text(poop_objs[i], "~=");
         lv_obj_set_style_text_color(poop_objs[i], D, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_style_text_font(poop_objs[i], &tembed_font_bold_12, 0);
+        lv_obj_set_pos(poop_objs[i], 4 + (i * 18), 96);
+#else
         lv_obj_set_style_text_font(poop_objs[i], &lv_font_montserrat_16, 0);
         lv_obj_set_pos(poop_objs[i], 25 + (i * 35), 145);
+#endif
     }
 }
 
@@ -385,6 +390,37 @@ static void loot_cb(lv_event_t *e) {
     haptic_click();
 
     lv_obj_t* modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(modal, 308, 158);
+    lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_bg_color(modal, BG, 0);
+    lv_obj_set_style_border_color(modal, G, 0);
+    lv_obj_set_style_border_width(modal, 1, 0);
+    lv_obj_set_style_radius(modal, 6, 0);
+    lv_obj_set_style_pad_all(modal, 4, 0);
+
+    lv_obj_t* title = lv_label_create(modal);
+    lv_label_set_text(title, "[ CAPTURED PCAP LOOT ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+
+    lv_obj_t* list = lv_list_create(modal);
+    lv_obj_set_size(list, 296, 128);
+    lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(list, BG, 0);
+    lv_obj_set_style_border_width(list, 0, 0);
+    lv_obj_set_style_pad_all(list, 2, 0);
+
+    lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ CLOSE ]");
+    lv_obj_set_height(close_btn, 26);
+    lv_obj_set_style_bg_color(close_btn, BG, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(close_btn, 0), &tembed_font_bold_12, 0);
+    tembed_style_focus(close_btn);
+    lv_obj_add_event_cb(close_btn, close_loot_modal_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* first_focus = close_btn;
+#else
     lv_obj_set_size(modal, 360, 420);
     lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(modal, BG, 0);
@@ -408,6 +444,7 @@ static void loot_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(close_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
     lv_obj_add_event_cb(close_btn, close_loot_modal_cb, LV_EVENT_CLICKED, nullptr);
+#endif
 
     if (SD.cardType() != CARD_NONE) {
         File root = SD.open("/bit");
@@ -425,6 +462,11 @@ static void loot_cb(lv_event_t *e) {
                     lv_obj_t* file_btn = lv_list_add_button(list, nullptr, display_name);
                     lv_obj_set_style_bg_color(file_btn, BG, 0);
                     lv_obj_set_style_text_color(lv_obj_get_child(file_btn, 0), G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+                    lv_obj_set_height(file_btn, 26);
+                    lv_obj_set_style_text_font(lv_obj_get_child(file_btn, 0), &tembed_font_bold_12, 0);
+                    tembed_style_focus(file_btn);
+#endif
                     file_count++;
                 }
                 file = root.openNextFile();
@@ -447,6 +489,9 @@ static void loot_cb(lv_event_t *e) {
         lv_obj_set_style_text_color(err_lbl, lv_color_hex(0xFF3300), 0);
         lv_obj_center(err_lbl);
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_focus_obj(first_focus);
+#endif
 }
 
 void pet_app_create(lv_obj_t *parent) {
@@ -457,6 +502,175 @@ void pet_app_create(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ CYBER-PET ]");
+    load_pet_state();
+
+    pet_viewport = lv_obj_create(scr);
+    lv_obj_set_size(pet_viewport, 104, 114);
+    lv_obj_set_pos(pet_viewport, 4, 22);
+    lv_obj_set_style_bg_color(pet_viewport, BG, 0);
+    lv_obj_set_style_border_color(pet_viewport, D, 0);
+    lv_obj_set_style_border_width(pet_viewport, 1, 0);
+    lv_obj_set_style_radius(pet_viewport, 0, 0);
+    lv_obj_set_style_pad_all(pet_viewport, 0, 0);
+    lv_obj_clear_flag(pet_viewport, LV_OBJ_FLAG_SCROLLABLE);
+
+    pet_container = lv_obj_create(pet_viewport);
+    lv_obj_remove_style_all(pet_container);
+    lv_obj_set_size(pet_container, 100, 108);
+    lv_obj_align(pet_container, LV_ALIGN_CENTER, 0, -4);
+
+    lbl_hat = lv_label_create(pet_container);
+    lv_label_set_text(lbl_hat, "🎩");
+    lv_obj_set_pos(lbl_hat, 38, 2);
+    lv_obj_set_style_text_font(lbl_hat, &tembed_font_bold_14, 0);
+    lv_obj_add_flag(lbl_hat, LV_OBJ_FLAG_HIDDEN);
+
+    pet_antenna = lv_obj_create(pet_container);
+    lv_obj_set_size(pet_antenna, 2, 14);
+    lv_obj_set_pos(pet_antenna, 49, 2);
+    lv_obj_set_style_bg_color(pet_antenna, D, 0);
+    lv_obj_set_style_border_width(pet_antenna, 0, 0);
+    lv_obj_t *led = lv_obj_create(pet_antenna);
+    lv_obj_set_size(led, 6, 6);
+    lv_obj_set_pos(led, -2, 0);
+    lv_obj_set_style_bg_color(led, G, 0);
+    lv_obj_set_style_radius(led, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(led, 0, 0);
+
+    pet_tracks = lv_obj_create(pet_container);
+    lv_obj_set_size(pet_tracks, 62, 8);
+    lv_obj_set_pos(pet_tracks, 19, 86);
+    lv_obj_set_style_bg_color(pet_tracks, D, 0);
+    lv_obj_set_style_border_width(pet_tracks, 0, 0);
+    lv_obj_set_style_radius(pet_tracks, 2, 0);
+
+    pet_arms[0] = lv_obj_create(pet_container);
+    lv_obj_set_size(pet_arms[0], 6, 22);
+    lv_obj_set_pos(pet_arms[0], 11, 40);
+    lv_obj_set_style_bg_color(pet_arms[0], D, 0);
+    lv_obj_set_style_border_width(pet_arms[0], 0, 0);
+    lv_obj_set_style_radius(pet_arms[0], 3, 0);
+
+    pet_arms[1] = lv_obj_create(pet_container);
+    lv_obj_set_size(pet_arms[1], 6, 22);
+    lv_obj_set_pos(pet_arms[1], 83, 40);
+    lv_obj_set_style_bg_color(pet_arms[1], D, 0);
+    lv_obj_set_style_border_width(pet_arms[1], 0, 0);
+    lv_obj_set_style_radius(pet_arms[1], 3, 0);
+
+    pet_body = lv_obj_create(pet_container);
+    lv_obj_set_size(pet_body, 64, 62);
+    lv_obj_set_pos(pet_body, 18, 18);
+    lv_obj_set_style_border_width(pet_body, 1, 0);
+
+    pet_face = lv_obj_create(pet_body);
+    lv_obj_set_size(pet_face, 48, 38);
+    lv_obj_center(pet_face);
+    lv_obj_set_style_bg_color(pet_face, lv_color_hex(0x000F12), 0);
+    lv_obj_set_style_border_color(pet_face, D, 0);
+    lv_obj_set_style_border_width(pet_face, 1, 0);
+    lv_obj_set_style_radius(pet_face, 2, 0);
+
+    pet_expression = lv_label_create(pet_face);
+    lv_label_set_text(pet_expression, "o_o");
+    lv_obj_set_style_text_color(pet_expression, G, 0);
+    lv_obj_set_style_text_font(pet_expression, &lv_font_montserrat_18, 0);
+    lv_obj_center(pet_expression);
+
+    int pin_y_offsets[] = {24, 42, 60};
+    for (int i = 0; i < 3; i++) {
+        pet_pins[i] = lv_obj_create(pet_container);
+        lv_obj_set_size(pet_pins[i], 8, 4);
+        lv_obj_set_pos(pet_pins[i], 10, pin_y_offsets[i]);
+        lv_obj_set_style_bg_color(pet_pins[i], D, 0);
+        lv_obj_set_style_border_width(pet_pins[i], 0, 0);
+        pet_pins[i+3] = lv_obj_create(pet_container);
+        lv_obj_set_size(pet_pins[i+3], 8, 4);
+        lv_obj_set_pos(pet_pins[i+3], 82, pin_y_offsets[i]);
+        lv_obj_set_style_bg_color(pet_pins[i+3], D, 0);
+        lv_obj_set_style_border_width(pet_pins[i+3], 0, 0);
+    }
+
+    lv_obj_t *stats = lv_obj_create(scr);
+    lv_obj_remove_style_all(stats);
+    lv_obj_set_size(stats, 94, 114);
+    lv_obj_set_pos(stats, 112, 22);
+    lv_obj_set_style_bg_color(stats, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(stats, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(stats, D, 0);
+    lv_obj_set_style_border_width(stats, 1, 0);
+    lv_obj_set_style_pad_all(stats, 4, 0);
+    lv_obj_set_flex_flow(stats, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(stats, 2, 0);
+    lv_obj_clear_flag(stats, LV_OBJ_FLAG_SCROLLABLE);
+
+    auto add_stat = [&](const char *name, lv_obj_t **bar_out, lv_obj_t **val_out) {
+        lv_obj_t *row = lv_obj_create(stats);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, 84, 15);
+        lv_obj_t *ln = lv_label_create(row);
+        lv_label_set_text(ln, name);
+        lv_obj_set_style_text_color(ln, D, 0);
+        lv_obj_set_style_text_font(ln, &tembed_font_bold_12, 0);
+        lv_obj_align(ln, LV_ALIGN_LEFT_MID, 0, 0);
+        *val_out = lv_label_create(row);
+        lv_obj_set_style_text_color(*val_out, G, 0);
+        lv_obj_set_style_text_font(*val_out, &tembed_font_bold_12, 0);
+        lv_obj_align(*val_out, LV_ALIGN_RIGHT_MID, 0, 0);
+        *bar_out = lv_bar_create(stats);
+        lv_obj_set_size(*bar_out, 84, 6);
+        style_bar(*bar_out);
+    };
+    add_stat("HP", &bar_health, &lbl_health_val);
+    add_stat("ENG", &bar_energy, &lbl_energy_val);
+    add_stat("CLN", &bar_clean, &lbl_clean_val);
+    add_stat("XP", &bar_xp, &lbl_xp_val);
+
+    lv_obj_t *acts = lv_obj_create(scr);
+    lv_obj_remove_style_all(acts);
+    lv_obj_set_size(acts, 108, 114);
+    lv_obj_set_pos(acts, 208, 22);
+    lv_obj_set_flex_flow(acts, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(acts, 2, 0);
+    lv_obj_set_style_pad_row(acts, 3, 0);
+    lv_obj_set_style_pad_column(acts, 3, 0);
+    lv_obj_set_scroll_dir(acts, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(acts, LV_SCROLLBAR_MODE_OFF);
+
+    lv_obj_t *btn_feed = tembed_make_btn(acts, 49, 25, "FEED", feed_cb);
+    tembed_make_btn(acts, 49, 25, "HEAL", heal_cb);
+    tembed_make_btn(acts, 49, 25, "CLN", clean_cb);
+    tembed_make_btn(acts, 49, 25, "STAT", status_cb);
+    btn_bitgotchi = tembed_make_btn(acts, 101, 24, "GOTCHI", bitgotchi_toggle_cb);
+    lv_obj_set_style_border_color(btn_bitgotchi, lv_color_hex(0xFF9900), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_bitgotchi, 0), lv_color_hex(0xFF9900), 0);
+    tembed_make_btn(acts, 101, 24, "SD LOOT", loot_cb);
+
+    lv_obj_t *console_box = lv_obj_create(scr);
+    lv_obj_set_size(console_box, 312, 26);
+    lv_obj_set_pos(console_box, 4, 140);
+    lv_obj_set_style_bg_color(console_box, BG, 0);
+    lv_obj_set_style_border_color(console_box, D, 0);
+    lv_obj_set_style_border_width(console_box, 1, 0);
+    lv_obj_set_style_radius(console_box, 0, 0);
+    lv_obj_set_style_pad_all(console_box, 2, 0);
+    lv_obj_clear_flag(console_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lbl_console = lv_label_create(console_box);
+    lv_label_set_recolor(lbl_console, true);
+    lv_obj_set_style_text_color(lbl_console, G, 0);
+    lv_obj_set_style_text_font(lbl_console, &tembed_font_bold_12, 0);
+    lv_obj_set_width(lbl_console, 304);
+    lv_label_set_long_mode(lbl_console, LV_LABEL_LONG_CLIP);
+    lv_obj_align(lbl_console, LV_ALIGN_LEFT_MID, 2, 0);
+
+    update_bars();
+    update_pet_visuals();
+    log_message("System Online.");
+    tembed_focus_obj(btn_feed);
+#else
     lv_obj_t *title = lv_label_create(scr);
     lv_label_set_text(title, "[ SCR-PET ]");
     lv_obj_set_style_text_color(title, G, 0);
@@ -665,6 +879,7 @@ void pet_app_create(lv_obj_t *parent) {
     update_bars();
     update_pet_visuals();
     log_message("System Online.");
+#endif
 }
 
 void pet_app_update(void) {

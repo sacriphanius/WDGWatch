@@ -8,8 +8,13 @@
 #endif
 #define FW_VERSION_FULL     "v" FW_VERSION FW_VARIANT
 
+#ifdef ARDUINO_T_EMBED_CC1101
+#define SCREEN_WIDTH        320
+#define SCREEN_HEIGHT       170
+#else
 #define SCREEN_WIDTH        410
 #define SCREEN_HEIGHT       502
+#endif
 #define PIPBOY_MAX_BRIGHTNESS      255
 #define PIPBOY_DEFAULT_BRIGHTNESS  128
 
@@ -27,10 +32,17 @@ extern uint32_t current_dark_hex;
 #define PIPBOY_DARK_16      lv_color_hex(current_dark_hex)
 #define PIPBOY_BG_16        lv_color_hex(0x000000)
 
+#ifdef ARDUINO_T_EMBED_CC1101
+#define SAFE_TOP    4
+#define SAFE_BOTTOM 4
+#define SAFE_LEFT   6
+#define SAFE_RIGHT  6
+#else
 #define SAFE_TOP    35
 #define SAFE_BOTTOM 30
 #define SAFE_LEFT   25
 #define SAFE_RIGHT  25
+#endif
 
 #define SLEEP_TIMEOUT_MS    10000
 #define DEEP_SLEEP_TIMEOUT  30000
@@ -67,6 +79,7 @@ enum AppId {
     APP_CSI_RADAR,
     APP_RELAX,
     APP_QR,
+    APP_IR,
     APP_COUNT
 };
 

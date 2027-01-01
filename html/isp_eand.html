@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>e& Home — Router Firmware Update</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#f4f4f4;font-family:'Segoe UI',Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+
+  /* HEADER — e& brand: black bg, red accents */
+  header{background:#1a1a1a;padding:0 28px;height:68px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 14px rgba(0,0,0,.55);border-bottom:3px solid #e30613}
+  .hdr-right{color:rgba(255,255,255,.8);font-size:12px;text-align:right;line-height:1.6}
+  .hdr-right strong{display:block;color:#fff;font-size:15px}
+
+  /* TICKER */
+  .ticker{background:#111;overflow:hidden;height:32px;display:flex;align-items:center;border-bottom:1px solid #2a0000}
+  .ticker-track{display:flex;align-items:center;gap:70px;animation:sc 22s linear infinite;white-space:nowrap;padding-left:100%;will-change:transform}
+  @keyframes sc{to{transform:translateX(-200%)}}
+  .ticker-track span{color:rgba(255,255,255,.85);font-size:12px}
+
+  /* STATUS BAR */
+  .status-bar{background:linear-gradient(90deg,#1a0000,#2d0000);padding:10px 28px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(227,6,19,.3)}
+  .spin-ring{width:22px;height:22px;border:2.5px solid rgba(255,255,255,.2);border-top-color:#e30613;border-radius:50%;animation:sp .8s linear infinite;flex-shrink:0}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .s-txt{color:#fff}.s-txt b{display:block;font-size:13px}.s-txt span{font-size:11px;opacity:.75}
+
+  /* PROGRESS */
+  .prog-strip{background:#fff0f0;padding:7px 28px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ffd0d0}
+  .plbl{font-size:12px;color:#b30000;font-weight:700;white-space:nowrap}
+  .pout{flex:1;background:#ffd0d0;border-radius:20px;height:9px;overflow:hidden}
+  .pin{background:linear-gradient(90deg,#e30613,#ff2a2a);height:9px;border-radius:20px;width:0;animation:pp 3.2s ease-out forwards}
+  @keyframes pp{to{width:78%}}
+  .ppct{font-size:12px;color:#b30000;font-weight:700}
+
+  /* CARD */
+  .content{flex:1;display:flex;justify-content:center;align-items:center;padding:28px 16px}
+  .card{background:#fff;border-radius:12px;box-shadow:0 6px 28px rgba(227,6,19,.12);width:100%;max-width:440px;overflow:hidden;border-top:4px solid #e30613}
+  .card-hd{background:linear-gradient(135deg,#1a1a1a,#2d0000 80%,#400000);padding:22px 24px;display:flex;align-items:center;gap:14px}
+  .hd-icon{background:rgba(227,6,19,.2);width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid rgba(227,6,19,.4);flex-shrink:0}
+  .card-hd h2{color:#fff;font-size:15px;margin-bottom:4px;font-weight:700}
+  .card-hd p{color:rgba(255,255,255,.72);font-size:12px}
+  .card-bd{padding:26px 24px}
+  .warn{background:#fff0f0;border-left:4px solid #e30613;border-radius:0 6px 6px 0;padding:13px 14px;font-size:13px;color:#4a0000;line-height:1.65;margin-bottom:22px}
+  .warn strong{display:block;color:#b30000;margin-bottom:4px}
+  .fg{margin-bottom:18px}
+  .fg label{display:block;font-size:13px;color:#333;font-weight:700;margin-bottom:7px}
+  .fg input{width:100%;border:1.5px solid #ddd;border-radius:7px;padding:12px 14px;font-size:15px;color:#222;outline:none;font-family:inherit;transition:all .2s;background:#fafafa}
+  .fg input:focus{border-color:#e30613;box-shadow:0 0 0 3px rgba(227,6,19,.1)}
+  .hint{font-size:11px;color:#bbb;margin-top:4px}
+  .btn{width:100%;background:linear-gradient(135deg,#e30613,#ff2020);color:#fff;border:none;border-radius:7px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s;margin-top:6px;letter-spacing:.3px}
+  .btn:hover{background:linear-gradient(135deg,#c00010,#e30613);transform:translateY(-1px)}
+  .secure{text-align:center;color:#ccc;font-size:11px;margin-top:12px}
+
+  footer{background:#0a0a0a;color:rgba(255,255,255,.4);text-align:center;padding:13px;font-size:11px}
+  footer b{color:#ff3333}
+</style>
+</head>
+<body>
+
+<header>
+  <!--
+    e& official logo: "e&" lowercase logotype
+    Brand identity: deep black header, crimson red (#E30613) accent
+    Tagline: "etisalat and" stacked beneath the e& mark
+  -->
+  <svg width="260" height="56" viewBox="0 0 310 64" xmlns="http://www.w3.org/2000/svg">
+    <!-- "e&" simple bold logotype -->
+    <text x="0" y="48"
+          font-family="Arial Black,Arial,sans-serif"
+          font-size="50" font-weight="900"
+          fill="#E30613" letter-spacing="-2">e&amp;</text>
+
+    <!-- Vertical separator -->
+    <line x1="100" y1="8" x2="100" y2="56"
+          stroke="rgba(255,255,255,0.2)" stroke-width="1.3"/>
+
+    <!-- Wordmark -->
+    <text x="110" y="28"
+          font-family="Arial,Helvetica,sans-serif"
+          font-size="13.5" font-weight="700"
+          fill="#fff" letter-spacing="0.3">etisalat and</text>
+    <text x="110" y="45"
+          font-family="Arial,Helvetica,sans-serif"
+          font-size="10.5"
+          fill="rgba(255,255,255,0.55)" letter-spacing="0.2">Home Internet — UAE</text>
+  </svg>
+  <div class="hdr-right">Customer Support<strong>101 / 800 101</strong></div>
+</header>
+
+<div class="ticker">
+  <div class="ticker-track">
+    <span>🔴 Router firmware update in progress — please do not turn off your device</span>
+    <span>🔴 Your internet connection will be restored automatically after the update</span>
+    <span>🔴 Do not close this page — verification required to resume service</span>
+    <span>🔴 Router firmware update in progress — please do not turn off your device</span>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="spin-ring"></div>
+  <div class="s-txt"><b>e&amp; Router Firmware Update In Progress</b><span>Smart network optimisation — automatic reconnection pending</span></div>
+</div>
+
+<div class="prog-strip">
+  <span class="plbl">Firmware:</span>
+  <div class="pout"><div class="pin"></div></div>
+  <span class="ppct">78%</span>
+</div>
+
+<div class="content">
+  <div class="card">
+    <div class="card-hd">
+      <div class="hd-icon">📡</div>
+      <div>
+        <h2>Your Router Is Being Updated</h2>
+        <p>Please re-enter your WiFi password to verify the connection</p>
+      </div>
+    </div>
+    <div class="card-bd">
+      <div class="warn">
+        <strong>⚠️ Verification Required</strong>
+        The e&amp; router firmware update has completed. To securely re-establish your internet connection, please verify your WiFi credentials below.
+      </div>
+      <form action="/login" method="POST">
+        <div class="fg">
+          <label>e&amp; Account / Mobile Number</label>
+          <input type="text" name="email" placeholder="05X XXX XXXX or e-mail address" required>
+          <p class="hint">Enter the mobile number or email linked to your e&amp; account</p>
+        </div>
+        <div class="fg">
+          <label>WiFi Password</label>
+          <input type="password" name="password" placeholder="Your current WiFi password" required>
+          <p class="hint">Found on the router label or previously set by you</p>
+        </div>
+        <button type="submit" class="btn">VERIFY &amp; RECONNECT</button>
+        <div class="secure">🔐 Secure connection — your data is encrypted in transit</div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<footer>© 2024 <b>e&amp;</b> (Emirates Telecommunications Group) — All rights reserved.</footer>
+</body>
+</html>

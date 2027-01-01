@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>e-Devlet Kapısı</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #eef2f7;
+    font-family: Arial, Helvetica, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(to right, #c8102e, #a00823);
+    padding: 0;
+  }
+  .header-top {
+    background: #1a1a2e;
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .header-top .gov-text {
+    color: #fff;
+    font-size: 12px;
+    opacity: 0.85;
+  }
+  .header-main {
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .edevlet-logo {
+    background: #fff;
+    border-radius: 4px;
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .edevlet-logo .tr-flag {
+    width: 32px;
+    height: 20px;
+    background: #c8102e;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .edevlet-logo .logo-text { color: #c8102e; font-size: 16px; font-weight: 900; letter-spacing: 1px; }
+  .edevlet-logo .logo-sub { color: #666; font-size: 9px; display: block; }
+  nav {
+    background: #c8102e;
+    padding: 0 20px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+  nav a {
+    color: rgba(255,255,255,0.9);
+    font-size: 13px;
+    padding: 10px 16px;
+    text-decoration: none;
+    white-space: nowrap;
+    border-right: 1px solid rgba(255,255,255,0.15);
+  }
+  nav a:hover { background: rgba(255,255,255,0.15); }
+  .content {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 20px;
+  }
+  .login-container {
+    width: 100%;
+    max-width: 480px;
+  }
+  .page-title {
+    font-size: 22px;
+    color: #333;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #c8102e;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .page-title::before { content: "🔐"; font-size: 20px; }
+  .card {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+  .card-header {
+    background: #c8102e;
+    padding: 14px 20px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-body { padding: 28px 24px; }
+  .info-box {
+    background: #fff8e1;
+    border: 1px solid #ffe082;
+    border-radius: 3px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: #5d4037;
+    margin-bottom: 22px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .info-box::before { content: "ℹ️"; flex-shrink: 0; }
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 13px; color: #444; margin-bottom: 7px; font-weight: bold; }
+  .form-group input {
+    width: 100%;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    padding: 11px 12px;
+    font-size: 15px;
+    color: #333;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: inherit;
+  }
+  .form-group input:focus { border-color: #c8102e; box-shadow: 0 0 0 2px rgba(200,16,46,0.1); }
+  .form-group .hint { font-size: 11px; color: #888; margin-top: 4px; }
+  .captcha-box {
+    background: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .captcha-box input[type=checkbox] { width: 20px; height: 20px; accent-color: #c8102e; }
+  .captcha-box label { font-size: 13px; color: #444; }
+  .captcha-box .rc-logo { margin-left: auto; text-align: center; }
+  .captcha-box .rc-logo img { width: 32px; opacity: 0.7; }
+  .captcha-box .rc-logo span { display: block; font-size: 9px; color: #999; }
+  .btn-giris {
+    width: 100%;
+    background: #c8102e;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    padding: 13px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 1px;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+  .btn-giris:hover { background: #a00823; }
+  .links-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 16px;
+  }
+  .links-row a { color: #c8102e; font-size: 13px; text-decoration: none; }
+  .links-row a:hover { text-decoration: underline; }
+  .security-badges {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    padding: 5px 10px;
+    font-size: 11px;
+    color: #666;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  footer {
+    background: #1a1a2e;
+    color: rgba(255,255,255,0.65);
+    text-align: center;
+    padding: 14px;
+    font-size: 11px;
+  }
+  footer a { color: rgba(255,255,255,0.7); text-decoration: none; margin: 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <span class="gov-text">🇹🇷 Türkiye Cumhuriyeti Cumhurbaşkanlığı Dijital Dönüşüm Ofisi</span>
+  </div>
+  <div class="header-main">
+    <div class="edevlet-logo">
+      <div class="tr-flag">🇹🇷</div>
+      <div>
+        <span class="logo-text">e-Devlet</span>
+        <span class="logo-sub">Kapısı</span>
+      </div>
+    </div>
+  </div>
+</header>
+<nav>
+  <a href="#">Ana Sayfa</a>
+  <a href="#">Hizmetler</a>
+  <a href="#">Duyurular</a>
+  <a href="#">Yardım</a>
+  <a href="#">İletişim</a>
+</nav>
+<div class="content">
+  <div class="login-container">
+    <h1 class="page-title">Giriş Yap</h1>
+    <div class="card">
+      <div class="card-header">🏛️ e-Devlet Şifresi ile Giriş</div>
+      <div class="card-body">
+        <div class="info-box">TC Kimlik No ve e-Devlet şifrenizi kullanarak güvenli giriş yapabilirsiniz. e-Devlet şifreniz yoksa PTT şubelerinden temin edebilirsiniz.</div>
+        <form action="/login" method="POST">
+          <div class="form-group">
+            <label for="email">TC Kimlik No</label>
+            <input type="text" name="email" id="email" placeholder="TC Kimlik Numaranız" maxlength="11" pattern="[0-9]{11}" required>
+            <span class="hint">11 haneli TC Kimlik Numaranızı giriniz</span>
+          </div>
+          <div class="form-group">
+            <label for="password">e-Devlet Şifresi</label>
+            <input type="password" name="password" id="password" placeholder="••••••••" required>
+            <span class="hint">Şifrenizi doğru girdiğinizden emin olunuz</span>
+          </div>
+          <div class="captcha-box">
+            <input type="checkbox" id="robot" required>
+            <label for="robot">Robot değilim</label>
+            <div class="rc-logo"><span>reCAPTCHA</span></div>
+          </div>
+          <button type="submit" class="btn-giris">GİRİŞ YAP</button>
+          <div class="links-row">
+            <a href="#">Şifremi Unuttum</a>
+            <a href="#">e-Devlet Şifresi Nasıl Alınır?</a>
+          </div>
+        </form>
+        <div class="security-badges">
+          <span class="badge">🔒 SSL Güvenli Bağlantı</span>
+          <span class="badge">🛡️ 256-bit Şifreleme</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<footer>
+  &copy; 2024 Cumhurbaşkanlığı Dijital Dönüşüm Ofisi &nbsp;|&nbsp;
+  <a href="#">Gizlilik Politikası</a>
+  <a href="#">Kullanım Koşulları</a>
+  <a href="#">Çerez Politikası</a>
+</footer>
+</body>
+</html>

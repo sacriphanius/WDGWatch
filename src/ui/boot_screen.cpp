@@ -48,6 +48,57 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_pos(lbl_scanline, 0, 0);
     start_scanline_anim();
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t *lbl_title = lv_label_create(boot_scr);
+    lv_label_set_text(lbl_title, "SCR TERMINAL");
+    lv_obj_set_style_text_color(lbl_title, CLR_MAIN, 0);
+    lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_letter_space(lbl_title, 4, 0);
+    lv_obj_align(lbl_title, LV_ALIGN_TOP_MID, 0, 14);
+
+    lv_obj_t *top_line = lv_obj_create(boot_scr);
+    lv_obj_remove_style_all(top_line);
+    lv_obj_set_size(top_line, SCREEN_WIDTH - 24, 1);
+    lv_obj_set_style_bg_color(top_line, CLR_DIM, 0);
+    lv_obj_set_style_bg_opa(top_line, LV_OPA_COVER, 0);
+    lv_obj_align(top_line, LV_ALIGN_TOP_MID, 0, 40);
+
+    lv_obj_t *lbl_ver = lv_label_create(boot_scr);
+    lv_label_set_text(lbl_ver, "WDGWatch v" FW_VERSION "  |  T-Embed CC1101");
+    lv_obj_set_style_text_color(lbl_ver, CLR_DIM, 0);
+    lv_obj_set_style_text_font(lbl_ver, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl_ver, LV_ALIGN_TOP_MID, 0, 48);
+
+    lv_obj_t *lbl_logo = lv_label_create(boot_scr);
+    lv_label_set_text(lbl_logo, "[ CC1101 | PN532 | ST7789 ]");
+    lv_obj_set_style_text_color(lbl_logo, CLR_DIM, 0);
+    lv_obj_set_style_text_font(lbl_logo, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_logo, LV_ALIGN_CENTER, 0, 4);
+
+    lbl_msg = lv_label_create(boot_scr);
+    lv_label_set_text(lbl_msg, "> Initializing...");
+    lv_obj_set_style_text_color(lbl_msg, CLR_MAIN, 0);
+    lv_obj_set_style_text_font(lbl_msg, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_msg, LV_ALIGN_BOTTOM_MID, 0, -40);
+
+    bar_progress = lv_bar_create(boot_scr);
+    lv_obj_set_size(bar_progress, SCREEN_WIDTH - 40, 8);
+    lv_bar_set_range(bar_progress, 0, 100);
+    lv_bar_set_value(bar_progress, 0, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(bar_progress, CLR_DARK, 0);
+    lv_obj_set_style_bg_opa(bar_progress, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(bar_progress, CLR_MAIN, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(bar_progress, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(bar_progress, 0, 0);
+    lv_obj_set_style_radius(bar_progress, 0, LV_PART_INDICATOR);
+    lv_obj_align(bar_progress, LV_ALIGN_BOTTOM_MID, 0, -24);
+
+    lbl_progress = lv_label_create(boot_scr);
+    lv_label_set_text(lbl_progress, "  0%");
+    lv_obj_set_style_text_color(lbl_progress, CLR_DIM, 0);
+    lv_obj_set_style_text_font(lbl_progress, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl_progress, LV_ALIGN_BOTTOM_MID, 0, -6);
+#else
     lv_obj_t *top_line = lv_obj_create(boot_scr);
     lv_obj_remove_style_all(top_line);
     lv_obj_set_size(top_line, SCREEN_WIDTH - 40, 1);
@@ -109,6 +160,7 @@ void boot_screen_show(lv_obj_t *parent) {
     lv_obj_set_style_text_color(lbl_msg, CLR_DIM, 0);
     lv_obj_set_style_text_font(lbl_msg, &lv_font_montserrat_14, 0);
     lv_obj_align(lbl_msg, LV_ALIGN_BOTTOM_MID, 0, -72);
+#endif
 }
 
 void boot_screen_update_progress(const char *msg, uint8_t pct) {

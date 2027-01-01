@@ -66,8 +66,13 @@ static BreathingMode current_mode = MODE_BOX;
 static int current_step = 0;
 static int secs_remaining = 0;
 
+#ifdef ARDUINO_T_EMBED_CC1101
+static const int MIN_DOT_SIZE = 34;
+static const int MAX_DOT_SIZE = 96;
+#else
 static const int MIN_DOT_SIZE = 80;
 static const int MAX_DOT_SIZE = 220;
+#endif
 
 static void set_dot_size_cb(void *var, int32_t v) {
     lv_obj_t *obj = (lv_obj_t *)var;
@@ -159,6 +164,61 @@ static void mode_btn_cb(lv_event_t *e) {
 }
 
 void relax_app_create(lv_obj_t *parent) {
+#ifdef ARDUINO_T_EMBED_CC1101
+    scr = lv_obj_create(parent);
+    lv_obj_remove_style_all(scr);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_pos(scr, 0, 0);
+    lv_obj_set_style_bg_color(scr, PIPBOY_BG_16, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    tembed_make_topbar(scr, "[ RELAX BREATHE ]");
+
+    dot = lv_obj_create(scr);
+    lv_obj_remove_style_all(dot);
+    lv_obj_set_size(dot, MIN_DOT_SIZE, MIN_DOT_SIZE);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, PIPBOY_GREEN_16, 0);
+    lv_obj_set_style_bg_grad_color(dot, PIPBOY_GREEN_DIM_16, 0);
+    lv_obj_set_style_bg_grad_dir(dot, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_align(dot, LV_ALIGN_LEFT_MID, 82 - (MIN_DOT_SIZE / 2), 10);
+
+    lv_obj_t *right = lv_obj_create(scr);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, 152, 134);
+    lv_obj_set_pos(right, 162, 28);
+    lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+
+    lbl_instruction = lv_label_create(right);
+    lv_label_set_text(lbl_instruction, "BREATHE IN");
+    lv_obj_set_style_text_color(lbl_instruction, PIPBOY_GREEN_16, 0);
+    lv_obj_set_style_text_font(lbl_instruction, &tembed_font_bold_16, 0);
+    lv_obj_align(lbl_instruction, LV_ALIGN_TOP_MID, 0, 8);
+
+    lbl_secs = lv_label_create(right);
+    lv_label_set_text(lbl_secs, "4s");
+    lv_obj_set_style_text_color(lbl_secs, PIPBOY_GREEN_DIM_16, 0);
+    lv_obj_set_style_text_font(lbl_secs, &lv_font_montserrat_28, 0);
+    lv_obj_align(lbl_secs, LV_ALIGN_TOP_MID, 0, 36);
+
+    char buf[64];
+    snprintf(buf, sizeof(buf), "MODE: %s", modes[current_mode].name);
+    btn_mode = tembed_make_btn(right, 140, 26, buf, mode_btn_cb);
+    lv_obj_align(btn_mode, LV_ALIGN_BOTTOM_MID, 0, -34);
+    lbl_mode = lv_obj_get_child(btn_mode, 0);
+
+    lv_obj_t *btn_exit = tembed_make_btn(right, 140, 26, "EXIT", [](lv_event_t *e){
+        (void)e; app_back_click_cb(nullptr);
+    });
+    lv_obj_align(btn_exit, LV_ALIGN_BOTTOM_MID, 0, -2);
+
+    current_step = 0;
+    start_step(current_step);
+    phase_timer = lv_timer_create(phase_timer_cb, 1000, nullptr);
+    tembed_focus_obj(btn_mode);
+#else
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
     lv_obj_set_size(scr, SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT, SCREEN_HEIGHT - SAFE_TOP - SAFE_BOTTOM);
@@ -214,6 +274,7 @@ void relax_app_create(lv_obj_t *parent) {
     start_step(current_step);
 
     phase_timer = lv_timer_create(phase_timer_cb, 1000, nullptr);
+#endif
 }
 
 void relax_app_destroy(void) {

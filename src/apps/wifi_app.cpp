@@ -9,6 +9,11 @@
 #include "../web/web_server.h"
 #include "../hal/ble_uart_service.h"
 #include "app_common.h"
+#ifdef ARDUINO_T_EMBED_CC1101
+#include "../hal/wars_sync_service.h"
+#include "../hal/power_hal.h"
+#include "../hal/tembed_periph.h"
+#endif
 
 extern "C" int ieee80211_raw_frame_sanity_check(int32_t arg, int32_t arg2, int32_t arg3) {
     if (arg == 31337) return 1;
@@ -58,6 +63,111 @@ static lv_obj_t *wifi_kbd_container = nullptr;
 static lv_obj_t *ta_password = nullptr;
 static lv_obj_t *kb_password = nullptr;
 static char selected_ssid[64] = "";
+
+#ifdef ARDUINO_T_EMBED_CC1101
+enum WardrivePhase { WD_IDLE = 0, WD_WIFI_WAIT, WD_BLE_SCAN };
+static WardrivePhase wd_phase = WD_IDLE;
+static lv_obj_t *btn_wardrive = nullptr;
+static lv_obj_t *lbl_wd_status = nullptr;
+static uint32_t wd_wifi_logged = 0;
+static uint32_t wd_ble_logged = 0;
+static uint32_t wd_passes = 0;
+static char wd_last_hit[48] = "READY";
+static char wd_seen_macs[192][18];
+static int wd_seen_count = 0;
+static int wd_seen_head = 0;
+
+static bool wd_mark_seen(const char *mac) {
+    if (!mac || !mac[0]) return false;
+    for (int i = 0; i < wd_seen_count; i++) {
+        if (strcasecmp(wd_seen_macs[i], mac) == 0) return false;
+    }
+    strncpy(wd_seen_macs[wd_seen_head], mac, 17);
+    wd_seen_macs[wd_seen_head][17] = '\0';
+    wd_seen_head = (wd_seen_head + 1) % 192;
+    if (wd_seen_count < 192) wd_seen_count++;
+    return true;
+}
+
+static const char *wd_auth_str(wifi_auth_mode_t m) {
+    switch (m) {
+        case WIFI_AUTH_OPEN: return "OPEN";
+        case WIFI_AUTH_WEP: return "WEP";
+        case WIFI_AUTH_WPA_PSK: return "WPA";
+        case WIFI_AUTH_WPA2_PSK: return "WPA2";
+        case WIFI_AUTH_WPA_WPA2_PSK: return "WPA/WPA2";
+        case WIFI_AUTH_WPA3_PSK: return "WPA3";
+        case WIFI_AUTH_WPA2_ENTERPRISE: return "EAP";
+        default: return "WPA2";
+    }
+}
+
+static void wd_update_ui(void) {
+    if (btn_wardrive) {
+        lv_obj_t *l = lv_obj_get_child(btn_wardrive, 0);
+        if (wd_phase == WD_IDLE) {
+            if (l) lv_label_set_text(l, "WARDRIVING");
+            lv_obj_set_style_border_color(btn_wardrive, G, 0);
+        } else {
+            if (l) lv_label_set_text(l, "STOP WARDRIV");
+            lv_obj_set_style_border_color(btn_wardrive, lv_color_hex(0xFF3B30), 0);
+        }
+    }
+    if (lbl_wd_status) {
+        char buf[128];
+        if (wd_phase == WD_IDLE) {
+            snprintf(buf, sizeof(buf), "WDGWars: W:%lu B:%lu\n%s",
+                     (unsigned long)wd_wifi_logged, (unsigned long)wd_ble_logged, wd_last_hit);
+        } else {
+            snprintf(buf, sizeof(buf), "WD #%lu | W:+%lu B:+%lu\n%s",
+                     (unsigned long)wd_passes, (unsigned long)wd_wifi_logged,
+                     (unsigned long)wd_ble_logged, wd_last_hit);
+        }
+        lv_label_set_text(lbl_wd_status, buf);
+    }
+}
+
+static void wd_stop(void) {
+    if (wd_phase == WD_IDLE) return;
+    WiFi.scanDelete();
+    if (NimBLEDevice::isInitialized() && NimBLEDevice::getScan()->isScanning()) {
+        NimBLEDevice::getScan()->stop();
+    }
+    if (WiFi.status() != WL_CONNECTED && !web_server_is_active()) {
+        WiFi.mode(WIFI_OFF);
+    }
+    wd_phase = WD_IDLE;
+    wd_update_ui();
+}
+
+static void wd_start(void) {
+    if (web_server_is_active()) web_server_stop();
+    if (ble_uart_is_active()) ble_uart_stop();
+    if (!tembed_sd_is_mounted()) {
+        strcpy(wd_last_hit, "NO SD CARD!");
+        wd_update_ui();
+        return;
+    }
+    WiFi.mode(WIFI_STA);
+    WiFi.disconnect(false);
+    wd_wifi_logged = 0;
+    wd_ble_logged = 0;
+    wd_passes = 0;
+    wd_seen_count = 0;
+    wd_seen_head = 0;
+    strcpy(wd_last_hit, "SCANNING WIFI+BLE...");
+    WiFi.scanNetworks(true, true);
+    wd_phase = WD_WIFI_WAIT;
+    wd_update_ui();
+}
+
+static void toggle_wardrive_cb(lv_event_t *e) {
+    (void)e;
+    haptic_click();
+    if (wd_phase == WD_IDLE) wd_start();
+    else wd_stop();
+}
+#endif
 static char scan_ssids[32][64];
 
 static lv_obj_t *btn_clock = nullptr;
@@ -185,6 +295,71 @@ static void show_scan_results(int n) {
     }
 
     wifi_scan_list = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(wifi_scan_list, 308, 158);
+    lv_obj_center(wifi_scan_list);
+    lv_obj_set_style_bg_color(wifi_scan_list, lv_color_hex(0x001010), 0);
+    lv_obj_set_style_border_color(wifi_scan_list, G, 0);
+    lv_obj_set_style_border_width(wifi_scan_list, 1, 0);
+    lv_obj_set_style_radius(wifi_scan_list, 6, 0);
+    lv_obj_set_scrollbar_mode(wifi_scan_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(wifi_scan_list, LV_DIR_VER);
+    lv_obj_set_flex_flow(wifi_scan_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(wifi_scan_list, 4, 0);
+    lv_obj_set_style_pad_row(wifi_scan_list, 3, 0);
+
+    lv_obj_t *title = lv_label_create(wifi_scan_list);
+    lv_label_set_text(title, "[ SELECT NETWORK ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+
+    lv_obj_t *first_net = nullptr;
+    int count = 0;
+    for (int i = 0; i < n && count < 32; i++) {
+        String ssid = WiFi.SSID(i);
+        if (ssid.length() == 0) continue;
+
+        strncpy(scan_ssids[count], ssid.c_str(), sizeof(scan_ssids[count])-1);
+        scan_ssids[count][sizeof(scan_ssids[count])-1] = '\0';
+
+        lv_obj_t *btn = lv_button_create(wifi_scan_list);
+        lv_obj_set_size(btn, LV_PCT(100), 26);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_border_color(btn, D, 0);
+        lv_obj_set_style_radius(btn, 4, 0);
+        lv_obj_set_style_bg_color(btn, BG, 0);
+        lv_obj_set_style_pad_all(btn, 2, 0);
+        tembed_style_focus(btn);
+        lv_obj_add_event_cb(btn, network_select_cb, LV_EVENT_CLICKED, (void*)scan_ssids[count]);
+
+        lv_obj_t *lbl = lv_label_create(btn);
+        char btn_text[80];
+        snprintf(btn_text, sizeof(btn_text), "%s (%d dBm)", scan_ssids[count], WiFi.RSSI(i));
+        lv_label_set_text(lbl, btn_text);
+        lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+        lv_obj_set_style_text_color(lbl, G, 0);
+        lv_obj_center(lbl);
+        if (!first_net) first_net = btn;
+        count++;
+    }
+
+    lv_obj_t *btn_close = lv_button_create(wifi_scan_list);
+    lv_obj_set_size(btn_close, LV_PCT(100), 24);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3B30), 0);
+    lv_obj_set_style_radius(btn_close, 4, 0);
+    lv_obj_set_style_bg_color(btn_close, BG, 0);
+    lv_obj_set_style_pad_all(btn_close, 2, 0);
+    tembed_style_focus(btn_close);
+    lv_obj_add_event_cb(btn_close, scan_list_close_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lbl_close = lv_label_create(btn_close);
+    lv_label_set_text(lbl_close, "CANCEL");
+    lv_obj_set_style_text_font(lbl_close, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(lbl_close, lv_color_hex(0xFF3B30), 0);
+    lv_obj_center(lbl_close);
+
+    tembed_focus_obj(first_net ? first_net : btn_close);
+#else
     lv_obj_set_size(wifi_scan_list, 410 - SAFE_LEFT * 2, 502 - SAFE_TOP - SAFE_BOTTOM - 60);
     lv_obj_set_pos(wifi_scan_list, SAFE_LEFT, SAFE_TOP + 55);
     lv_obj_set_style_bg_color(wifi_scan_list, lv_color_hex(0x001010), 0);
@@ -239,6 +414,7 @@ static void show_scan_results(int n) {
 
         count++;
     }
+#endif
 }
 
 static void kb_event_cb(lv_event_t *e) {
@@ -281,6 +457,44 @@ static void kb_event_cb(lv_event_t *e) {
 
 static void show_password_keyboard(void) {
     wifi_kbd_container = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(wifi_kbd_container);
+    lv_obj_set_size(wifi_kbd_container, 320, 170);
+    lv_obj_set_pos(wifi_kbd_container, 0, 0);
+    lv_obj_set_style_bg_color(wifi_kbd_container, BG, 0);
+    lv_obj_set_style_bg_opa(wifi_kbd_container, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(wifi_kbd_container, LV_OBJ_FLAG_SCROLLABLE);
+
+    ta_password = lv_textarea_create(wifi_kbd_container);
+    lv_textarea_set_password_mode(ta_password, true);
+    lv_textarea_set_one_line(ta_password, true);
+    lv_textarea_set_placeholder_text(ta_password, selected_ssid);
+    lv_obj_set_size(ta_password, 244, 22);
+    lv_obj_set_pos(ta_password, 4, 2);
+
+    lv_obj_t *btn_cancel = tembed_make_btn(wifi_kbd_container, 64, 22, "CANCEL", [](lv_event_t *e){
+        (void)e;
+        if (wifi_kbd_container) {
+            lv_obj_delete(wifi_kbd_container);
+            wifi_kbd_container = nullptr;
+            ta_password = nullptr;
+            kb_password = nullptr;
+        }
+        if (lbl_status) lv_label_set_text(lbl_status, "WIFI OFF");
+        if (lbl_ip) lv_label_set_text(lbl_ip, "");
+        if (scr) lv_obj_invalidate(scr);
+    });
+    lv_obj_set_pos(btn_cancel, 252, 2);
+
+    kb_password = lv_keyboard_create(wifi_kbd_container);
+    lv_keyboard_set_textarea(kb_password, ta_password);
+    lv_obj_set_size(kb_password, 312, 126);
+    lv_obj_set_pos(kb_password, 4, 28);
+    lv_obj_add_event_cb(kb_password, kb_event_cb, LV_EVENT_ALL, nullptr);
+
+    style_pipboy_keyboard(kb_password, ta_password);
+    tembed_focus_keyboard(kb_password, true);
+#else
     lv_obj_set_size(wifi_kbd_container, 410, 502);
     lv_obj_set_pos(wifi_kbd_container, 0, 0);
     lv_obj_set_style_bg_color(wifi_kbd_container, BG, 0);
@@ -310,6 +524,7 @@ static void show_password_keyboard(void) {
     lv_obj_add_event_cb(kb_password, kb_event_cb, LV_EVENT_ALL, nullptr);
 
     style_pipboy_keyboard(kb_password, ta_password);
+#endif
 }
 
 static void toggle_wifi_cb(lv_event_t *e) {
@@ -419,6 +634,61 @@ static void show_city_list(void) {
     }
 
     clock_city_list = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(clock_city_list, 308, 158);
+    lv_obj_center(clock_city_list);
+    lv_obj_set_style_bg_color(clock_city_list, lv_color_hex(0x001010), 0);
+    lv_obj_set_style_border_color(clock_city_list, G, 0);
+    lv_obj_set_style_border_width(clock_city_list, 1, 0);
+    lv_obj_set_style_radius(clock_city_list, 6, 0);
+    lv_obj_set_scrollbar_mode(clock_city_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(clock_city_list, LV_DIR_VER);
+    lv_obj_set_flex_flow(clock_city_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(clock_city_list, 4, 0);
+    lv_obj_set_style_pad_row(clock_city_list, 3, 0);
+
+    lv_obj_t *title = lv_label_create(clock_city_list);
+    lv_label_set_text(title, "[ SELECT TIMEZONE ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+
+    lv_obj_t *btn_close = lv_button_create(clock_city_list);
+    lv_obj_set_size(btn_close, LV_PCT(100), 24);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3B30), 0);
+    lv_obj_set_style_radius(btn_close, 4, 0);
+    lv_obj_set_style_bg_color(btn_close, BG, 0);
+    lv_obj_set_style_pad_all(btn_close, 2, 0);
+    tembed_style_focus(btn_close);
+    lv_obj_add_event_cb(btn_close, city_list_close_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lbl_close = lv_label_create(btn_close);
+    lv_label_set_text(lbl_close, "CANCEL");
+    lv_obj_set_style_text_font(lbl_close, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(lbl_close, lv_color_hex(0xFF3B30), 0);
+    lv_obj_center(lbl_close);
+
+    int count = sizeof(timezoneMappings) / sizeof(timezoneMappings[0]);
+    lv_obj_t *first_tz = nullptr;
+    for (int i = 0; i < count; i++) {
+        lv_obj_t *btn = lv_button_create(clock_city_list);
+        lv_obj_set_size(btn, LV_PCT(100), 26);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_border_color(btn, D, 0);
+        lv_obj_set_style_radius(btn, 4, 0);
+        lv_obj_set_style_bg_color(btn, BG, 0);
+        lv_obj_set_style_pad_all(btn, 2, 0);
+        tembed_style_focus(btn);
+        lv_obj_add_event_cb(btn, city_select_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+
+        lv_obj_t *lbl = lv_label_create(btn);
+        lv_label_set_text(lbl, timezoneMappings[i].name);
+        lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+        lv_obj_set_style_text_color(lbl, G, 0);
+        lv_obj_center(lbl);
+        if (!first_tz) first_tz = btn;
+    }
+    tembed_focus_obj(first_tz ? first_tz : btn_close);
+#else
     lv_obj_set_size(clock_city_list, 410 - SAFE_LEFT * 2, 502 - SAFE_TOP - SAFE_BOTTOM - 60);
     lv_obj_set_pos(clock_city_list, SAFE_LEFT, SAFE_TOP + 55);
     lv_obj_set_style_bg_color(clock_city_list, lv_color_hex(0x001010), 0);
@@ -463,6 +733,7 @@ static void show_city_list(void) {
         lv_obj_set_style_text_color(lbl, G, 0);
         lv_obj_center(lbl);
     }
+#endif
 }
 
 static void toggle_clock_cb(lv_event_t *e) {
@@ -473,11 +744,85 @@ static void toggle_clock_cb(lv_event_t *e) {
 void wifi_app_create(lv_obj_t *parent) {
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
-    lv_obj_set_size(scr, 410, 502);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(scr, BG, 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ WiFi / WEB ]", &lbl_status);
+    if (lbl_status) {
+        if (web_server_is_active()) lv_label_set_text(lbl_status, "WEB ON");
+        else if (WiFi.status() == WL_CONNECTED) lv_label_set_text(lbl_status, "CONNECTED");
+        else lv_label_set_text(lbl_status, "WIFI OFF");
+        lv_obj_set_style_text_color(lbl_status, G, 0);
+    }
+
+    lv_obj_t *left = lv_obj_create(scr);
+    lv_obj_remove_style_all(left);
+    lv_obj_set_size(left, 132, 144);
+    lv_obj_set_pos(left, 4, 22);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(left, 3, 0);
+    lv_obj_set_style_pad_row(left, 4, 0);
+    lv_obj_set_scroll_dir(left, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(left, LV_SCROLLBAR_MODE_OFF);
+
+    lv_obj_t *btn_web = tembed_make_btn(left, 124, 25, "WEB ON/OFF", [](lv_event_t *e){
+        wd_stop();
+        toggle_web_cb(e);
+    });
+    btn_wardrive = tembed_make_btn(left, 124, 25, "WARDRIVING", toggle_wardrive_cb);
+    tembed_make_btn(left, 124, 25, "WIFI SCAN", toggle_wifi_cb);
+    tembed_make_btn(left, 124, 25, "NTP SYNC", ntp_cb);
+    btn_clock = tembed_make_btn(left, 124, 25, "TIMEZONE", toggle_clock_cb);
+
+    lv_obj_t *right = lv_obj_create(scr);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, 176, 144);
+    lv_obj_set_pos(right, 140, 22);
+    lv_obj_set_style_bg_color(right, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(right, D, 0);
+    lv_obj_set_style_border_width(right, 1, 0);
+    lv_obj_set_style_pad_all(right, 4, 0);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(right, 3, 0);
+
+    lbl_ip = lv_label_create(right);
+    if (web_server_is_active()) {
+        char b[64]; snprintf(b, sizeof(b), "AP: SCR Terminal\nIP: %s", web_server_get_ip());
+        lv_label_set_text(lbl_ip, b);
+    } else if (WiFi.status() == WL_CONNECTED) {
+        char b[64]; snprintf(b, sizeof(b), "SSID: %s\nIP: %s", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+        lv_label_set_text(lbl_ip, b);
+    } else {
+        lv_label_set_text(lbl_ip, "WiFi: Disconnected");
+    }
+    lv_obj_set_width(lbl_ip, 166);
+    lv_label_set_long_mode(lbl_ip, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_ip, G, 0);
+    lv_obj_set_style_text_font(lbl_ip, &tembed_font_bold_14, 0);
+
+    lbl_clients = lv_label_create(right);
+    lv_label_set_text(lbl_clients, "");
+    lv_obj_set_style_text_color(lbl_clients, D, 0);
+    lv_obj_set_style_text_font(lbl_clients, &tembed_font_bold_12, 0);
+
+    lbl_wd_status = lv_label_create(right);
+    lv_label_set_text(lbl_wd_status, "WDGWars: READY\nSaved to SD for Sync");
+    lv_obj_set_width(lbl_wd_status, 166);
+    lv_label_set_long_mode(lbl_wd_status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_wd_status, D, 0);
+    lv_obj_set_style_text_font(lbl_wd_status, &tembed_font_bold_12, 0);
+
+    lv_obj_t *hint = lv_label_create(right);
+    lv_label_set_text(hint, "AP: SCR Terminal\nPass: pip12345\nURL: 192.168.4.1");
+    lv_obj_set_style_text_color(hint, D, 0);
+    lv_obj_set_style_text_font(hint, &tembed_font_bold_12, 0);
+
+    tembed_focus_obj(btn_web);
+#else
     int x = SAFE_LEFT + 10;
     int y = SAFE_TOP;
 
@@ -552,6 +897,7 @@ void wifi_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_font(hint, &lv_font_montserrat_18, 0);
     lv_obj_set_pos(hint, x, y);
     lv_obj_set_width(hint, 340);
+#endif
 }
 void wifi_app_update(void) {
     if (!scr) return;
@@ -658,9 +1004,82 @@ void wifi_app_update(void) {
         char b[32]; snprintf(b, sizeof(b), "Clients: %d", WiFi.softAPgetStationNum());
         lv_label_set_text(lbl_clients, b);
     }
+
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (wd_phase != WD_IDLE) {
+        power_hal_reset_activity();
+        if (wd_phase == WD_WIFI_WAIT) {
+            int n = WiFi.scanComplete();
+            if (n >= 0) {
+                for (int i = 0; i < n; i++) {
+                    String bssid = WiFi.BSSIDstr(i);
+                    if (wd_mark_seen(bssid.c_str())) {
+                        String ssid = WiFi.SSID(i);
+                        if (ssid.isEmpty()) ssid = "<HIDDEN>";
+                        wars_sync_log_wifi(bssid.c_str(), ssid.c_str(),
+                                           wd_auth_str(WiFi.encryptionType(i)),
+                                           WiFi.channel(i), WiFi.RSSI(i));
+                        wd_wifi_logged++;
+                        snprintf(wd_last_hit, sizeof(wd_last_hit), "W: %s", ssid.c_str());
+                    }
+                }
+                WiFi.scanDelete();
+                wd_phase = WD_BLE_SCAN;
+                wd_update_ui();
+            } else if (n == WIFI_SCAN_FAILED) {
+                WiFi.scanDelete();
+                wd_phase = WD_BLE_SCAN;
+            }
+        } else if (wd_phase == WD_BLE_SCAN) {
+            if (WiFi.getMode() != WIFI_OFF) {
+                WiFi.mode(WIFI_OFF);
+                delay(40);
+            }
+            if (!NimBLEDevice::isInitialized()) {
+                NimBLEDevice::init("SCR-Wardrive");
+            }
+            NimBLEScan *scan = NimBLEDevice::getScan();
+            if (scan) {
+                if (scan->isScanning()) scan->stop();
+                scan->setScanCallbacks(nullptr, false);
+                scan->setDuplicateFilter(false);
+                scan->setMaxResults(48);
+                scan->setActiveScan(true);
+                scan->setInterval(100);
+                scan->setWindow(99);
+                NimBLEScanResults res = scan->getResults(1500, false);
+                int cnt = res.getCount();
+                for (int i = 0; i < cnt; i++) {
+                    const NimBLEAdvertisedDevice *dev = res.getDevice(i);
+                    if (!dev) continue;
+                    std::string mac = dev->getAddress().toString();
+                    if (wd_mark_seen(mac.c_str())) {
+                        std::string nm = dev->getName();
+                        wars_sync_log_ble(mac.c_str(), nm.empty() ? "Unknown" : nm.c_str(), dev->getRSSI());
+                        wd_ble_logged++;
+                        snprintf(wd_last_hit, sizeof(wd_last_hit), "B: %s",
+                                 nm.empty() ? mac.c_str() : nm.c_str());
+                    }
+                }
+                scan->clearResults();
+            }
+            wd_passes++;
+            tembed_rgb_flash(0, 100, 40, 40);
+            wd_update_ui();
+            WiFi.mode(WIFI_STA);
+            WiFi.scanNetworks(true, true);
+            wd_phase = WD_WIFI_WAIT;
+        }
+    }
+#endif
 }
 
 void wifi_app_destroy(void) {
+#ifdef ARDUINO_T_EMBED_CC1101
+    wd_stop();
+    btn_wardrive = nullptr;
+    lbl_wd_status = nullptr;
+#endif
     conn_state = WIFI_CONN_IDLE;
     scr = nullptr;
     wifi_scan_list = nullptr;

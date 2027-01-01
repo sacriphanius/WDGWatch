@@ -133,6 +133,70 @@ static void show_layout_selector(void) {
     if (script_list) destroy_list_popup();
 
     script_list = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(script_list, 308, 158);
+    lv_obj_center(script_list);
+    lv_obj_set_style_bg_color(script_list, lv_color_hex(0x001010), 0);
+    lv_obj_set_style_border_color(script_list, G, 0);
+    lv_obj_set_style_border_width(script_list, 1, 0);
+    lv_obj_set_style_radius(script_list, 6, 0);
+    lv_obj_set_scrollbar_mode(script_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(script_list, LV_DIR_VER);
+    lv_obj_set_flex_flow(script_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(script_list, 4, 0);
+    lv_obj_set_style_pad_row(script_list, 3, 0);
+
+    lv_obj_t *title = lv_label_create(script_list);
+    lv_label_set_text(title, "[ KEYBOARD LAYOUT ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+
+    lv_obj_t *first_btn = nullptr;
+    for (int i = 0; i < KB_LAYOUT_COUNT; i++) {
+        lv_obj_t *btn = lv_button_create(script_list);
+        lv_obj_set_size(btn, LV_PCT(100), 26);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_radius(btn, 4, 0);
+        lv_obj_set_style_pad_all(btn, 2, 0);
+        tembed_style_focus(btn);
+        lv_obj_add_event_cb(btn, layout_select_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+
+        lv_obj_t *lbl = lv_label_create(btn);
+        lv_label_set_text(lbl, hid_svc_get_layout_name((KeyboardLayoutId)i));
+        lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+        lv_obj_center(lbl);
+
+        if ((KeyboardLayoutId)i == hid_svc_get_layout()) {
+            lv_obj_set_style_bg_color(btn, G, 0);
+            lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(btn, G, 0);
+            lv_obj_set_style_text_color(lbl, BG, 0);
+        } else {
+            lv_obj_set_style_bg_color(btn, BG, 0);
+            lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(btn, D, 0);
+            lv_obj_set_style_text_color(lbl, G, 0);
+        }
+        if (!first_btn) first_btn = btn;
+    }
+
+    lv_obj_t *close_btn = lv_button_create(script_list);
+    lv_obj_set_size(close_btn, LV_PCT(100), 24);
+    lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x1A0000), 0);
+    lv_obj_set_style_border_color(close_btn, D, 0);
+    lv_obj_set_style_border_width(close_btn, 1, 0);
+    lv_obj_set_style_radius(close_btn, 4, 0);
+    lv_obj_set_style_pad_all(close_btn, 2, 0);
+    tembed_style_focus(close_btn);
+    lv_obj_add_event_cb(close_btn, [](lv_event_t *e) { (void)e; destroy_list_popup(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *cl = lv_label_create(close_btn);
+    lv_label_set_text(cl, LV_SYMBOL_CLOSE " CANCEL");
+    lv_obj_set_style_text_color(cl, D, 0);
+    lv_obj_set_style_text_font(cl, &tembed_font_bold_12, 0);
+    lv_obj_center(cl);
+
+    tembed_focus_obj(first_btn ? first_btn : close_btn);
+#else
     lv_obj_set_size(script_list, SCREEN_WIDTH - SAFE_LEFT * 2, SCREEN_HEIGHT - SAFE_TOP - SAFE_BOTTOM - 60);
     lv_obj_set_pos(script_list, SAFE_LEFT, SAFE_TOP + 55);
     lv_obj_set_style_bg_color(script_list, lv_color_hex(0x001010), 0);
@@ -186,6 +250,7 @@ static void show_layout_selector(void) {
     lv_obj_set_style_text_color(cl, D, 0);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_16, 0);
     lv_obj_center(cl);
+#endif
 
     show_layout_list = true;
 }
@@ -223,6 +288,70 @@ static void show_script_list(bool ble_mode) {
     load_scripts_from_sd();
 
     script_list = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(script_list, 308, 158);
+    lv_obj_center(script_list);
+    lv_obj_set_style_bg_color(script_list, lv_color_hex(0x001010), 0);
+    lv_obj_set_style_border_color(script_list, G, 0);
+    lv_obj_set_style_border_width(script_list, 1, 0);
+    lv_obj_set_style_radius(script_list, 6, 0);
+    lv_obj_set_scrollbar_mode(script_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(script_list, LV_DIR_VER);
+    lv_obj_set_flex_flow(script_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(script_list, 4, 0);
+    lv_obj_set_style_pad_row(script_list, 3, 0);
+
+    lv_obj_t *title = lv_label_create(script_list);
+    lv_label_set_text(title, ble_mode ? "[ BAD BLE SCRIPTS ]" : "[ BAD USB SCRIPTS ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+
+    lv_obj_t *first_btn = nullptr;
+    if (script_count == 0) {
+        lv_obj_t *empty = lv_label_create(script_list);
+        lv_label_set_text(empty, "No .txt files on SD /badusb/");
+        lv_obj_set_style_text_color(empty, D, 0);
+        lv_obj_set_style_text_font(empty, &tembed_font_bold_12, 0);
+    } else {
+        for (int i = 0; i < script_count; i++) {
+            lv_obj_t *btn = lv_button_create(script_list);
+            lv_obj_set_size(btn, LV_PCT(100), 26);
+            lv_obj_set_style_bg_color(btn, BG, 0);
+            lv_obj_set_style_border_color(btn, D, 0);
+            lv_obj_set_style_border_width(btn, 1, 0);
+            lv_obj_set_style_radius(btn, 4, 0);
+            lv_obj_set_style_pad_all(btn, 2, 0);
+            tembed_style_focus(btn);
+            lv_obj_add_event_cb(btn, script_file_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+
+            lv_obj_t *lbl = lv_label_create(btn);
+            lv_label_set_text(lbl, script_names[i]);
+            lv_obj_set_style_text_color(lbl, G, 0);
+            lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+            lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
+            lv_obj_set_width(lbl, LV_PCT(95));
+            lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 4, 0);
+            if (!first_btn) first_btn = btn;
+        }
+    }
+
+    lv_obj_t *close_btn = lv_button_create(script_list);
+    lv_obj_set_size(close_btn, LV_PCT(100), 24);
+    lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x1A0000), 0);
+    lv_obj_set_style_border_color(close_btn, D, 0);
+    lv_obj_set_style_border_width(close_btn, 1, 0);
+    lv_obj_set_style_radius(close_btn, 4, 0);
+    lv_obj_set_style_pad_all(close_btn, 2, 0);
+    tembed_style_focus(close_btn);
+    lv_obj_add_event_cb(close_btn, [](lv_event_t *e) { (void)e; destroy_list_popup(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *cl = lv_label_create(close_btn);
+    lv_label_set_text(cl, LV_SYMBOL_CLOSE " CANCEL");
+    lv_obj_set_style_text_color(cl, D, 0);
+    lv_obj_set_style_text_font(cl, &tembed_font_bold_12, 0);
+    lv_obj_center(cl);
+
+    tembed_focus_obj(first_btn ? first_btn : close_btn);
+#else
     lv_obj_set_size(script_list, SCREEN_WIDTH - SAFE_LEFT * 2, SCREEN_HEIGHT - SAFE_TOP - SAFE_BOTTOM - 60);
     lv_obj_set_pos(script_list, SAFE_LEFT, SAFE_TOP + 55);
     lv_obj_set_style_bg_color(script_list, lv_color_hex(0x001010), 0);
@@ -276,6 +405,7 @@ static void show_script_list(bool ble_mode) {
     lv_obj_set_style_text_color(cl, D, 0);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_16, 0);
     lv_obj_center(cl);
+#endif
 
     if (ble_mode) show_badble_list = true;
     else          show_badusb_list = true;
@@ -366,6 +496,65 @@ void hid_app_create(lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ HID ]", &lbl_conn);
+    if (lbl_conn) {
+        lv_label_set_text(lbl_conn, "NOT CONNECTED");
+        lv_obj_set_style_text_color(lbl_conn, D, 0);
+    }
+
+    lv_obj_t *left = lv_obj_create(scr);
+    lv_obj_remove_style_all(left);
+    lv_obj_set_size(left, 156, 144);
+    lv_obj_set_pos(left, 4, 22);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(left, 2, 0);
+    lv_obj_set_style_pad_row(left, 3, 0);
+    lv_obj_set_style_pad_column(left, 3, 0);
+    lv_obj_set_scroll_dir(left, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(left, LV_SCROLLBAR_MODE_OFF);
+
+    btn_title = tembed_make_btn(left, 147, 24, "BLE ON / OFF", title_click_cb);
+    lbl_title = lv_obj_get_child(btn_title, 0);
+    btn_badusb = tembed_make_btn(left, 72, 24, "BAD USB", badusb_cb);
+    btn_badble = tembed_make_btn(left, 72, 24, "BAD BLE", badble_cb);
+
+    char kb_buf[24];
+    snprintf(kb_buf, sizeof(kb_buf), "KB: %s", hid_svc_get_layout_name(hid_svc_get_layout()));
+    btn_layout = tembed_make_btn(left, 147, 24, kb_buf, layout_click_cb);
+
+    tembed_make_btn(left, 47, 24, "Vol+", vol_up_cb);
+    tembed_make_btn(left, 47, 24, "Vol-", vol_down_cb);
+    tembed_make_btn(left, 47, 24, "SS", screenshot_cb);
+
+    lv_obj_t *right = lv_obj_create(scr);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, 152, 144);
+    lv_obj_set_pos(right, 164, 22);
+    lv_obj_set_style_bg_color(right, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(right, D, 0);
+    lv_obj_set_style_border_width(right, 1, 0);
+    lv_obj_set_style_pad_all(right, 4, 0);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(right, 4, 0);
+
+    lbl_status = lv_label_create(right);
+    lv_label_set_text(lbl_status, "SD: /badusb/*.txt");
+    lv_obj_set_width(lbl_status, 142);
+    lv_label_set_long_mode(lbl_status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_status, G, 0);
+    lv_obj_set_style_text_font(lbl_status, &tembed_font_bold_14, 0);
+
+    lv_obj_t *tip = lv_label_create(right);
+    lv_label_set_text(tip, "Turn wheel to select.\nPress to run payload\nor send media keys.");
+    lv_obj_set_width(tip, 142);
+    lv_label_set_long_mode(tip, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(tip, D, 0);
+    lv_obj_set_style_text_font(tip, &tembed_font_bold_12, 0);
+
+    tembed_focus_obj(btn_badusb);
+#else
     int x  = SAFE_LEFT + 5;
     int cw = SCREEN_WIDTH - SAFE_LEFT - SAFE_RIGHT - 10;
     int y  = SAFE_TOP;
@@ -476,6 +665,7 @@ void hid_app_create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(lbl_airmouse, D, 0);
     lv_obj_set_style_text_font(lbl_airmouse, &lv_font_montserrat_16, 0);
     lv_obj_set_pos(lbl_airmouse, x, y);
+#endif
 }
 
 void hid_app_update(void) {

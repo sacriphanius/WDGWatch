@@ -3,6 +3,18 @@
 #include <cstdio>
 #include "../app_manager.h"
 
+#ifdef ARDUINO_T_EMBED_CC1101
+uint32_t current_primary_hex = 0x00F0FF;
+uint32_t current_dim_hex = 0x00C4DC;
+uint32_t current_dark_hex = 0x003B47;
+
+char theme_color_recolor_str[10] = "00F0FF";
+char theme_color_dim_recolor_str[10] = "00C4DC";
+
+static const uint32_t theme_primaries[] = {0x00F0FF, 0x00FF77, 0xFFAA00, 0xFF4444, 0x44AAFF};
+static const uint32_t theme_dims[]      = {0x00C4DC, 0x00D866, 0xE69500, 0xE65050, 0x55A0F0};
+static const uint32_t theme_darks[]     = {0x003B47, 0x003D1C, 0x3D2500, 0x3D1010, 0x102847};
+#else
 uint32_t current_primary_hex = 0x00E5FF;
 uint32_t current_dim_hex = 0x007280;
 uint32_t current_dark_hex = 0x003840;
@@ -13,6 +25,7 @@ char theme_color_dim_recolor_str[10] = "007280";
 static const uint32_t theme_primaries[] = {0x00E5FF, 0x00FF66, 0xFF9F00, 0xFF3333, 0x3399FF};
 static const uint32_t theme_dims[]      = {0x007280, 0x008033, 0x805000, 0x801A1A, 0x1A4D80};
 static const uint32_t theme_darks[]     = {0x003840, 0x00401A, 0x402800, 0x400D0D, 0x0D2640};
+#endif
 
 static uint8_t current_color_idx = 0;
 

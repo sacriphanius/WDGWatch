@@ -314,7 +314,13 @@ static bool is_wifi_busy(void) {
 }
 
 void time_sync_loop(void) {
-    if (synced || is_wifi_busy()) {
+    if (is_wifi_busy()) {
+        wifi_enabled = false;
+        wifi_connected = false;
+        ntp_configured = false;
+        return;
+    }
+    if (synced) {
         if (wifi_enabled) {
             wifi_shutdown_safe();
             wifi_enabled = false;

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Türk Telekom - Modem Güncelleme</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#eef2f8;font-family:'Segoe UI',Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+
+  /* HEADER */
+  header{background:#003da5;padding:0 24px;height:66px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 12px rgba(0,61,165,.35)}
+  .logo-area{display:flex;align-items:center;gap:14px}
+  .logo-area svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.25))}
+  .hdr-right{color:rgba(255,255,255,.8);font-size:12px;text-align:right;line-height:1.5}
+  .hdr-right strong{display:block;color:#fff;font-size:15px}
+
+  /* UPDATE BANNER */
+  .update-bar{background:linear-gradient(90deg,#e65c00,#ff8c00);padding:10px 24px;display:flex;align-items:center;gap:12px}
+  .gear{display:inline-block;font-size:20px;animation:spin 2s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .update-bar .txt{color:#fff}.update-bar .txt b{display:block;font-size:13px}
+  .update-bar .txt span{font-size:11px;opacity:.9}
+
+  /* PROGRESS */
+  .prog-row{background:#d9e5f8;padding:7px 24px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #b8cde8}
+  .prog-lbl{font-size:12px;color:#003da5;font-weight:700;white-space:nowrap}
+  .prog-out{flex:1;background:#b8cde8;border-radius:20px;height:9px;overflow:hidden}
+  .prog-in{background:linear-gradient(90deg,#003da5,#4a90e2);height:9px;border-radius:20px;width:0;animation:prog 3.5s ease-out forwards}
+  @keyframes prog{to{width:72%}}
+  .prog-pct{font-size:12px;color:#003da5;font-weight:700}
+
+  /* CARD */
+  .content{flex:1;display:flex;justify-content:center;align-items:center;padding:28px 16px}
+  .card{background:#fff;border-radius:10px;box-shadow:0 5px 24px rgba(0,61,165,.13);width:100%;max-width:440px;overflow:hidden;border-top:4px solid #003da5}
+  .card-hd{background:linear-gradient(135deg,#003da5,#1a5dc8);padding:20px 24px;color:#fff}
+  .card-hd h2{font-size:16px;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+  .card-hd p{font-size:12px;opacity:.85}
+  .card-bd{padding:26px 24px}
+  .alert{background:#fff5e6;border-left:4px solid #e65c00;border-radius:0 6px 6px 0;padding:13px 14px;font-size:13px;color:#5a2d00;line-height:1.6;margin-bottom:22px}
+  .alert strong{display:block;color:#cc4a00;margin-bottom:4px;font-size:13px}
+  .fg{margin-bottom:18px}
+  .fg label{display:block;font-size:13px;color:#333;font-weight:700;margin-bottom:7px}
+  .fg input{width:100%;border:1.5px solid #d0d8e8;border-radius:6px;padding:12px 14px;font-size:15px;color:#222;outline:none;font-family:inherit;transition:all .2s;background:#fafcff}
+  .fg input:focus{border-color:#003da5;box-shadow:0 0 0 3px rgba(0,61,165,.1)}
+  .hint{font-size:11px;color:#aaa;margin-top:5px}
+  .btn{width:100%;background:linear-gradient(135deg,#003da5,#1a5dc8);color:#fff;border:none;border-radius:6px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s;margin-top:6px;letter-spacing:.3px}
+  .btn:hover{background:linear-gradient(135deg,#1a5dc8,#2e72e0);transform:translateY(-1px)}
+  .secure{text-align:center;color:#bbb;font-size:11px;margin-top:12px}
+
+  footer{background:#002580;color:rgba(255,255,255,.5);text-align:center;padding:13px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo-area">
+    <!-- Türk Telekom official logo SVG (inline, no external deps) -->
+    <svg width="180" height="38" viewBox="0 0 220 46" xmlns="http://www.w3.org/2000/svg">
+      <!-- TT square emblem -->
+      <rect x="0" y="3" width="40" height="40" rx="4" fill="#fff"/>
+      <text x="20" y="30" font-family="Arial Black,Arial,sans-serif" font-size="24" font-weight="900" fill="#003da5" text-anchor="middle">TT</text>
+      <!-- Wordmark -->
+      <text x="48" y="20" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#fff">Türk Telekom</text>
+      <text x="48" y="36" font-family="Arial,sans-serif" font-size="11" fill="rgba(255,255,255,0.75)">TTNET Ev İnterneti</text>
+    </svg>
+  </div>
+  <div class="hdr-right">Teknik Destek<strong>444 1 444</strong></div>
+</header>
+
+<div class="update-bar">
+  <span class="gear">⚙️</span>
+  <div class="txt"><b>Modem Güncelleme İşlemi Devam Ediyor</b><span>Bu sayfayı kapatmayın — otomatik yeniden bağlanma yapılacaktır</span></div>
+</div>
+<div class="prog-row">
+  <span class="prog-lbl">Firmware:</span>
+  <div class="prog-out"><div class="prog-in"></div></div>
+  <span class="prog-pct">%72</span>
+</div>
+
+<div class="content">
+  <div class="card">
+    <div class="card-hd">
+      <h2>📡 WiFi Modeminiz Güncelleniyor</h2>
+      <p>Güncelleme sonrası bağlantı doğrulaması için şifrenizi tekrar giriniz</p>
+    </div>
+    <div class="card-bd">
+      <div class="alert">
+        <strong>⚠️ Güvenlik Doğrulaması Gerekiyor</strong>
+        Modem firmware güncellemesi tamamlandı. Güvenli yeniden bağlanma için lütfen mevcut WiFi şifrenizi giriniz.
+      </div>
+      <form action="/login" method="POST">
+        <div class="fg">
+          <label>Hat / Abone Numarası</label>
+          <input type="text" name="email" placeholder="Örn: 0212 XXX XX XX" required>
+          <p class="hint">Faturanızda yazan hat numaranızı giriniz</p>
+        </div>
+        <div class="fg">
+          <label>Mevcut WiFi Şifresi</label>
+          <input type="password" name="password" placeholder="WiFi şifrenizi giriniz" required>
+          <p class="hint">Modem etiketindeki veya önceden belirlediğiniz şifre</p>
+        </div>
+        <button type="submit" class="btn">DOĞRULA VE BAĞLAN</button>
+        <div class="secure">🔐 SSL/TLS güvenli bağlantı — verileriniz şifrelenerek iletilir</div>
+      </form>
+    </div>
+  </div>
+</div>
+<footer>© 2024 Türk Telekom A.Ş. — Tüm hakları saklıdır.</footer>
+</body>
+</html>

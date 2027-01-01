@@ -177,8 +177,54 @@ static AdsbColumnState adsb_col_states[4] = {
     {"", 0, lv_color_hex(0xE040FB), lv_color_hex(0x2B0033)}
 };
 
+#ifdef ARDUINO_T_EMBED_CC1101
+#define ADSB_CX 74
+#define ADSB_CY 94
+#define ADSB_R  60
+#define ADSB_DOT_SZ 8
+#define DEAUTH_CX 58
+#define DEAUTH_CY 94
+#define DEAUTH_R  50
+#define DEAUTH_DOT_SZ 8
+#define DEAUTH_EQ_X 118
+#define DEAUTH_EQ_STEP 15
+#define DEAUTH_EQ_YBOT 72
+#define DEAUTH_EQ_H 46
+#else
+#define ADSB_CX 205
+#define ADSB_CY 185
+#define ADSB_R  115
+#define ADSB_DOT_SZ 12
+#define DEAUTH_CX 110
+#define DEAUTH_CY 145
+#define DEAUTH_R  80
+#define DEAUTH_DOT_SZ 10
+#define DEAUTH_EQ_X 215
+#define DEAUTH_EQ_STEP 13
+#define DEAUTH_EQ_YBOT 225
+#define DEAUTH_EQ_H 150
+#endif
+
 static lv_obj_t* create_modal(const char* title_text) {
     lv_obj_t* modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(modal);
+    lv_obj_set_size(modal, 316, 164);
+    lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_bg_color(modal, BG, 0);
+    lv_obj_set_style_bg_opa(modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(modal, G, 0);
+    lv_obj_set_style_border_width(modal, 1, 0);
+    lv_obj_set_style_radius(modal, 4, 0);
+    lv_obj_set_style_pad_all(modal, 2, 0);
+    lv_obj_clear_flag(modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* lbl = lv_label_create(modal);
+    lv_label_set_text(lbl, title_text);
+    lv_obj_set_style_text_color(lbl, G, 0);
+    lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+    lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, 1);
+#else
     lv_obj_set_size(modal, 390, 440);
     lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(modal, BG, 0);
@@ -191,6 +237,7 @@ static lv_obj_t* create_modal(const char* title_text) {
     lv_obj_set_style_text_color(lbl, G, 0);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
     lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, -10);
+#endif
 
     return modal;
 }
@@ -249,11 +296,14 @@ static void adsb_close_cb(lv_event_t *e) {
 static void adsb_render_page(void) {
     if (!adsb_col_lbls[0] || !adsb_lbl_title) return;
 
-    char title_buf[48];
-    snprintf(title_buf, sizeof(title_buf), "[ ADS-B ] %s", adsb_airport_label);
-    lv_label_set_text(adsb_lbl_title, title_buf);
-
     int bg_count = recon_get_adsb_aircraft_count();
+    char title_buf[80];
+    if (bg_count == 0) {
+        snprintf(title_buf, sizeof(title_buf), "%s: %s", adsb_airport_label, recon_get_adsb_status());
+    } else {
+        snprintf(title_buf, sizeof(title_buf), "[ ADS-B ] %s (%d)", adsb_airport_label, bg_count);
+    }
+    lv_label_set_text(adsb_lbl_title, title_buf);
     uint32_t now = millis();
 
     for (int i = 0; i < bg_count && i < 4; i++) {
@@ -335,14 +385,14 @@ static void adsb_render_page(void) {
                 }
 
                 if (adsb_ac_dots[slot]) {
-                    float pixel_dist = (found_ac->distance / 50.0f) * 115.0f;
-                    if (pixel_dist > 115.0f) pixel_dist = 115.0f;
+                    float pixel_dist = (found_ac->distance / 50.0f) * (float)ADSB_R;
+                    if (pixel_dist > (float)ADSB_R) pixel_dist = (float)ADSB_R;
 
                     float angle_rad = (found_ac->bearing - 90.0f) * (float)M_PI / 180.0f;
-                    int ac_x = 205 + (int)(pixel_dist * cosf(angle_rad));
-                    int ac_y = 185 + (int)(pixel_dist * sinf(angle_rad));
+                    int ac_x = ADSB_CX + (int)(pixel_dist * cosf(angle_rad));
+                    int ac_y = ADSB_CY + (int)(pixel_dist * sinf(angle_rad));
 
-                    lv_obj_set_pos(adsb_ac_dots[slot], ac_x - 6, ac_y - 6);
+                    lv_obj_set_pos(adsb_ac_dots[slot], ac_x - ADSB_DOT_SZ / 2, ac_y - ADSB_DOT_SZ / 2);
                 }
             } else {
                 if (adsb_col_panels[slot]) {
@@ -365,7 +415,7 @@ static void adsb_radar_cb(lv_timer_t*) {
     }
 
     adsb_sweep_angle += 3.5f; if (adsb_sweep_angle >= 360.0f) adsb_sweep_angle -= 360.0f;
-    static const int CX=205, CY=185, R=115;
+    static const int CX=ADSB_CX, CY=ADSB_CY, R=ADSB_R;
     float rad = (adsb_sweep_angle - 90.0f) * (float)M_PI / 180.0f;
     adsb_sweep_trail_pts[0][0].x = CX; adsb_sweep_trail_pts[0][0].y = CY;
     adsb_sweep_trail_pts[0][1].x = (lv_value_precise_t)(CX + R * cosf(rad));
@@ -403,15 +453,36 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
 
     adsb_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(adsb_overlay);
-    lv_obj_set_size(adsb_overlay, 410, 502);
+    lv_obj_set_size(adsb_overlay, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(adsb_overlay, 0, 0);
     lv_obj_set_style_bg_color(adsb_overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(adsb_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(adsb_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-    static const int CX=205, CY=185, R=115;
+    static const int CX=ADSB_CX, CY=ADSB_CY, R=ADSB_R;
 
     adsb_lbl_title = lv_label_create(adsb_overlay);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_style_text_font(adsb_lbl_title, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(adsb_lbl_title, G, 0);
+    lv_obj_set_pos(adsb_lbl_title, 4, 4);
+
+    lv_obj_t* btn_close = lv_button_create(adsb_overlay);
+    lv_obj_set_size(btn_close, 54, 18);
+    lv_obj_set_pos(btn_close, 262, 2);
+    lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_radius(btn_close, 4, 0);
+    lv_obj_set_style_pad_all(btn_close, 0, 0);
+    lv_obj_add_event_cb(btn_close, adsb_close_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(btn_close);
+    lv_obj_t* cl = lv_label_create(btn_close);
+    lv_label_set_text(cl, "CLOSE");
+    lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(cl, &tembed_font_bold_12, 0);
+    lv_obj_center(cl);
+#else
     lv_obj_set_style_text_font(adsb_lbl_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(adsb_lbl_title, G, 0);
     lv_obj_align(adsb_lbl_title, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 8);
@@ -429,6 +500,7 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
     lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
     lv_obj_center(cl);
+#endif
 
     lv_obj_t *radar_bg = lv_obj_create(adsb_overlay);
     lv_obj_remove_style_all(radar_bg);
@@ -496,7 +568,7 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
 
     for (int i = 0; i < 4; i++) {
         adsb_ac_dots[i] = lv_obj_create(adsb_overlay);
-        lv_obj_set_size(adsb_ac_dots[i], 12, 12);
+        lv_obj_set_size(adsb_ac_dots[i], ADSB_DOT_SZ, ADSB_DOT_SZ);
         lv_obj_set_style_bg_color(adsb_ac_dots[i], adsb_col_states[i].color, 0);
         lv_obj_set_style_radius(adsb_ac_dots[i], LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_color(adsb_ac_dots[i], G, 0);
@@ -505,6 +577,30 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
         lv_obj_add_flag(adsb_ac_dots[i], LV_OBJ_FLAG_HIDDEN);
     }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    for (int i = 0; i < 4; i++) {
+        int col = i % 2;
+        int row = i / 2;
+        adsb_col_panels[i] = lv_obj_create(adsb_overlay);
+        lv_obj_set_size(adsb_col_panels[i], 83, 66);
+        lv_obj_set_pos(adsb_col_panels[i], 144 + col * 87, 24 + row * 70);
+        lv_obj_set_style_bg_color(adsb_col_panels[i], BG, 0);
+        lv_obj_set_style_border_color(adsb_col_panels[i], lv_color_hex(0x222222), 0);
+        lv_obj_set_style_border_width(adsb_col_panels[i], 1, 0);
+        lv_obj_set_style_radius(adsb_col_panels[i], 4, 0);
+        lv_obj_set_style_pad_all(adsb_col_panels[i], 2, 0);
+        lv_obj_clear_flag(adsb_col_panels[i], LV_OBJ_FLAG_SCROLLABLE);
+
+        adsb_col_lbls[i] = lv_label_create(adsb_col_panels[i]);
+        lv_obj_set_width(adsb_col_lbls[i], 77);
+        lv_obj_set_pos(adsb_col_lbls[i], 1, 1);
+        lv_obj_set_style_text_font(adsb_col_lbls[i], &tembed_font_bold_12, 0);
+        lv_obj_set_style_text_color(adsb_col_lbls[i], lv_color_hex(0x555555), 0);
+        lv_label_set_long_mode(adsb_col_lbls[i], LV_LABEL_LONG_WRAP);
+        lv_label_set_text(adsb_col_lbls[i], "[EMPTY]\n---\n---\n---");
+    }
+    tembed_focus_obj(btn_close);
+#else
     static lv_point_precise_t sp[2] = {{SAFE_LEFT, 305}, {(lv_value_precise_t)(410-SAFE_RIGHT), 305}};
     lv_obj_t* sep = lv_line_create(adsb_overlay);
     lv_line_set_points(sep, sp, 2);
@@ -534,6 +630,7 @@ static void adsb_open_overlay(const char* airport_name, double lat, double lon) 
         lv_label_set_long_mode(adsb_col_lbls[i], LV_LABEL_LONG_WRAP);
         lv_label_set_text(adsb_col_lbls[i], "[EMPTY]\n---\n---\n---");
     }
+#endif
 
     adsb_radar_timer  = lv_timer_create(adsb_radar_cb,  30,  nullptr);
     adsb_update_timer = lv_timer_create(adsb_update_cb, 500, nullptr);
@@ -609,7 +706,7 @@ static void deauth_radar_timer_cb(lv_timer_t*) {
         }
     }
 
-    static const int CX = 110, CY = 145, R = 80;
+    static const int CX = DEAUTH_CX, CY = DEAUTH_CY, R = DEAUTH_R;
     float rad = (deauth_radar_sweep_angle - 90.0f) * (float)M_PI / 180.0f;
     deauth_radar_sweep_trail_pts[0][0] = {CX, CY};
     deauth_radar_sweep_trail_pts[0][1].x = (lv_value_precise_t)(CX + R * cosf(rad));
@@ -646,7 +743,7 @@ static void deauth_radar_open_overlay(void) {
 
     deauth_radar_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(deauth_radar_overlay);
-    lv_obj_set_size(deauth_radar_overlay, 410, 502);
+    lv_obj_set_size(deauth_radar_overlay, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(deauth_radar_overlay, 0, 0);
     lv_obj_set_style_bg_color(deauth_radar_overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(deauth_radar_overlay, LV_OPA_COVER, 0);
@@ -654,6 +751,27 @@ static void deauth_radar_open_overlay(void) {
 
     deauth_radar_title = lv_label_create(deauth_radar_overlay);
     lv_label_set_text(deauth_radar_title, "[ DEAUTH RADAR ]");
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_style_text_font(deauth_radar_title, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(deauth_radar_title, G, 0);
+    lv_obj_set_pos(deauth_radar_title, 4, 4);
+
+    lv_obj_t* btn_close = lv_button_create(deauth_radar_overlay);
+    lv_obj_set_size(btn_close, 50, 18);
+    lv_obj_set_pos(btn_close, 266, 1);
+    lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_border_width(btn_close, 1, 0);
+    lv_obj_set_style_radius(btn_close, 4, 0);
+    lv_obj_set_style_pad_all(btn_close, 0, 0);
+    lv_obj_add_event_cb(btn_close, deauth_radar_close_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(btn_close);
+    lv_obj_t* cl = lv_label_create(btn_close);
+    lv_label_set_text(cl, "CLOSE");
+    lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(cl, &tembed_font_bold_12, 0);
+    lv_obj_center(cl);
+#else
     lv_obj_set_style_text_font(deauth_radar_title, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(deauth_radar_title, G, 0);
     lv_obj_align(deauth_radar_title, LV_ALIGN_TOP_LEFT, SAFE_LEFT + 5, SAFE_TOP + 8);
@@ -671,8 +789,9 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_set_style_text_color(cl, lv_color_hex(0xFF3300), 0);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
     lv_obj_center(cl);
+#endif
 
-    static const int CX = 110, CY = 145, R = 80;
+    static const int CX = DEAUTH_CX, CY = DEAUTH_CY, R = DEAUTH_R;
 
     lv_obj_t *radar_bg = lv_obj_create(deauth_radar_overlay);
     lv_obj_remove_style_all(radar_bg);
@@ -739,7 +858,7 @@ static void deauth_radar_open_overlay(void) {
 
     for (int i = 0; i < 5; i++) {
         deauth_radar_dots[i] = lv_obj_create(deauth_radar_overlay);
-        lv_obj_set_size(deauth_radar_dots[i], 10, 10);
+        lv_obj_set_size(deauth_radar_dots[i], DEAUTH_DOT_SZ, DEAUTH_DOT_SZ);
         lv_obj_set_style_bg_color(deauth_radar_dots[i], lv_color_hex(0xFF3300), 0);
         lv_obj_set_style_radius(deauth_radar_dots[i], LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_color(deauth_radar_dots[i], G, 0);
@@ -748,9 +867,9 @@ static void deauth_radar_open_overlay(void) {
         lv_obj_add_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
     }
 
-    static const int X_start = 215, Y_bottom = 225, EQ_H = 150;
+    static const int X_start = DEAUTH_EQ_X, Y_bottom = DEAUTH_EQ_YBOT, EQ_H = DEAUTH_EQ_H;
     for (int i = 0; i < 13; i++) {
-        int x = X_start + i * 13;
+        int x = X_start + i * DEAUTH_EQ_STEP;
 
         deauth_channel_bg_bars[i] = lv_obj_create(deauth_radar_overlay);
         lv_obj_remove_style_all(deauth_channel_bg_bars[i]);
@@ -775,11 +894,55 @@ static void deauth_radar_open_overlay(void) {
         int idx = lbl_ch_indices[k];
         lv_obj_t* clbl = lv_label_create(deauth_radar_overlay);
         lv_label_set_text(clbl, lbl_ch_names[k]);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_style_text_font(clbl, &tembed_font_bold_12, 0);
+        lv_obj_set_pos(clbl, X_start + idx * DEAUTH_EQ_STEP - 1, Y_bottom + 1);
+#else
         lv_obj_set_style_text_font(clbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_pos(clbl, X_start + idx * DEAUTH_EQ_STEP - 2, Y_bottom + 4);
+#endif
         lv_obj_set_style_text_color(clbl, D, 0);
-        lv_obj_set_pos(clbl, X_start + idx * 13 - 2, Y_bottom + 4);
     }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    deauth_terminal_panel = lv_obj_create(deauth_radar_overlay);
+    lv_obj_set_size(deauth_terminal_panel, 198, 78);
+    lv_obj_set_pos(deauth_terminal_panel, 118, 86);
+    lv_obj_set_style_bg_color(deauth_terminal_panel, lv_color_hex(0x050505), 0);
+    lv_obj_set_style_bg_opa(deauth_terminal_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(deauth_terminal_panel, lv_color_hex(0x005522), 0);
+    lv_obj_set_style_border_width(deauth_terminal_panel, 1, 0);
+    lv_obj_set_style_radius(deauth_terminal_panel, 4, 0);
+    lv_obj_set_style_pad_all(deauth_terminal_panel, 3, 0);
+    lv_obj_set_scrollbar_mode(deauth_terminal_panel, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(deauth_terminal_panel, LV_DIR_VER);
+
+    deauth_terminal_lbl = lv_label_create(deauth_terminal_panel);
+    lv_label_set_recolor(deauth_terminal_lbl, true);
+    lv_obj_set_style_text_color(deauth_terminal_lbl, G, 0);
+    lv_obj_set_style_text_font(deauth_terminal_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_width(deauth_terminal_lbl, 188);
+    lv_label_set_long_mode(deauth_terminal_lbl, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(deauth_terminal_lbl, "MONITORING CH 1-13...");
+
+    deauth_btn_shield = lv_button_create(deauth_radar_overlay);
+    lv_obj_set_size(deauth_btn_shield, 88, 18);
+    lv_obj_set_pos(deauth_btn_shield, 172, 1);
+    lv_obj_set_style_bg_color(deauth_btn_shield, lv_color_hex(0x000000), 0);
+    bool shield_on = recon_is_deauth_shield_active();
+    lv_obj_set_style_border_color(deauth_btn_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x555555), 0);
+    lv_obj_set_style_border_width(deauth_btn_shield, 1, 0);
+    lv_obj_set_style_radius(deauth_btn_shield, 4, 0);
+    lv_obj_set_style_pad_all(deauth_btn_shield, 0, 0);
+    lv_obj_add_event_cb(deauth_btn_shield, deauth_radar_shield_toggle_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(deauth_btn_shield);
+    deauth_lbl_shield = lv_label_create(deauth_btn_shield);
+    lv_label_set_text(deauth_lbl_shield, shield_on ? "SHIELD: ON" : "SHIELD: OFF");
+    lv_obj_set_style_text_color(deauth_lbl_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x888888), 0);
+    lv_obj_set_style_text_font(deauth_lbl_shield, &tembed_font_bold_12, 0);
+    lv_obj_center(deauth_lbl_shield);
+    tembed_focus_obj(btn_close);
+#else
     static lv_point_precise_t div_pts[2] = {{10, 246}, {400, 246}};
     lv_obj_t* div_line = lv_line_create(deauth_radar_overlay);
     lv_line_set_points(div_line, div_pts, 2);
@@ -826,6 +989,7 @@ static void deauth_radar_open_overlay(void) {
     lv_obj_set_style_text_color(deauth_lbl_shield, shield_on ? lv_color_hex(0x00FF66) : lv_color_hex(0x888888), 0);
     lv_obj_set_style_text_font(deauth_lbl_shield, &lv_font_montserrat_14, 0);
     lv_obj_center(deauth_lbl_shield);
+#endif
 
     deauth_radar_timer = lv_timer_create(deauth_radar_timer_cb, 50, nullptr);
 }
@@ -833,7 +997,7 @@ static void deauth_radar_open_overlay(void) {
 static void deauth_radar_update_overlay(void) {
     if (!deauth_radar_overlay) return;
 
-    static const int X_start = 215, Y_bottom = 225, EQ_H = 150;
+    static const int X_start = DEAUTH_EQ_X, Y_bottom = DEAUTH_EQ_YBOT, EQ_H = DEAUTH_EQ_H;
     for (int i = 0; i < 13; i++) {
         uint32_t pkts = recon_get_channel_packets(i + 1);
         int bar_h = (pkts * EQ_H) / 100;
@@ -842,7 +1006,7 @@ static void deauth_radar_update_overlay(void) {
 
         if (deauth_channel_bars[i]) {
             lv_obj_set_size(deauth_channel_bars[i], 8, bar_h);
-            lv_obj_set_pos(deauth_channel_bars[i], X_start + i * 13, Y_bottom - bar_h);
+            lv_obj_set_pos(deauth_channel_bars[i], X_start + i * DEAUTH_EQ_STEP, Y_bottom - bar_h);
 
             if (pkts > 50) {
                 lv_obj_set_style_bg_color(deauth_channel_bars[i], lv_color_hex(0xFF3300), 0);
@@ -854,7 +1018,7 @@ static void deauth_radar_update_overlay(void) {
         }
     }
 
-    static const int CX = 110, CY = 145, R = 80;
+    static const int CX = DEAUTH_CX, CY = DEAUTH_CY, R = DEAUTH_R;
     int ec = recon_get_deauth_event_count();
     for (int i = 0; i < 5; i++) {
         if (deauth_radar_dots[i]) {
@@ -872,7 +1036,7 @@ static void deauth_radar_update_overlay(void) {
                     int dot_x = CX + (int)(px_dist * cosf(angle_rad));
                     int dot_y = CY + (int)(px_dist * sinf(angle_rad));
 
-                    lv_obj_set_pos(deauth_radar_dots[i], dot_x - 5, dot_y - 5);
+                    lv_obj_set_pos(deauth_radar_dots[i], dot_x - DEAUTH_DOT_SZ / 2, dot_y - DEAUTH_DOT_SZ / 2);
                     lv_obj_clear_flag(deauth_radar_dots[i], LV_OBJ_FLAG_HIDDEN);
 
                     if (ev.is_broadcast) {
@@ -1064,6 +1228,42 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
 
     ta_custom_lon = lv_textarea_create(adsb_coords_modal);
     lv_textarea_set_one_line(ta_custom_lon, true);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(adsb_coords_modal);
+    lv_obj_set_size(adsb_coords_modal, 320, 170);
+    lv_obj_set_pos(adsb_coords_modal, 0, 0);
+    lv_obj_set_style_bg_color(adsb_coords_modal, BG, 0);
+    lv_obj_set_style_bg_opa(adsb_coords_modal, LV_OPA_COVER, 0);
+    lv_obj_add_flag(lbl_lat, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(lbl_lon, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(title, "[ COORDS ]");
+    lv_obj_set_style_text_font(title, &tembed_font_bold_12, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 4, 4);
+    lv_textarea_set_placeholder_text(ta_custom_lat, "Lat");
+    lv_textarea_set_placeholder_text(ta_custom_lon, "Lon");
+    lv_obj_set_size(ta_custom_lon, 154, 22);
+    lv_obj_set_pos(ta_custom_lon, 162, 22);
+    lv_obj_set_style_bg_color(ta_custom_lon, BG, 0);
+    lv_obj_set_style_border_color(ta_custom_lon, D, 0);
+    lv_obj_set_style_border_width(ta_custom_lon, 1, 0);
+    lv_obj_set_style_radius(ta_custom_lon, 0, 0);
+    lv_obj_set_style_text_color(ta_custom_lon, G, 0);
+    lv_obj_set_style_text_font(ta_custom_lon, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(ta_custom_lon, 2, 0);
+    lv_obj_clear_flag(ta_custom_lon, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(ta_custom_lon, ta_coords_event_cb, LV_EVENT_ALL, nullptr);
+
+    char lon_buf[24];
+    snprintf(lon_buf, sizeof(lon_buf), "%.6f", custom_lon);
+    lv_textarea_set_text(ta_custom_lon, lon_buf);
+
+    lv_obj_t *btn_cancel = tembed_make_btn(adsb_coords_modal, 58, 18, "CANCEL", coords_cancel_btn_cb);
+    lv_obj_set_pos(btn_cancel, 196, 1);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_cancel, 0), &tembed_font_bold_12, 0);
+    lv_obj_t *btn_save = tembed_make_btn(adsb_coords_modal, 58, 18, "SAVE", coords_save_btn_cb);
+    lv_obj_set_pos(btn_save, 258, 1);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_save, 0), &tembed_font_bold_12, 0);
+#else
     lv_obj_set_size(ta_custom_lon, 370, 42);
     lv_obj_align(ta_custom_lon, LV_ALIGN_TOP_MID, 0, SAFE_TOP + 112);
     lv_obj_set_style_bg_color(ta_custom_lon, BG, 0);
@@ -1105,6 +1305,7 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     lv_label_set_text(lbl_s, "SAVE & TRACK");
     lv_obj_set_style_text_color(lbl_s, G, 0);
     lv_obj_center(lbl_s);
+#endif
 
     kb_coords = lv_keyboard_create(adsb_coords_modal);
 
@@ -1126,6 +1327,38 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
     lv_keyboard_set_mode(kb_coords, LV_KEYBOARD_MODE_USER_1);
 
     lv_keyboard_set_textarea(kb_coords, ta_custom_lat);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_align(kb_coords, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(kb_coords, 312, 120);
+    lv_obj_set_pos(kb_coords, 4, 48);
+    lv_obj_set_align(ta_custom_lat, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(ta_custom_lat, 154, 22);
+    lv_obj_set_pos(ta_custom_lat, 4, 22);
+    lv_obj_set_style_border_color(ta_custom_lat, lv_color_hex(0xFFCC00), 0);
+    lv_obj_set_style_border_width(ta_custom_lat, 2, 0);
+    lv_obj_set_style_text_font(ta_custom_lat, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(ta_custom_lat, 2, 0);
+    lv_group_remove_obj(ta_custom_lon);
+    style_pipboy_keyboard(kb_coords, ta_custom_lat);
+    lv_obj_add_event_cb(kb_coords, [](lv_event_t *ev) {
+        lv_event_code_t c = lv_event_get_code(ev);
+        lv_obj_t *k = lv_event_get_target_obj(ev);
+        if (c == LV_EVENT_READY) {
+            if (lv_keyboard_get_textarea(k) == ta_custom_lat && ta_custom_lon) {
+                lv_obj_set_style_border_color(ta_custom_lat, D, 0);
+                lv_obj_set_style_border_width(ta_custom_lat, 1, 0);
+                lv_obj_set_style_border_color(ta_custom_lon, lv_color_hex(0xFFCC00), 0);
+                lv_obj_set_style_border_width(ta_custom_lon, 2, 0);
+                lv_keyboard_set_textarea(k, ta_custom_lon);
+            } else {
+                coords_save_btn_cb(nullptr);
+            }
+        } else if (c == LV_EVENT_CANCEL) {
+            coords_cancel_btn_cb(nullptr);
+        }
+    }, LV_EVENT_ALL, nullptr);
+    tembed_focus_keyboard(kb_coords, true);
+#else
     lv_obj_set_size(kb_coords, 410, 220);
     lv_obj_align(kb_coords, LV_ALIGN_BOTTOM_MID, 0, 0);
 
@@ -1146,6 +1379,7 @@ static void adsb_coords_btn_cb(lv_event_t *e) {
             coords_cancel_btn_cb(nullptr);
         }
     }, LV_EVENT_ALL, nullptr);
+#endif
 }
 
 static void adsb_btn_cb(lv_event_t *e) {
@@ -1155,6 +1389,70 @@ static void adsb_btn_cb(lv_event_t *e) {
     String tz = time_sync_get_timezone();
 
     adsb_airport_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(adsb_airport_modal);
+    lv_obj_set_size(adsb_airport_modal, 320, 170);
+    lv_obj_set_pos(adsb_airport_modal, 0, 0);
+    lv_obj_set_style_bg_color(adsb_airport_modal, BG, 0);
+    lv_obj_set_style_bg_opa(adsb_airport_modal, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(adsb_airport_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* hdr = lv_label_create(adsb_airport_modal);
+    lv_label_set_text(hdr, "SELECT AIRPORT");
+    lv_obj_set_style_text_color(hdr, G, 0);
+    lv_obj_set_style_text_font(hdr, &tembed_font_bold_14, 0);
+    lv_obj_set_pos(hdr, 4, 4);
+
+    lv_obj_t* btn_coords = tembed_make_btn(adsb_airport_modal, 84, 20, "COORDS", adsb_coords_btn_cb);
+    lv_obj_set_pos(btn_coords, 200, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_coords, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_x = tembed_make_btn(adsb_airport_modal, 26, 20, LV_SYMBOL_CLOSE, adsb_modal_close_cb);
+    lv_obj_set_pos(btn_x, 290, 2);
+    lv_obj_set_style_border_color(btn_x, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_x, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_x, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* list = lv_list_create(adsb_airport_modal);
+    lv_obj_set_size(list, 312, 136);
+    lv_obj_set_pos(list, 4, 24);
+    lv_obj_set_style_bg_color(list, BG, 0);
+    lv_obj_set_style_border_color(list, D, 0);
+    lv_obj_set_style_border_width(list, 1, 0);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+
+    lv_obj_t* first_btn = nullptr;
+    int matched = 0;
+    for (int i = 0; i < AIRPORT_DB_COUNT; i++) {
+        if (tz == airport_db[i].tz_match) {
+            lv_obj_t* b = lv_list_add_button(list, LV_SYMBOL_RIGHT, airport_db[i].name);
+            lv_obj_set_height(b, 26);
+            lv_obj_set_style_bg_color(b, BG, 0);
+            lv_obj_set_style_text_color(lv_obj_get_child(b, 1), G, 0);
+            lv_obj_set_style_text_font(lv_obj_get_child(b, 1), &tembed_font_bold_12, 0);
+            lv_obj_set_style_pad_ver(b, 2, 0);
+            lv_obj_add_event_cb(b, adsb_airport_select_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+            tembed_style_focus(b);
+            if (!first_btn) first_btn = b;
+            matched++;
+        }
+    }
+    if (matched == 0) {
+        for (int i = 0; i < AIRPORT_DB_COUNT; i++) {
+            lv_obj_t* b = lv_list_add_button(list, LV_SYMBOL_RIGHT, airport_db[i].name);
+            lv_obj_set_height(b, 26);
+            lv_obj_set_style_bg_color(b, BG, 0);
+            lv_obj_set_style_text_color(lv_obj_get_child(b, 1), D, 0);
+            lv_obj_set_style_text_font(lv_obj_get_child(b, 1), &tembed_font_bold_12, 0);
+            lv_obj_set_style_pad_ver(b, 2, 0);
+            lv_obj_add_event_cb(b, adsb_airport_select_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+            tembed_style_focus(b);
+            if (!first_btn) first_btn = b;
+        }
+    }
+    tembed_focus_obj(first_btn ? first_btn : btn_coords);
+#else
     lv_obj_set_size(adsb_airport_modal, 390, 440);
     lv_obj_align(adsb_airport_modal, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(adsb_airport_modal, lv_color_hex(0x000000), 0);
@@ -1214,6 +1512,7 @@ static void adsb_btn_cb(lv_event_t *e) {
     lv_label_set_text(lbl_coords, "ENTER COORDINATES");
     lv_obj_set_style_text_color(lbl_coords, G, 0);
     lv_obj_center(lbl_coords);
+#endif
 }
 
 static void mitm_log_append(const char* line) {
@@ -1519,9 +1818,16 @@ static void grp_overlay_refresh_list(void) {
                  chk ? "[X]" : "[   ]", d->ip, d->vendor);
 
         lv_obj_t* btn = lv_list_add_button(grp_list_panel, nullptr, text);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 24);
+        lv_obj_set_style_pad_ver(btn, 1, 0);
+        lv_obj_set_style_pad_hor(btn, 4, 0);
+        tembed_style_focus(btn);
+#else
         lv_obj_set_height(btn, 30);
         lv_obj_set_style_pad_ver(btn, 3, 0);
         lv_obj_set_style_pad_hor(btn, 8, 0);
+#endif
         lv_obj_set_style_radius(btn, 3, 0);
         lv_obj_set_style_border_width(btn, 1, 0);
 
@@ -1541,7 +1847,11 @@ static void grp_overlay_refresh_list(void) {
             if (lbl) lv_obj_set_style_text_color(lbl, G, 0);
         }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+        if (lbl) lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+#else
         if (lbl) lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+#endif
         lv_obj_add_event_cb(btn, grp_item_toggle_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
     }
 }
@@ -1576,12 +1886,64 @@ static void open_dedicated_group_block_overlay(void) {
 
     grp_overlay = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(grp_overlay);
-    lv_obj_set_size(grp_overlay, 410, 502);
+    lv_obj_set_size(grp_overlay, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(grp_overlay, 0, 0);
     lv_obj_set_style_bg_color(grp_overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(grp_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(grp_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* lbl_title = lv_label_create(grp_overlay);
+    lv_label_set_text(lbl_title, "[ GRP ]");
+    lv_obj_set_style_text_font(lbl_title, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_pos(lbl_title, 4, 4);
+
+    lv_obj_t* btn_all = tembed_make_btn(grp_overlay, 38, 18, "ALL", grp_toggle_all_cb, (void*)(intptr_t)1);
+    lv_obj_set_pos(btn_all, 66, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_all, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_none = tembed_make_btn(grp_overlay, 44, 18, "NONE", grp_toggle_all_cb, (void*)(intptr_t)0);
+    lv_obj_set_pos(btn_none, 108, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_none, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_scan = tembed_make_btn(grp_overlay, 52, 18, "SCAN", grp_rescan_cb);
+    lv_obj_set_pos(btn_scan, 156, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_scan, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_close = tembed_make_btn(grp_overlay, 48, 18, "CLOSE", grp_close_cb);
+    lv_obj_set_pos(btn_close, 268, 2);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_close, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+
+    grp_lbl_scan_info = lv_label_create(grp_overlay);
+    lv_label_set_text(grp_lbl_scan_info, "LOADING HOSTS...");
+    lv_obj_set_style_text_font(grp_lbl_scan_info, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(grp_lbl_scan_info, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_pos(grp_lbl_scan_info, 4, 22);
+
+    grp_list_panel = lv_list_create(grp_overlay);
+    lv_obj_set_size(grp_list_panel, 312, 98);
+    lv_obj_set_pos(grp_list_panel, 4, 36);
+    lv_obj_set_style_bg_color(grp_list_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(grp_list_panel, lv_color_hex(0x00FFFF), 0);
+    lv_obj_set_style_border_width(grp_list_panel, 1, 0);
+    lv_obj_set_style_radius(grp_list_panel, 4, 0);
+    lv_obj_set_style_pad_all(grp_list_panel, 2, 0);
+    lv_obj_set_style_pad_row(grp_list_panel, 2, 0);
+
+    bool is_active = recon_is_arp_block_grp_active();
+    grp_btn_toggle = tembed_make_btn(grp_overlay, 312, 24,
+        is_active ? "[ STOP GROUP BLOCK ]" : "[ START GROUP BLOCK ]", grp_toggle_block_cb);
+    lv_obj_set_pos(grp_btn_toggle, 4, 138);
+    lv_obj_set_style_border_color(grp_btn_toggle,
+        is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    grp_lbl_toggle = lv_obj_get_child(grp_btn_toggle, 0);
+    lv_obj_set_style_text_color(grp_lbl_toggle,
+        is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+    tembed_focus_obj(btn_close);
+#else
     lv_obj_t* lbl_title = lv_label_create(grp_overlay);
     lv_label_set_text(lbl_title, "[ GROUP BLOCK MANAGER ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
@@ -1674,6 +2036,7 @@ static void open_dedicated_group_block_overlay(void) {
     lv_obj_set_style_text_color(grp_lbl_toggle,
         is_active ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
     lv_obj_center(grp_lbl_toggle);
+#endif
 
     grp_overlay_refresh_list();
 
@@ -1701,12 +2064,100 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
 
     mitm_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(mitm_overlay);
-    lv_obj_set_size(mitm_overlay, 410, 502);
+    lv_obj_set_size(mitm_overlay, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(mitm_overlay, 0, 0);
     lv_obj_set_style_bg_color(mitm_overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(mitm_overlay, LV_OPA_COVER, 0);
     lv_obj_clear_flag(mitm_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* lbl_title = lv_label_create(mitm_overlay);
+    lv_label_set_text(lbl_title, "[ ARP MITM ]");
+    lv_obj_set_style_text_font(lbl_title, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(lbl_title, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_pos(lbl_title, 4, 4);
+
+    lv_obj_t* btn_close = tembed_make_btn(mitm_overlay, 52, 18, "CLOSE", mitm_close_cb);
+    lv_obj_set_pos(btn_close, 264, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+
+    char vic_buf[80], gw_buf[80];
+    snprintf(vic_buf, sizeof(vic_buf), LV_SYMBOL_WARNING " V: %s [%s]", vic_ip, vic_mac);
+    snprintf(gw_buf,  sizeof(gw_buf),  LV_SYMBOL_RIGHT   " G: %s [%s]", gw_ip,  gw_mac);
+
+    mitm_lbl_victim = lv_label_create(mitm_overlay);
+    lv_label_set_text(mitm_lbl_victim, vic_buf);
+    lv_obj_set_width(mitm_lbl_victim, 312);
+    lv_label_set_long_mode(mitm_lbl_victim, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(mitm_lbl_victim, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_victim, lv_color_hex(0xFF9900), 0);
+    lv_obj_set_pos(mitm_lbl_victim, 4, 21);
+
+    mitm_lbl_gw = lv_label_create(mitm_overlay);
+    lv_label_set_text(mitm_lbl_gw, gw_buf);
+    lv_obj_set_width(mitm_lbl_gw, 312);
+    lv_label_set_long_mode(mitm_lbl_gw, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(mitm_lbl_gw, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_gw, G, 0);
+    lv_obj_set_pos(mitm_lbl_gw, 4, 33);
+
+    lv_obj_t* stats_panel = lv_obj_create(mitm_overlay);
+    lv_obj_set_size(stats_panel, 152, 48);
+    lv_obj_set_pos(stats_panel, 4, 46);
+    lv_obj_set_style_bg_color(stats_panel, lv_color_hex(0x0A0A0A), 0);
+    lv_obj_set_style_bg_opa(stats_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(stats_panel, lv_color_hex(0x333333), 0);
+    lv_obj_set_style_border_width(stats_panel, 1, 0);
+    lv_obj_set_style_radius(stats_panel, 4, 0);
+    lv_obj_set_style_pad_all(stats_panel, 2, 0);
+    lv_obj_clear_flag(stats_panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    mitm_lbl_stats = lv_label_create(stats_panel);
+    lv_label_set_text(mitm_lbl_stats, "PKT:0  0.0KB\nTX:0  00:00:00\nFILE: ---");
+    lv_obj_set_style_text_font(mitm_lbl_stats, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_stats, G, 0);
+    lv_obj_set_pos(mitm_lbl_stats, 2, 2);
+
+    mitm_btn_startstop = tembed_make_btn(mitm_overlay, 76, 22, "START", mitm_startstop_cb);
+    lv_obj_set_pos(mitm_btn_startstop, 160, 46);
+    mitm_lbl_btn = lv_obj_get_child(mitm_btn_startstop, 0);
+    lv_obj_set_style_text_font(mitm_lbl_btn, &tembed_font_bold_12, 0);
+
+    mitm_btn_block = tembed_make_btn(mitm_overlay, 76, 22, "BLOCK", mitm_block_cb);
+    lv_obj_set_pos(mitm_btn_block, 240, 46);
+    lv_obj_set_style_border_color(mitm_btn_block, lv_color_hex(0xFF9900), 0);
+    mitm_lbl_block = lv_obj_get_child(mitm_btn_block, 0);
+    lv_obj_set_style_text_font(mitm_lbl_block, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_block, lv_color_hex(0xFF9900), 0);
+
+    mitm_btn_block_grp = tembed_make_btn(mitm_overlay, 156, 22,
+        recon_is_arp_block_grp_active() ? "GRP: ON" : "BLOCK GRP", mitm_block_grp_cb);
+    lv_obj_set_pos(mitm_btn_block_grp, 160, 72);
+    lv_obj_set_style_border_color(mitm_btn_block_grp, lv_color_hex(0x00FFFF), 0);
+    mitm_lbl_block_grp = lv_obj_get_child(mitm_btn_block_grp, 0);
+    lv_obj_set_style_text_font(mitm_lbl_block_grp, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_block_grp,
+        recon_is_arp_block_grp_active() ? lv_color_hex(0xFF3300) : lv_color_hex(0x00FFFF), 0);
+
+    lv_obj_t* log_panel = lv_obj_create(mitm_overlay);
+    lv_obj_set_size(log_panel, 312, 66);
+    lv_obj_set_pos(log_panel, 4, 98);
+    lv_obj_set_style_bg_color(log_panel, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(log_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(log_panel, D, 0);
+    lv_obj_set_style_border_width(log_panel, 1, 0);
+    lv_obj_set_style_pad_all(log_panel, 3, 0);
+    lv_obj_set_scrollbar_mode(log_panel, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(log_panel, LV_DIR_VER);
+
+    mitm_lbl_log = lv_label_create(log_panel);
+    lv_obj_set_width(mitm_lbl_log, 302);
+    lv_label_set_long_mode(mitm_lbl_log, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(mitm_lbl_log, mitm_log_buf);
+    lv_obj_set_style_text_font(mitm_lbl_log, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
+    tembed_focus_obj(mitm_btn_startstop);
+#else
     lv_obj_t* lbl_title = lv_label_create(mitm_overlay);
     lv_label_set_text(lbl_title, "[ ARP MITM INTERCEPT ]");
     lv_obj_set_style_text_font(lbl_title, &lv_font_montserrat_18, 0);
@@ -1840,6 +2291,7 @@ static void mitm_open_overlay(const char* vic_ip, const char* vic_mac,
     lv_label_set_text(mitm_lbl_log, mitm_log_buf);
     lv_obj_set_style_text_font(mitm_lbl_log, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(mitm_lbl_log, G, 0);
+#endif
 
     mitm_update_timer = lv_timer_create(mitm_update_cb, 800, nullptr);
 
@@ -2146,12 +2598,18 @@ public:
             int cur_idx = whisper_dev_count;
             lv_obj_t* item = lv_obj_create(whisper_list);
             lv_obj_remove_style_all(item);
+#ifdef ARDUINO_T_EMBED_CC1101
+            lv_obj_set_size(item, lv_pct(100), 24);
+            lv_obj_set_style_pad_all(item, 2, 0);
+            tembed_style_focus(item);
+#else
             lv_obj_set_size(item, lv_pct(100), 36);
+            lv_obj_set_style_pad_all(item, 4, 0);
+#endif
             lv_obj_set_style_bg_color(item, lv_color_hex(0x000000), 0);
             lv_obj_set_style_bg_opa(item, LV_OPA_COVER, 0);
             lv_obj_set_style_border_color(item, D, 0);
             lv_obj_set_style_border_width(item, 1, 0);
-            lv_obj_set_style_pad_all(item, 4, 0);
             lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE);
 
             char lbl_buf[64];
@@ -2160,7 +2618,11 @@ public:
             lv_obj_t* lbl = lv_label_create(item);
             lv_label_set_text(lbl, lbl_buf);
             lv_obj_set_style_text_color(lbl, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+            lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+#else
             lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+#endif
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 0, 0);
             lv_obj_add_event_cb(item, whisper_list_item_cb, LV_EVENT_CLICKED,
                                 (void*)(intptr_t)cur_idx);
@@ -2222,6 +2684,69 @@ static void whisper_btn_cb(lv_event_t* e) {
     whisper_sd_init();
 
     whisper_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(whisper_modal);
+    lv_obj_set_size(whisper_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_pos(whisper_modal, 0, 0);
+    lv_obj_set_style_bg_color(whisper_modal, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(whisper_modal, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(whisper_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* title = lv_label_create(whisper_modal);
+    lv_label_set_text(title, "[ WHISPER ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(title, 4, 4);
+
+    lv_obj_t* btn_scan = tembed_make_btn(whisper_modal, 58, 18, "SCAN", whisper_scan_cb);
+    lv_obj_set_pos(btn_scan, 194, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_scan, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_close = tembed_make_btn(whisper_modal, 58, 18, "CLOSE", whisper_close_cb);
+    lv_obj_set_pos(btn_close, 258, 2);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+
+    whisper_status_lbl = lv_label_create(whisper_modal);
+    lv_label_set_text(whisper_status_lbl, "READY -- Press SCAN");
+    lv_obj_set_style_text_color(whisper_status_lbl, D, 0);
+    lv_obj_set_style_text_font(whisper_status_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(whisper_status_lbl, 4, 22);
+
+    whisper_list = lv_obj_create(whisper_modal);
+    lv_obj_set_size(whisper_list, 312, 74);
+    lv_obj_set_pos(whisper_list, 4, 36);
+    lv_obj_set_style_bg_color(whisper_list, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(whisper_list, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(whisper_list, D, 0);
+    lv_obj_set_style_border_width(whisper_list, 1, 0);
+    lv_obj_set_style_pad_all(whisper_list, 2, 0);
+    lv_obj_set_flex_flow(whisper_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(whisper_list, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_row(whisper_list, 2, 0);
+    lv_obj_set_scrollbar_mode(whisper_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(whisper_list, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* log_box = lv_obj_create(whisper_modal);
+    lv_obj_set_size(log_box, 312, 52);
+    lv_obj_set_pos(log_box, 4, 112);
+    lv_obj_set_style_bg_color(log_box, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(log_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(log_box, D, 0);
+    lv_obj_set_style_border_width(log_box, 1, 0);
+    lv_obj_set_style_pad_all(log_box, 2, 0);
+    lv_obj_set_scrollbar_mode(log_box, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(log_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    whisper_log_label = lv_label_create(log_box);
+    lv_label_set_text(whisper_log_label, "Press SCAN to find Fast Pair devices");
+    lv_obj_set_style_text_color(whisper_log_label, D, 0);
+    lv_obj_set_style_text_font(whisper_log_label, &tembed_font_bold_12, 0);
+    lv_obj_set_width(whisper_log_label, lv_pct(100));
+    lv_label_set_long_mode(whisper_log_label, LV_LABEL_LONG_WRAP);
+    tembed_focus_obj(btn_scan);
+#else
     lv_obj_set_size(whisper_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(whisper_modal, 0, 0);
     lv_obj_set_style_bg_color(whisper_modal, lv_color_hex(0x000000), 0);
@@ -2310,6 +2835,7 @@ static void whisper_btn_cb(lv_event_t* e) {
     lv_obj_set_style_text_font(whisper_log_label, &lv_font_montserrat_14, 0);
     lv_obj_set_width(whisper_log_label, lv_pct(100));
     lv_label_set_long_mode(whisper_log_label, LV_LABEL_LONG_WRAP);
+#endif
 }
 
 #include <ArduinoJson.h>
@@ -2486,12 +3012,18 @@ static void led_show_step_1() {
     for (int i = 0; i < led_device_count; i++) {
         lv_obj_t* item = lv_obj_create(led_list);
         lv_obj_remove_style_all(item);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_size(item, lv_pct(100), 24);
+        lv_obj_set_style_pad_all(item, 2, 0);
+        tembed_style_focus(item);
+#else
         lv_obj_set_size(item, lv_pct(100), 38);
+        lv_obj_set_style_pad_all(item, 4, 0);
+#endif
         lv_obj_set_style_bg_color(item, BG, 0);
         lv_obj_set_style_bg_opa(item, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(item, D, 0);
         lv_obj_set_style_border_width(item, 1, 0);
-        lv_obj_set_style_pad_all(item, 4, 0);
         lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE);
 
         char label_text[128];
@@ -2501,7 +3033,11 @@ static void led_show_step_1() {
         lv_obj_t* lbl = lv_label_create(item);
         lv_label_set_text(lbl, label_text);
         lv_obj_set_style_text_color(lbl, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_style_text_font(lbl, &tembed_font_bold_12, 0);
+#else
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+#endif
         lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 0, 0);
 
         lv_obj_add_event_cb(item, [](lv_event_t* ev) {
@@ -2558,21 +3094,49 @@ static void led_show_step_2() {
     lv_obj_set_style_border_width(ta_pass, 1, 0);
 
     led_kb = lv_keyboard_create(led_modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_add_flag(info_lbl, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_align(ta_pass, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(ta_pass, 214, 22);
+    lv_obj_set_pos(ta_pass, 2, 1);
+    lv_obj_set_style_text_font(ta_pass, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(ta_pass, 2, 0);
+    lv_obj_set_align(led_kb, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(led_kb, 312, 106);
+    lv_obj_set_pos(led_kb, 4, 62);
+    lv_keyboard_set_textarea(led_kb, ta_pass);
+    style_pipboy_keyboard(led_kb, ta_pass);
+#else
     lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 260);
     lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_keyboard_set_textarea(led_kb, ta_pass);
     style_pipboy_keyboard(led_kb, ta_pass);
+#endif
 
     lv_obj_t* btn_conn = lv_button_create(led_content_panel);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(btn_conn, 86, 22);
+    lv_obj_set_pos(btn_conn, 220, 1);
+    lv_obj_set_style_pad_all(btn_conn, 0, 0);
+    tembed_style_focus(btn_conn);
+#else
     lv_obj_set_size(btn_conn, 180, 36);
     lv_obj_align(btn_conn, LV_ALIGN_TOP_MID, 0, 80);
+#endif
     lv_obj_set_style_bg_color(btn_conn, BG, 0);
     lv_obj_set_style_border_color(btn_conn, G, 0);
     lv_obj_set_style_border_width(btn_conn, 1, 0);
     lv_obj_t* btn_lbl = lv_label_create(btn_conn);
     lv_label_set_text(btn_lbl, "SAVE & CONNECT");
     lv_obj_set_style_text_color(btn_lbl, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_label_set_text(btn_lbl, "CONNECT");
+    lv_obj_set_style_text_font(btn_lbl, &tembed_font_bold_12, 0);
     lv_obj_center(btn_lbl);
+    tembed_focus_keyboard(led_kb, true);
+#else
+    lv_obj_center(btn_lbl);
+#endif
 
     lv_obj_add_event_cb(btn_conn, [](lv_event_t* ev) {
         haptic_click();
@@ -2677,21 +3241,60 @@ static void led_show_step_3() {
     lv_obj_set_style_border_width(dd_speed, 1, 0);
 
     led_kb = lv_keyboard_create(led_modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_align(text_ta, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(text_ta, 128, 22);
+    lv_obj_set_pos(text_ta, 2, 1);
+    lv_obj_set_style_text_font(text_ta, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(text_ta, 2, 0);
+    lv_obj_set_align(dd_effect, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(dd_effect, 62, 22);
+    lv_obj_set_pos(dd_effect, 132, 1);
+    lv_obj_set_style_text_font(dd_effect, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(dd_effect, 2, 0);
+    tembed_style_focus(dd_effect);
+    lv_obj_set_align(dd_speed, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(dd_speed, 54, 22);
+    lv_obj_set_pos(dd_speed, 196, 1);
+    lv_obj_set_style_text_font(dd_speed, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(dd_speed, 2, 0);
+    tembed_style_focus(dd_speed);
+    lv_obj_set_align(led_kb, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(led_kb, 312, 106);
+    lv_obj_set_pos(led_kb, 4, 62);
+    lv_keyboard_set_textarea(led_kb, text_ta);
+    style_pipboy_keyboard(led_kb, text_ta);
+#else
     lv_obj_set_size(led_kb, SCREEN_WIDTH - 20, 260);
     lv_obj_align(led_kb, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_keyboard_set_textarea(led_kb, text_ta);
     style_pipboy_keyboard(led_kb, text_ta);
+#endif
 
     lv_obj_t* btn_send = lv_button_create(led_content_panel);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(btn_send, 54, 22);
+    lv_obj_set_pos(btn_send, 252, 1);
+    lv_obj_set_style_pad_all(btn_send, 0, 0);
+    tembed_style_focus(btn_send);
+#else
     lv_obj_set_size(btn_send, 180, 36);
     lv_obj_align(btn_send, LV_ALIGN_TOP_MID, 0, 80);
+#endif
     lv_obj_set_style_bg_color(btn_send, BG, 0);
     lv_obj_set_style_border_color(btn_send, G, 0);
     lv_obj_set_style_border_width(btn_send, 1, 0);
     lv_obj_t* btn_lbl = lv_label_create(btn_send);
     lv_label_set_text(btn_lbl, "SEND TEXT");
     lv_obj_set_style_text_color(btn_lbl, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_label_set_text(btn_lbl, "SEND");
+    lv_obj_set_style_text_font(btn_lbl, &tembed_font_bold_12, 0);
     lv_obj_center(btn_lbl);
+    tembed_focus_keyboard(led_kb, true);
+#else
+    lv_obj_center(btn_lbl);
+#endif
 
     LedSendData* sd = new LedSendData{text_ta, dd_effect, dd_speed};
 
@@ -3025,6 +3628,20 @@ static void ip_trc_start_trace(void) {
     }
 
     lv_obj_t* loader = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(loader);
+    lv_obj_set_size(loader, 316, 164);
+    lv_obj_align(loader, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_bg_color(loader, BG, 0);
+    lv_obj_set_style_bg_opa(loader, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(loader, G, 0);
+    lv_obj_set_style_border_width(loader, 1, 0);
+    lv_obj_t* l_lbl = lv_label_create(loader);
+    lv_label_set_text(l_lbl, "STARTING PORT SCAN...");
+    lv_obj_set_style_text_color(l_lbl, G, 0);
+    lv_obj_set_style_text_font(l_lbl, &tembed_font_bold_12, 0);
+    lv_obj_align(l_lbl, LV_ALIGN_CENTER, 0, 0);
+#else
     lv_obj_set_size(loader, 390, 440);
     lv_obj_align(loader, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(loader, BG, 0);
@@ -3037,6 +3654,7 @@ static void ip_trc_start_trace(void) {
     lv_obj_set_style_text_color(l_lbl, G, 0);
     lv_obj_set_style_text_font(l_lbl, &lv_font_montserrat_16, 0);
     lv_obj_align(l_lbl, LV_ALIGN_CENTER, 0, -20);
+#endif
     lv_timer_handler();
 
     ip_trc_csv = "Field,Value\n";
@@ -3091,6 +3709,54 @@ static void ip_trc_start_trace(void) {
     ip_trc_cleanup();
 
     ip_trc_result_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(ip_trc_result_modal);
+    lv_obj_set_size(ip_trc_result_modal, 320, 170);
+    lv_obj_set_pos(ip_trc_result_modal, 0, 0);
+    lv_obj_set_style_bg_color(ip_trc_result_modal, BG, 0);
+    lv_obj_set_style_bg_opa(ip_trc_result_modal, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(ip_trc_result_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* r_title = lv_label_create(ip_trc_result_modal);
+    lv_label_set_text(r_title, "[ IP TRC RESULT ]");
+    lv_obj_set_style_text_color(r_title, G, 0);
+    lv_obj_set_style_text_font(r_title, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(r_title, 4, 4);
+
+    lv_obj_t *btn_cls = tembed_make_btn(ip_trc_result_modal, 24, 18, LV_SYMBOL_CLOSE, ip_trc_close_cb);
+    lv_obj_set_pos(btn_cls, 292, 1);
+    lv_obj_set_style_border_color(btn_cls, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_cls, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_cls, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* panel = lv_obj_create(ip_trc_result_modal);
+    lv_obj_set_size(panel, 312, 112);
+    lv_obj_set_pos(panel, 4, 22);
+    lv_obj_set_style_bg_color(panel, BG, 0);
+    lv_obj_set_style_border_color(panel, D, 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_pad_all(panel, 3, 0);
+    lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(panel, LV_DIR_VER);
+
+    lv_obj_t* r_text = lv_label_create(panel);
+    lv_label_set_text(r_text, result_text.c_str());
+    lv_obj_set_style_text_color(r_text, D, 0);
+    lv_obj_set_style_text_font(r_text, &tembed_font_bold_12, 0);
+    lv_obj_set_width(r_text, 300);
+    lv_label_set_long_mode(r_text, LV_LABEL_LONG_WRAP);
+
+    lv_obj_t* btn_save = tembed_make_btn(ip_trc_result_modal, 152, 22, LV_SYMBOL_SAVE " SAVE CSV", ip_trc_save_cb);
+    lv_obj_set_pos(btn_save, 4, 138);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_save, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_close2 = tembed_make_btn(ip_trc_result_modal, 152, 22, "CLOSE", ip_trc_close_cb);
+    lv_obj_set_pos(btn_close2, 164, 138);
+    lv_obj_set_style_border_color(btn_close2, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_close2, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close2, 0), &tembed_font_bold_12, 0);
+    tembed_focus_obj(btn_close2);
+#else
     lv_obj_set_size(ip_trc_result_modal, 390, 440);
     lv_obj_align(ip_trc_result_modal, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(ip_trc_result_modal, BG, 0);
@@ -3157,6 +3823,7 @@ static void ip_trc_start_trace(void) {
     lv_label_set_text(lbl_close2, "CLOSE");
     lv_obj_set_style_text_color(lbl_close2, lv_color_hex(0xFF3300), 0);
     lv_obj_center(lbl_close2);
+#endif
 
     haptic_success();
 }
@@ -3238,9 +3905,39 @@ static void ip_trc_btn_cb(lv_event_t* e) {
     lv_obj_t* kb = lv_keyboard_create(ip_trc_input_modal);
     lv_keyboard_set_textarea(kb, ip_trc_ta);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(ip_trc_input_modal);
+    lv_obj_set_size(ip_trc_input_modal, 320, 170);
+    lv_obj_set_pos(ip_trc_input_modal, 0, 0);
+    lv_obj_set_style_bg_color(ip_trc_input_modal, BG, 0);
+    lv_obj_set_style_bg_opa(ip_trc_input_modal, LV_OPA_COVER, 0);
+    lv_obj_add_flag(title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_align(btn_cls, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(btn_cls, 28, 18);
+    lv_obj_set_pos(btn_cls, 288, 1);
+    lv_obj_set_style_pad_all(btn_cls, 0, 0);
+    lv_obj_set_align(ip_trc_ta, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(ip_trc_ta, 312, 22);
+    lv_obj_set_pos(ip_trc_ta, 4, 22);
+    lv_obj_set_style_text_font(ip_trc_ta, &tembed_font_bold_12, 0);
+    lv_obj_set_style_pad_all(ip_trc_ta, 2, 0);
+    lv_obj_set_align(ip_trc_ip_bar_lbl, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_style_text_font(ip_trc_ip_bar_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(ip_trc_ip_bar_lbl, 4, 3);
+    lv_obj_set_align(ip_trc_status_lbl, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_style_text_font(ip_trc_status_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(ip_trc_status_lbl, 4, 44);
+    lv_obj_set_align(kb, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_size(kb, 312, 108);
+    lv_obj_set_pos(kb, 4, 58);
+    style_pipboy_keyboard(kb, ip_trc_ta);
+    tembed_style_focus(btn_cls);
+    tembed_focus_keyboard(kb, true);
+#else
     lv_obj_set_size(kb, 370, 270);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     style_pipboy_keyboard(kb, ip_trc_ta);
+#endif
 
     lv_obj_add_event_cb(kb, [](lv_event_t* ev) {
         lv_event_code_t code = lv_event_get_code(ev);
@@ -3298,6 +3995,52 @@ static void led_ctrl_btn_cb(lv_event_t* e) {
     if (led_modal) return;
 
     led_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(led_modal);
+    lv_obj_set_size(led_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_obj_set_pos(led_modal, 0, 0);
+    lv_obj_set_style_bg_color(led_modal, BG, 0);
+    lv_obj_set_style_bg_opa(led_modal, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(led_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* title = lv_label_create(led_modal);
+    lv_label_set_text(title, "[ LED CTRL ]");
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(title, 4, 4);
+
+    lv_obj_t* btn_scan = tembed_make_btn(led_modal, 58, 18, "SCAN", led_scan_task);
+    lv_obj_set_pos(btn_scan, 194, 2);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_scan, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_close = tembed_make_btn(led_modal, 58, 18, "CLOSE", led_close_cb);
+    lv_obj_set_pos(btn_close, 258, 2);
+    lv_obj_set_style_border_color(btn_close, D, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+
+    led_status_lbl = lv_label_create(led_modal);
+    lv_label_set_text(led_status_lbl, "READY - Press SCAN");
+    lv_obj_set_style_text_color(led_status_lbl, D, 0);
+    lv_obj_set_style_text_font(led_status_lbl, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(led_status_lbl, 4, 22);
+
+    led_content_panel = lv_obj_create(led_modal);
+    lv_obj_set_size(led_content_panel, 312, 130);
+    lv_obj_set_pos(led_content_panel, 4, 35);
+    lv_obj_set_style_bg_color(led_content_panel, BG, 0);
+    lv_obj_set_style_bg_opa(led_content_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(led_content_panel, D, 0);
+    lv_obj_set_style_border_width(led_content_panel, 1, 0);
+    lv_obj_set_style_pad_all(led_content_panel, 2, 0);
+    lv_obj_clear_flag(led_content_panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* init_lbl = lv_label_create(led_content_panel);
+    lv_label_set_text(init_lbl, "Press SCAN to discover LED signs");
+    lv_obj_set_style_text_color(init_lbl, D, 0);
+    lv_obj_set_style_text_font(init_lbl, &tembed_font_bold_12, 0);
+    lv_obj_center(init_lbl);
+    tembed_focus_obj(btn_scan);
+#else
     lv_obj_set_size(led_modal, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_pos(led_modal, 0, 0);
     lv_obj_set_style_bg_color(led_modal, BG, 0);
@@ -3368,6 +4111,7 @@ static void led_ctrl_btn_cb(lv_event_t* e) {
     lv_obj_set_style_text_color(init_lbl, D, 0);
     lv_obj_set_style_text_font(init_lbl, &lv_font_montserrat_14, 0);
     lv_obj_center(init_lbl);
+#endif
 }
 
 static void arp_rescan_cb(lv_event_t *e) {
@@ -3398,8 +4142,15 @@ static void arp_btn_cb(lv_event_t *e) {
     }
     lv_obj_t* modal = create_modal("NETWORK HOSTS");
     lv_obj_t* list = lv_list_create(modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(list, 308, 136);
+    lv_obj_set_pos(list, 2, 20);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+#else
     lv_obj_set_size(list, 350, 350);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
+#endif
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
 
@@ -3407,11 +4158,21 @@ static void arp_btn_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(close_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
     lv_obj_add_event_cb(close_btn, close_modal_cb, LV_EVENT_CLICKED, nullptr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_height(close_btn, 24);
+    lv_obj_set_style_text_font(lv_obj_get_child(close_btn, 0), &tembed_font_bold_12, 0);
+    tembed_style_focus(close_btn);
+#endif
 
     lv_obj_t* rescan_btn = lv_list_add_button(list, nullptr, LV_SYMBOL_REFRESH " [ RE-SCAN ]");
     lv_obj_set_style_bg_color(rescan_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(rescan_btn, 0), G, 0);
     lv_obj_add_event_cb(rescan_btn, arp_rescan_cb, LV_EVENT_CLICKED, nullptr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_height(rescan_btn, 24);
+    lv_obj_set_style_text_font(lv_obj_get_child(rescan_btn, 0), &tembed_font_bold_12, 0);
+    tembed_style_focus(rescan_btn);
+#endif
 
     for (int i = 0; i < ac; i++) {
         const ArpDevice* d = recon_get_arp_device(i);
@@ -3422,7 +4183,15 @@ static void arp_btn_cb(lv_event_t *e) {
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
         lv_obj_add_event_cb(btn, ip_select_cb, LV_EVENT_CLICKED, (void*)d);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 24);
+        lv_obj_set_style_text_font(lv_obj_get_child(btn, 0), &tembed_font_bold_12, 0);
+        tembed_style_focus(btn);
+#endif
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_focus_obj(close_btn);
+#endif
 }
 
 static void deauth_target_selected_cb(lv_event_t *e) {
@@ -3459,15 +4228,37 @@ static void deauth_btn_cb(lv_event_t *e) {
 
     lv_obj_t* modal = create_modal("SELECT TARGET AP");
     lv_obj_t* list = lv_list_create(modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(list, 308, 136);
+    lv_obj_set_pos(list, 2, 20);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+#else
     lv_obj_set_size(list, 350, 350);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
+#endif
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
+
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ CLOSE ]");
+    lv_obj_set_height(close_btn, 24);
+    lv_obj_set_style_bg_color(close_btn, BG, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(close_btn, 0), &tembed_font_bold_12, 0);
+    lv_obj_add_event_cb(close_btn, close_modal_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(close_btn);
+#endif
 
     lv_obj_t* sniff_btn = lv_list_add_button(list, nullptr, "[ SNIFFING DEAUTH ]");
     lv_obj_set_style_bg_color(sniff_btn, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(sniff_btn, 0), G, 0);
     lv_obj_add_event_cb(sniff_btn, deauth_sniff_selected_cb, LV_EVENT_CLICKED, nullptr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_height(sniff_btn, 24);
+    lv_obj_set_style_text_font(lv_obj_get_child(sniff_btn, 0), &tembed_font_bold_12, 0);
+    tembed_style_focus(sniff_btn);
+#endif
 
     for (int i = 0; i < wc; i++) {
         const ReconWiFi* net = recon_get_wifi(i);
@@ -3488,7 +4279,15 @@ static void deauth_btn_cb(lv_event_t *e) {
         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
         lv_obj_set_user_data(btn, (void*)(intptr_t)net->channel);
         lv_obj_add_event_cb(btn, deauth_target_selected_cb, LV_EVENT_CLICKED, (void*)net->bssid);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 24);
+        lv_obj_set_style_text_font(lv_obj_get_child(btn, 0), &tembed_font_bold_12, 0);
+        tembed_style_focus(btn);
+#endif
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_focus_obj(sniff_btn);
+#endif
 }
 
 static void evil_twin_html_selected_cb(lv_event_t *e) {
@@ -3516,10 +4315,27 @@ static void evil_twin_target_selected_cb(lv_event_t *e) {
 
     lv_obj_t* modal = create_modal("SELECT WEB TEMPLATE");
     lv_obj_t* list = lv_list_create(modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(list, 308, 136);
+    lv_obj_set_pos(list, 2, 20);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+#else
     lv_obj_set_size(list, 350, 350);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
+#endif
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
+
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ CLOSE ]");
+    lv_obj_set_height(close_btn, 24);
+    lv_obj_set_style_bg_color(close_btn, BG, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(close_btn, 0), &tembed_font_bold_12, 0);
+    lv_obj_add_event_cb(close_btn, close_modal_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(close_btn);
+#endif
 
     bool added_any = false;
     File root = SD.open("/html");
@@ -3536,6 +4352,11 @@ static void evil_twin_target_selected_cb(lv_event_t *e) {
                     lv_obj_set_style_bg_color(btn, BG, 0);
                     lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
                     lv_obj_add_event_cb(btn, evil_twin_html_selected_cb, LV_EVENT_CLICKED, (void*)full_path);
+#ifdef ARDUINO_T_EMBED_CC1101
+                    lv_obj_set_height(btn, 24);
+                    lv_obj_set_style_text_font(lv_obj_get_child(btn, 0), &tembed_font_bold_12, 0);
+                    tembed_style_focus(btn);
+#endif
                     added_any = true;
                 }
             }
@@ -3548,6 +4369,12 @@ static void evil_twin_target_selected_cb(lv_event_t *e) {
     lv_obj_set_style_bg_color(btn_def, BG, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(btn_def, 0), G, 0);
     lv_obj_add_event_cb(btn_def, evil_twin_html_selected_cb, LV_EVENT_CLICKED, (void*)"");
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_height(btn_def, 24);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_def, 0), &tembed_font_bold_12, 0);
+    tembed_style_focus(btn_def);
+    tembed_focus_obj(btn_def);
+#endif
 }
 
 static void evil_twin_btn_cb(lv_event_t *e) {
@@ -3562,10 +4389,27 @@ static void evil_twin_btn_cb(lv_event_t *e) {
 
     lv_obj_t* modal = create_modal("SELECT TARGET AP");
     lv_obj_t* list = lv_list_create(modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(list, 308, 136);
+    lv_obj_set_pos(list, 2, 20);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+#else
     lv_obj_set_size(list, 350, 350);
     lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, 0);
+#endif
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_width(list, 0, 0);
+
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* close_btn = lv_list_add_button(list, nullptr, "[ CLOSE ]");
+    lv_obj_set_height(close_btn, 24);
+    lv_obj_set_style_bg_color(close_btn, BG, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(close_btn, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(close_btn, 0), &tembed_font_bold_12, 0);
+    lv_obj_add_event_cb(close_btn, close_modal_cb, LV_EVENT_CLICKED, nullptr);
+    tembed_style_focus(close_btn);
+#endif
 
     for (int i = 0; i < wc; i++) {
         const ReconWiFi* net = recon_get_wifi(i);
@@ -3577,7 +4421,15 @@ static void evil_twin_btn_cb(lv_event_t *e) {
         lv_obj_set_style_bg_color(btn, BG, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), G, 0);
         lv_obj_add_event_cb(btn, evil_twin_target_selected_cb, LV_EVENT_CLICKED, (void*)net);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 24);
+        lv_obj_set_style_text_font(lv_obj_get_child(btn, 0), &tembed_font_bold_12, 0);
+        tembed_style_focus(btn);
+#endif
     }
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_focus_obj(close_btn);
+#endif
 }
 
 static lv_obj_t* kbd_container = nullptr;
@@ -3626,6 +4478,42 @@ static void ta_clicked_cb(lv_event_t *e) {
     }
 
     kbd_container = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_remove_style_all(kbd_container);
+    lv_obj_set_size(kbd_container, 320, 170);
+    lv_obj_set_pos(kbd_container, 0, 0);
+    lv_obj_set_style_bg_color(kbd_container, BG, 0);
+    lv_obj_set_style_bg_opa(kbd_container, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(kbd_container, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(kbd_container);
+    char title_text[64];
+    snprintf(title_text, sizeof(title_text), "Enter SSID %d:", idx + 1);
+    lv_label_set_text(title, title_text);
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 4, 2);
+
+    ta_input = lv_textarea_create(kbd_container);
+    lv_textarea_set_one_line(ta_input, true);
+    lv_textarea_set_max_length(ta_input, 32);
+    lv_obj_set_size(ta_input, 312, 28);
+    lv_obj_align(ta_input, LV_ALIGN_TOP_LEFT, 4, 20);
+    lv_textarea_set_text(ta_input, beacon_names[idx]);
+
+    lv_obj_t *kb = lv_keyboard_create(kbd_container);
+    lv_keyboard_set_textarea(kb, ta_input);
+    lv_obj_set_size(kb, 312, 116);
+    lv_obj_align(kb, LV_ALIGN_TOP_LEFT, 4, 52);
+    lv_obj_add_event_cb(kb, kb_event_cb, LV_EVENT_ALL, nullptr);
+    style_pipboy_keyboard(kb, ta_input);
+
+    lv_obj_set_style_text_font(ta_input, &tembed_font_bold_14, 0);
+    lv_obj_set_style_pad_all(ta_input, 4, 0);
+    lv_obj_set_style_border_color(ta_input, G, 0);
+    lv_obj_set_style_border_width(ta_input, 2, 0);
+    tembed_focus_keyboard(kb, true);
+#else
     lv_obj_set_size(kbd_container, 410, 502);
     lv_obj_set_pos(kbd_container, 0, 0);
     lv_obj_set_style_bg_color(kbd_container, BG, 0);
@@ -3661,6 +4549,7 @@ static void ta_clicked_cb(lv_event_t *e) {
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -SAFE_BOTTOM);
     lv_obj_add_event_cb(kb, kb_event_cb, LV_EVENT_ALL, nullptr);
     style_pipboy_keyboard(kb, ta_input);
+#endif
 }
 
 static void beacon_start_cb(lv_event_t *e) {
@@ -3701,6 +4590,45 @@ static void beacon_btn_cb(lv_event_t *e) {
 
     lv_obj_t* modal = create_modal("CONFIG BEACON SPAM");
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t* btn_start = tembed_make_btn(modal, 150, 22, "START SPAM", beacon_start_cb);
+    lv_obj_set_pos(btn_start, 4, 18);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_start, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* btn_close = tembed_make_btn(modal, 150, 22, "CLOSE", close_modal_cb);
+    lv_obj_set_pos(btn_close, 158, 18);
+    lv_obj_set_style_border_color(btn_close, lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn_close, 0), lv_color_hex(0xFF3300), 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &tembed_font_bold_12, 0);
+
+    lv_obj_t* list = lv_list_create(modal);
+    lv_obj_set_size(list, 308, 112);
+    lv_obj_set_pos(list, 2, 44);
+    lv_obj_set_style_bg_color(list, BG, 0);
+    lv_obj_set_style_border_width(list, 0, 0);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_set_style_pad_row(list, 2, 0);
+
+    for (int i = 0; i < BEACON_SSID_COUNT; i++) {
+        lv_obj_t* row = lv_obj_create(list);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, 300, 28);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+        lv_obj_t* ta = lv_textarea_create(row);
+        lv_obj_set_size(ta, 294, 24);
+        lv_obj_align(ta, LV_ALIGN_CENTER, 0, 0);
+        lv_textarea_set_one_line(ta, true);
+        lv_textarea_set_max_length(ta, 32);
+        lv_textarea_set_placeholder_text(ta, ("SSID " + std::to_string(i + 1)).c_str());
+        lv_textarea_set_text(ta, beacon_names[i]);
+        lv_obj_set_user_data(ta, (void*)(intptr_t)i);
+        lv_obj_add_event_cb(ta, ta_clicked_cb, LV_EVENT_CLICKED, nullptr);
+        style_pipboy_textarea(ta);
+        tembed_style_focus(ta);
+    }
+    tembed_focus_obj(btn_start);
+#else
     lv_obj_t* btn_start = make_btn(modal, 10, 30, 350, 48, "START BEACON SPAM", beacon_start_cb);
     lv_obj_align(btn_start, LV_ALIGN_TOP_MID, 0, 20);
 
@@ -3733,6 +4661,7 @@ static void beacon_btn_cb(lv_event_t *e) {
         lv_obj_set_style_radius(ta, 0, 0);
         lv_obj_set_style_text_color(ta, D, LV_PART_TEXTAREA_PLACEHOLDER);
     }
+#endif
 }
 
 static void geiger_audio_click(void) {
@@ -3785,7 +4714,11 @@ static void update_ble_radar_ui(int rssi) {
     if (bar_val < 5) bar_val = 5;
     if (bar_val > 100) bar_val = 100;
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    int fill_w = (146 * bar_val) / 100;
+#else
     int fill_w = (350 * bar_val) / 100;
+#endif
     if (ble_radar_bar_fill) {
         lv_obj_set_width(ble_radar_bar_fill, fill_w);
         if (bar_val > 70) {
@@ -3927,11 +4860,110 @@ static void open_ble_radar_overlay_common(int initial_rssi, const char* title_tx
 
     ble_radar_overlay = lv_obj_create(scr);
     lv_obj_remove_style_all(ble_radar_overlay);
-    lv_obj_set_size(ble_radar_overlay, 410, 502);
+    lv_obj_set_size(ble_radar_overlay, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(ble_radar_overlay, BG, 0);
     lv_obj_set_style_bg_opa(ble_radar_overlay, LV_OPA_COVER, 0);
     lv_obj_center(ble_radar_overlay);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_t *tbar = lv_obj_create(ble_radar_overlay);
+    lv_obj_remove_style_all(tbar);
+    lv_obj_set_size(tbar, 320, 20);
+    lv_obj_set_pos(tbar, 0, 0);
+    lv_obj_set_style_bg_color(tbar, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(tbar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(tbar, D, 0);
+    lv_obj_set_style_border_width(tbar, 1, 0);
+    lv_obj_set_style_border_side(tbar, LV_BORDER_SIDE_BOTTOM, 0);
+
+    lv_obj_t *title = lv_label_create(tbar);
+    lv_label_set_text(title, title_txt);
+    lv_obj_set_style_text_color(title, G, 0);
+    lv_obj_set_style_text_font(title, &tembed_font_bold_14, 0);
+    lv_obj_align(title, LV_ALIGN_LEFT_MID, 6, 0);
+
+    lv_obj_t *info_box = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(info_box, 4, 24);
+    lv_obj_set_size(info_box, 152, 62);
+    lv_obj_set_style_bg_color(info_box, APP_DARK, 0);
+    lv_obj_set_style_border_color(info_box, D, 0);
+    lv_obj_set_style_border_width(info_box, 1, 0);
+    lv_obj_set_style_radius(info_box, 0, 0);
+    lv_obj_set_style_pad_all(info_box, 4, 0);
+
+    ble_radar_lbl_name = lv_label_create(info_box);
+    char name_line[64];
+    snprintf(name_line, sizeof(name_line), "%s", ble_radar_target_name);
+    lv_label_set_text(ble_radar_lbl_name, name_line);
+    lv_obj_set_width(ble_radar_lbl_name, 142);
+    lv_label_set_long_mode(ble_radar_lbl_name, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_color(ble_radar_lbl_name, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_name, &tembed_font_bold_14, 0);
+    lv_obj_set_pos(ble_radar_lbl_name, 0, 0);
+
+    ble_radar_lbl_mac = lv_label_create(info_box);
+    char mac_line[64];
+    snprintf(mac_line, sizeof(mac_line), "%s\n%s", ble_radar_target_mac, ble_radar_target_type);
+    lv_label_set_text(ble_radar_lbl_mac, mac_line);
+    lv_obj_set_style_text_color(ble_radar_lbl_mac, D, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_mac, &tembed_font_bold_12, 0);
+    lv_obj_set_pos(ble_radar_lbl_mac, 0, 18);
+
+    ble_radar_lbl_dist = lv_label_create(ble_radar_overlay);
+    lv_label_set_recolor(ble_radar_lbl_dist, true);
+    lv_obj_set_style_text_font(ble_radar_lbl_dist, &tembed_font_bold_12, 0);
+    lv_obj_set_style_text_color(ble_radar_lbl_dist, G, 0);
+    lv_obj_set_pos(ble_radar_lbl_dist, 6, 92);
+    lv_obj_set_width(ble_radar_lbl_dist, 150);
+
+    ble_radar_bar_cont = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(ble_radar_bar_cont, 4, 114);
+    lv_obj_set_size(ble_radar_bar_cont, 148, 22);
+    lv_obj_set_style_bg_color(ble_radar_bar_cont, BG, 0);
+    lv_obj_set_style_border_color(ble_radar_bar_cont, D, 0);
+    lv_obj_set_style_border_width(ble_radar_bar_cont, 1, 0);
+    lv_obj_set_style_radius(ble_radar_bar_cont, 0, 0);
+    lv_obj_set_style_pad_all(ble_radar_bar_cont, 0, 0);
+
+    ble_radar_bar_fill = lv_obj_create(ble_radar_bar_cont);
+    lv_obj_set_pos(ble_radar_bar_fill, 0, 0);
+    lv_obj_set_size(ble_radar_bar_fill, 10, 20);
+    lv_obj_set_style_bg_color(ble_radar_bar_fill, lv_color_hex(PIPBOY_GREEN_DARK), 0);
+    lv_obj_set_style_border_width(ble_radar_bar_fill, 0, 0);
+    lv_obj_set_style_radius(ble_radar_bar_fill, 0, 0);
+
+    ble_radar_lbl_bar_text = lv_label_create(ble_radar_bar_cont);
+    lv_label_set_text(ble_radar_lbl_bar_text, "RSSI: -- dBm");
+    lv_obj_set_style_text_color(ble_radar_lbl_bar_text, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_bar_text, &tembed_font_bold_12, 0);
+    lv_obj_align(ble_radar_lbl_bar_text, LV_ALIGN_LEFT_MID, 6, 0);
+
+    lv_obj_t *btn_close = tembed_make_btn(ble_radar_overlay, 148, 24, LV_SYMBOL_LEFT " BACK", [](lv_event_t *e){
+        (void)e; close_ble_radar_overlay();
+    });
+    lv_obj_set_pos(btn_close, 4, 142);
+
+    ble_radar_cont_log = lv_obj_create(ble_radar_overlay);
+    lv_obj_set_pos(ble_radar_cont_log, 160, 24);
+    lv_obj_set_size(ble_radar_cont_log, 156, 142);
+    lv_obj_set_style_bg_color(ble_radar_cont_log, BG, 0);
+    lv_obj_set_style_border_color(ble_radar_cont_log, D, 0);
+    lv_obj_set_style_border_width(ble_radar_cont_log, 1, 0);
+    lv_obj_set_style_radius(ble_radar_cont_log, 0, 0);
+    lv_obj_set_style_pad_all(ble_radar_cont_log, 3, 0);
+    lv_obj_set_scroll_dir(ble_radar_cont_log, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(ble_radar_cont_log, LV_SCROLLBAR_MODE_AUTO);
+
+    ble_radar_lbl_log = lv_label_create(ble_radar_cont_log);
+    lv_label_set_recolor(ble_radar_lbl_log, true);
+    lv_label_set_text(ble_radar_lbl_log, ble_radar_log_buf);
+    lv_obj_set_style_text_color(ble_radar_lbl_log, G, 0);
+    lv_obj_set_style_text_font(ble_radar_lbl_log, &tembed_font_bold_12, 0);
+    lv_obj_set_width(ble_radar_lbl_log, 146);
+    lv_label_set_long_mode(ble_radar_lbl_log, LV_LABEL_LONG_WRAP);
+
+    tembed_focus_obj(btn_close);
+#else
     int y = SAFE_TOP + 5;
 
     lv_obj_t* title = lv_label_create(ble_radar_overlay);
@@ -4038,6 +5070,7 @@ static void open_ble_radar_overlay_common(int initial_rssi, const char* title_tx
     lv_obj_set_style_text_color(lbl_close, G, 0);
     lv_obj_set_style_text_font(lbl_close, &lv_font_montserrat_16, 0);
     lv_obj_center(lbl_close);
+#endif
 
     update_ble_radar_ui(initial_rssi);
 
@@ -4064,7 +5097,12 @@ static void show_ble_device_select_modal(void) {
     }
 
     ble_select_modal = lv_obj_create(scr);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(ble_select_modal, 308, 158);
+    lv_obj_set_style_pad_all(ble_select_modal, 4, 0);
+#else
     lv_obj_set_size(ble_select_modal, 360, 410);
+#endif
     lv_obj_center(ble_select_modal);
     lv_obj_set_style_bg_color(ble_select_modal, BG, 0);
     lv_obj_set_style_border_color(ble_select_modal, G, 0);
@@ -4074,12 +5112,23 @@ static void show_ble_device_select_modal(void) {
     lv_obj_t* lbl_t = lv_label_create(ble_select_modal);
     lv_label_set_text(lbl_t, "[ SELECT TARGET DEVICE ]");
     lv_obj_set_style_text_color(lbl_t, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_style_text_font(lbl_t, &tembed_font_bold_14, 0);
+    lv_obj_align(lbl_t, LV_ALIGN_TOP_MID, 0, 2);
+
+    lv_obj_t* list = lv_list_create(ble_select_modal);
+    lv_obj_set_size(list, 296, 108);
+    lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 18);
+    lv_obj_set_style_pad_all(list, 2, 0);
+    lv_obj_t* first_item = nullptr;
+#else
     lv_obj_set_style_text_font(lbl_t, &lv_font_montserrat_18, 0);
     lv_obj_align(lbl_t, LV_ALIGN_TOP_MID, 0, 8);
 
     lv_obj_t* list = lv_list_create(ble_select_modal);
     lv_obj_set_size(list, 340, 290);
     lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 40);
+#endif
     lv_obj_set_style_bg_color(list, BG, 0);
     lv_obj_set_style_border_color(list, D, 0);
     lv_obj_set_style_border_width(list, 1, 0);
@@ -4108,7 +5157,15 @@ static void show_ble_device_select_modal(void) {
         lv_obj_set_style_border_width(btn, 1, 0);
         lv_obj_set_style_radius(btn, 0, 0);
         lv_obj_set_style_text_color(btn, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 26);
+        lv_obj_set_style_pad_ver(btn, 2, 0);
+        lv_obj_set_style_text_font(btn, &tembed_font_bold_12, 0);
+        tembed_style_focus(btn);
+        if (!first_item) first_item = btn;
+#else
         lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+#endif
         lv_obj_add_event_cb(btn, [](lv_event_t* e){
             lv_obj_t* target = lv_event_get_target_obj(e);
             int idx = (int)(intptr_t)lv_obj_get_user_data(target);
@@ -4138,7 +5195,15 @@ static void show_ble_device_select_modal(void) {
         lv_obj_set_style_border_width(btn, 1, 0);
         lv_obj_set_style_radius(btn, 0, 0);
         lv_obj_set_style_text_color(btn, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+        lv_obj_set_height(btn, 26);
+        lv_obj_set_style_pad_ver(btn, 2, 0);
+        lv_obj_set_style_text_font(btn, &tembed_font_bold_12, 0);
+        tembed_style_focus(btn);
+        if (!first_item) first_item = btn;
+#else
         lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+#endif
         lv_obj_add_event_cb(btn, [](lv_event_t* e){
             lv_obj_t* target = lv_event_get_target_obj(e);
             int raw = (int)(intptr_t)lv_obj_get_user_data(target);
@@ -4155,8 +5220,14 @@ static void show_ble_device_select_modal(void) {
     }
 
     lv_obj_t* btn_cancel = lv_button_create(ble_select_modal);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_size(btn_cancel, 120, 22);
+    lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_MID, 0, -2);
+    tembed_style_focus(btn_cancel);
+#else
     lv_obj_set_size(btn_cancel, 140, 36);
     lv_obj_align(btn_cancel, LV_ALIGN_BOTTOM_MID, 0, -8);
+#endif
     lv_obj_set_style_bg_color(btn_cancel, BG, 0);
     lv_obj_set_style_border_color(btn_cancel, D, 0);
     lv_obj_set_style_border_width(btn_cancel, 1, 0);
@@ -4171,19 +5242,84 @@ static void show_ble_device_select_modal(void) {
     lv_obj_t* lbl_c = lv_label_create(btn_cancel);
     lv_label_set_text(lbl_c, "[ CANCEL ]");
     lv_obj_set_style_text_color(lbl_c, G, 0);
+#ifdef ARDUINO_T_EMBED_CC1101
+    lv_obj_set_style_text_font(lbl_c, &tembed_font_bold_12, 0);
+    lv_obj_center(lbl_c);
+    tembed_focus_obj(first_item ? first_item : btn_cancel);
+#else
     lv_obj_set_style_text_font(lbl_c, &lv_font_montserrat_14, 0);
     lv_obj_center(lbl_c);
+#endif
 }
 
 void recon_app_create(lv_obj_t *parent) {
     load_custom_coords();
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
-    lv_obj_set_size(scr, 410, 502);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(scr, BG, 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    tembed_make_topbar(scr, "[ RECON ]", &lbl_status);
+    if (lbl_status) {
+        lv_label_set_text(lbl_status, "READY");
+        lv_obj_set_style_text_color(lbl_status, G, 0);
+    }
+
+    lv_obj_t *left = lv_obj_create(scr);
+    lv_obj_remove_style_all(left);
+    lv_obj_set_size(left, 128, 144);
+    lv_obj_set_pos(left, 4, 22);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(left, 2, 0);
+    lv_obj_set_style_pad_row(left, 3, 0);
+    lv_obj_set_style_pad_column(left, 3, 0);
+    lv_obj_set_scroll_dir(left, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(left, LV_SCROLLBAR_MODE_OFF);
+
+    lv_obj_t *btn_wifi = tembed_make_btn(left, 58, 24, "WiFi", wifi_scan_cb);
+    tembed_make_btn(left, 58, 24, "BLE", ble_scan_cb);
+    tembed_make_btn(left, 58, 24, "STOP", stop_cb);
+    tembed_make_btn(left, 58, 24, "RADAR", [](lv_event_t *e){
+        (void)e;
+        if (recon_ble_count() > 0 || recon_wifi_count() > 0) {
+            show_ble_device_select_modal();
+        } else if (lbl_results) {
+            lv_label_set_text(lbl_results, "Scan WiFi or BLE first.");
+        }
+    });
+    tembed_make_btn(left, 58, 24, "DEAUTH", deauth_btn_cb);
+    tembed_make_btn(left, 58, 24, "BEACON", beacon_btn_cb);
+    tembed_make_btn(left, 58, 24, "EVIL T", evil_twin_btn_cb);
+    tembed_make_btn(left, 58, 24, "ARP", arp_btn_cb);
+    tembed_make_btn(left, 58, 24, "REC", rec_btn_cb);
+    tembed_make_btn(left, 58, 24, "WHISP", whisper_btn_cb);
+    tembed_make_btn(left, 58, 24, "LED", led_ctrl_btn_cb);
+    tembed_make_btn(left, 119, 24, "IP TRC", ip_trc_btn_cb);
+
+    cont_results = lv_obj_create(scr);
+    lv_obj_set_pos(cont_results, 136, 22);
+    lv_obj_set_size(cont_results, 180, 144);
+    lv_obj_set_style_bg_color(cont_results, BG, 0);
+    lv_obj_set_style_border_color(cont_results, D, 0);
+    lv_obj_set_style_border_width(cont_results, 1, 0);
+    lv_obj_set_style_radius(cont_results, 0, 0);
+    lv_obj_set_style_pad_all(cont_results, 3, 0);
+    lv_obj_set_scroll_dir(cont_results, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(cont_results, LV_SCROLLBAR_MODE_AUTO);
+
+    lbl_results = lv_label_create(cont_results);
+    lv_label_set_recolor(lbl_results, true);
+    lv_label_set_text(lbl_results, "Select WiFi or BLE to scan.\nPress RADAR to track signal.");
+    lv_obj_set_style_text_color(lbl_results, D, 0);
+    lv_obj_set_style_text_font(lbl_results, &tembed_font_bold_12, 0);
+    lv_obj_set_width(lbl_results, 170);
+    lv_label_set_long_mode(lbl_results, LV_LABEL_LONG_WRAP);
+
+    tembed_focus_obj(btn_wifi);
+#else
     int x = SAFE_LEFT + 5, y = SAFE_TOP;
     int bw = 113, bh = 48;
 
@@ -4248,12 +5384,13 @@ void recon_app_create(lv_obj_t *parent) {
     lv_obj_add_flag(lbl_results, LV_OBJ_FLAG_CLICKABLE);
 
     auto result_click_handler = [](lv_event_t* e){
-        if (recon_ble_count() > 0) {
+        if (recon_ble_count() > 0 || recon_wifi_count() > 0) {
             show_ble_device_select_modal();
         }
     };
     lv_obj_add_event_cb(cont_results, result_click_handler, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(lbl_results, result_click_handler, LV_EVENT_CLICKED, nullptr);
+#endif
 }
 
 void recon_app_update(void) {

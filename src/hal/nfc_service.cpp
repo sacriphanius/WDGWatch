@@ -10,6 +10,8 @@
 #if defined(USING_ST25R3916)
 #include "nfc_hal.h"
 #include "nfc_emu.h"
+#elif defined(ARDUINO_T_EMBED_CC1101)
+#include "pn532_hal.h"
 #endif
 
 enum NfcSvcMode { SVC_IDLE, SVC_SCANNING, SVC_EMULATING, SVC_DICT_ATTACK, SVC_EMV_READ, SVC_WRITING };
@@ -339,6 +341,7 @@ static bool emv_send_apdu(const uint8_t *apdu, uint16_t apdu_len, uint8_t *resp,
     Serial.printf("[NFC-EMV] APDU err=%d rxLen=%d\n", err, *resp_len);
     return false;
 }
+#endif
 
 static void parse_emv_response(const uint8_t *data, uint16_t len) {
 
@@ -379,13 +382,14 @@ static void parse_emv_response(const uint8_t *data, uint16_t len) {
     else if (emv_pan[0] == '9') strncpy(emv_brand, "TROY", sizeof(emv_brand));
     else strncpy(emv_brand, "UNKNOWN", sizeof(emv_brand));
 }
-#endif
 
 static void stop_current(void) {
 #if defined(USING_ST25R3916)
     if (svc_mode == SVC_SCANNING || svc_mode == SVC_DICT_ATTACK || svc_mode == SVC_EMV_READ || svc_mode == SVC_WRITING) deinitNFC();
     if (svc_mode == SVC_EMULATING) nfc_emu_stop();
     instance.powerControl(POWER_NFC, false);
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    pn532_rf_off();
 #endif
     svc_mode = SVC_IDLE;
     dict_current_sector = 0;
@@ -397,6 +401,11 @@ void nfc_service_init(void) {
     load_dict_from_sd();
     scan_sd_files();
     dict_key_count = sizeof(DEFAULT_KEYS)/6 + dict_custom_count;
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (pn532_init()) {
+        pn532_rf_off();
+    }
+#endif
     Serial.printf("[NFC-SVC] Loaded %d tags, %d keys (%d default + %d custom)\n",
         saved_count, dict_key_count, (int)(sizeof(DEFAULT_KEYS)/6), dict_custom_count);
 }
@@ -550,6 +559,194 @@ void nfc_service_loop(void) {
         }
         svc_mode = SVC_IDLE;
     }
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    uint32_t now = millis();
+    if (now - last_poll < 110) return;
+    last_poll = now;
+
+    if (svc_mode == SVC_SCANNING) {
+        static uint8_t prev_uid[10] = {0};
+        static uint8_t prev_uid_len = 0;
+        static uint32_t prev_uid_ms = 0;
+        PN532TagInfo info;
+        if (pn532_poll_iso14443a(&info, 50)) {
+            bool same = (info.uid_len == prev_uid_len &&
+                         memcmp(info.uid, prev_uid, info.uid_len) == 0 &&
+                         (now - prev_uid_ms < 1500));
+            if (!same) {
+                memcpy(prev_uid, info.uid, info.uid_len);
+                prev_uid_len = info.uid_len;
+                prev_uid_ms = now;
+
+                last_nfcid_len = info.uid_len;
+                memcpy(last_nfcid, info.uid, info.uid_len);
+                last_sak = info.sak;
+                last_atqa[0] = info.atqa[0];
+                last_atqa[1] = info.atqa[1];
+                detect_tag_type(last_sak, last_atqa, last_nfcid_len);
+
+                int pos = 0;
+                for (int i = 0; i < last_nfcid_len && pos < 60; i++) {
+                    pos += snprintf(last_uid + pos, sizeof(last_uid) - pos, "%02X%s",
+                                    last_nfcid[i], i < last_nfcid_len - 1 ? ":" : "");
+                }
+                last_ndef_text[0] = 0;
+                if (last_sak == 0x00) {
+                    pn532_read_ndef_text(last_ndef_text, sizeof(last_ndef_text));
+                }
+                tag_found = true;
+                tag_found_web = true;
+                tag_found_ble = true;
+                tag_count++;
+                Serial.printf("[NFC-PN532] Tag: %s (%s)\n", last_uid, last_tag_type);
+            }
+        }
+    } else if (svc_mode == SVC_DICT_ATTACK) {
+        if (dict_current_sector < dict_total_sectors) {
+            if (!dict_sector_found[dict_current_sector]) {
+                PN532TagInfo info;
+                if (pn532_poll_iso14443a(&info, 40) && info.uid_len >= 4) {
+                    const uint8_t *try_key;
+                    int default_count = sizeof(DEFAULT_KEYS) / 6;
+                    if (dict_current_key < default_count)
+                        try_key = DEFAULT_KEYS[dict_current_key];
+                    else
+                        try_key = dict_custom_keys[dict_current_key - default_count];
+
+                    uint8_t block = dict_current_sector * 4;
+                    bool key_a_ok = pn532_mifare_auth(block, 0, try_key, info.uid, info.uid_len);
+                    bool key_b_ok = false;
+                    if (!key_a_ok) {
+                        if (pn532_poll_iso14443a(&info, 40) && info.uid_len >= 4) {
+                            key_b_ok = pn532_mifare_auth(block, 1, try_key, info.uid, info.uid_len);
+                        }
+                    }
+
+                    if (key_a_ok || key_b_ok) {
+                        dict_sector_found[dict_current_sector] = true;
+                        memcpy(dict_found_keys[dict_current_sector][key_a_ok ? 0 : 1], try_key, 6);
+                        dict_sectors_found++;
+                        haptic_click();
+                        Serial.printf("[NFC-DICT] Sector %d cracked with key %s\n",
+                                      dict_current_sector, key_a_ok ? "A" : "B");
+                        for (int bl = 0; bl < 4; bl++) {
+                            pn532_mifare_read_block(block + bl,
+                                &saved_tags[saved_count > 0 ? saved_count - 1 : 0].sector_data[dict_current_sector][bl * 16]);
+                        }
+                    }
+
+                    snprintf(dict_status, sizeof(dict_status), "S:%d/%d K:%d/%d",
+                             dict_current_sector, dict_total_sectors,
+                             dict_current_key + 1, dict_key_count);
+                    dict_current_key++;
+                } else {
+                    snprintf(dict_status, sizeof(dict_status), "HOLD CARD S:%d", dict_current_sector);
+                }
+            } else {
+                dict_current_key = 0;
+                dict_current_sector++;
+            }
+            if (dict_current_key >= dict_key_count) {
+                dict_current_key = 0;
+                dict_current_sector++;
+            }
+        } else {
+            snprintf(dict_status, sizeof(dict_status), "DONE! %d/%d CRACKED",
+                     dict_sectors_found, dict_total_sectors);
+            haptic_success();
+            pn532_rf_off();
+            svc_mode = SVC_IDLE;
+        }
+    } else if (svc_mode == SVC_EMV_READ) {
+        PN532TagInfo info;
+        if (pn532_poll_iso14443a(&info, 60)) {
+            Serial.println("[NFC-EMV] Card detected (PN532), sending APDU...");
+            static const uint8_t SELECT_PSE[] = {
+                0x00, 0xA4, 0x04, 0x00, 0x0E,
+                '2','P','A','Y','.','S','Y','S','.','D','D','F','0','1', 0x00
+            };
+            uint8_t resp[110];
+            uint16_t rlen = 0;
+            bool ok = pn532_apdu_transceive(SELECT_PSE, sizeof(SELECT_PSE), resp, &rlen);
+            if (ok && rlen > 2) {
+                static const uint8_t VISA_AID[] = { 0x00,0xA4,0x04,0x00,0x07, 0xA0,0x00,0x00,0x00,0x03,0x10,0x10, 0x00 };
+                static const uint8_t MC_AID[]   = { 0x00,0xA4,0x04,0x00,0x07, 0xA0,0x00,0x00,0x00,0x04,0x10,0x10, 0x00 };
+                rlen = 0;
+                ok = pn532_apdu_transceive(VISA_AID, sizeof(VISA_AID), resp, &rlen);
+                if (!ok || rlen <= 2) {
+                    rlen = 0;
+                    ok = pn532_apdu_transceive(MC_AID, sizeof(MC_AID), resp, &rlen);
+                }
+                if (ok && rlen > 2) {
+                    static const uint8_t GPO[] = { 0x80, 0xA8, 0x00, 0x00, 0x02, 0x83, 0x00, 0x00 };
+                    rlen = 0;
+                    pn532_apdu_transceive(GPO, sizeof(GPO), resp, &rlen);
+                    for (int rec = 1; rec <= 4 && emv_pan[0] == 0; rec++) {
+                        uint8_t read_cmd[] = { 0x00, 0xB2, (uint8_t)rec, 0x0C, 0x00 };
+                        rlen = 0;
+                        if (pn532_apdu_transceive(read_cmd, sizeof(read_cmd), resp, &rlen) && rlen > 4) {
+                            parse_emv_response(resp, rlen);
+                        }
+                    }
+                    for (int rec = 1; rec <= 4 && emv_pan[0] == 0; rec++) {
+                        uint8_t read_cmd[] = { 0x00, 0xB2, (uint8_t)rec, 0x14, 0x00 };
+                        rlen = 0;
+                        if (pn532_apdu_transceive(read_cmd, sizeof(read_cmd), resp, &rlen) && rlen > 4) {
+                            parse_emv_response(resp, rlen);
+                        }
+                    }
+                }
+            }
+            if (emv_pan[0]) {
+                emv_found_flag = true;
+                haptic_success();
+                Serial.printf("[NFC-EMV] PAN: %s EXP: %s Brand: %s\n", emv_pan, emv_expiry, emv_brand);
+            } else {
+                snprintf(emv_pan, sizeof(emv_pan), "READ FAILED");
+            }
+            pn532_rf_off();
+            svc_mode = SVC_IDLE;
+        }
+    } else if (svc_mode == SVC_WRITING) {
+        PN532TagInfo info;
+        if (pn532_poll_iso14443a(&info, 60)) {
+            snprintf(write_status_msg, sizeof(write_status_msg), "BURNING NTAG...");
+            uint8_t cc_size = (write_total_pages > 45) ? 0x3E : 0x12;
+            const uint8_t cc_page[4] = { 0xE1, 0x10, cc_size, 0x00 };
+            if (!pn532_ntag_write_page(3, cc_page)) {
+                snprintf(write_status_msg, sizeof(write_status_msg), "CC WRITE FAILED");
+                haptic_buzz();
+                stop_current();
+            } else {
+                bool success = true;
+                for (uint8_t i = 0; i < write_total_pages; i++) {
+                    uint8_t page = 4 + i;
+                    if (!pn532_ntag_write_page(page, &write_buffer[i * 4])) {
+                        success = false;
+                        snprintf(write_status_msg, sizeof(write_status_msg), "FAIL AT PAGE %d", page);
+                        break;
+                    }
+                    write_current_page = i + 1;
+                    write_progress_val = (write_current_page * 100) / write_total_pages;
+                }
+                if (success) {
+                    snprintf(write_status_msg, sizeof(write_status_msg), "WRITE OK! (%d PAGES)", write_total_pages);
+                    write_progress_val = 100;
+                    haptic_success();
+                } else {
+                    haptic_buzz();
+                }
+                stop_current();
+            }
+        }
+    } else if (svc_mode == SVC_EMULATING) {
+        if (selected_tag >= 0 && selected_tag < saved_count) {
+            SavedTag &t = saved_tags[selected_tag];
+            pn532_tg_init_as_target_step(t.uid, t.sak, t.atqa, 50);
+        } else {
+            stop_current();
+        }
+    }
 #endif
 }
 
@@ -567,6 +764,13 @@ static void do_start_scan(void) {
     } else {
         Serial.println("[NFC-SVC] Scanning start failed!");
     }
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    if (pn532_is_ready() || pn532_init()) {
+        svc_mode = SVC_SCANNING;
+        Serial.println("[NFC-SVC] PN532 scanning started");
+    } else {
+        Serial.println("[NFC-SVC] PN532 scan start failed!");
+    }
 #endif
 }
 
@@ -579,6 +783,8 @@ static void do_stop(void) {
 #if defined(USING_ST25R3916)
 
     deinitNFC();
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    pn532_rf_off();
 #endif
 }
 
@@ -653,6 +859,12 @@ static void do_emulate(void) {
     } else {
         instance.powerControl(POWER_NFC, false);
     }
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    if (pn532_is_ready() || pn532_init()) {
+        svc_mode = SVC_EMULATING;
+        haptic_buzz();
+        Serial.println("[NFC-SVC] PN532 emulation started");
+    }
 #endif
 }
 
@@ -691,10 +903,16 @@ static void do_emv_read(void) {
     } else {
         Serial.println("[NFC-EMV] EMV reading failed to start");
     }
+#elif defined(ARDUINO_T_EMBED_CC1101)
+    if (pn532_is_ready() || pn532_init()) {
+        svc_mode = SVC_EMV_READ;
+        Serial.println("[NFC-EMV] PN532 EMV reading started");
+    } else {
+        Serial.println("[NFC-EMV] PN532 EMV failed to start");
+    }
 #endif
 }
 
-#if defined(USING_ST25R3916)
 static bool build_ndef_buffer(const char* payload, uint8_t* out_buf, size_t max_len, size_t &out_len) {
     if (!payload || !out_buf) return false;
     size_t payloadLen = strlen(payload);
@@ -789,6 +1007,7 @@ static bool build_ndef_buffer(const char* payload, uint8_t* out_buf, size_t max_
     return true;
 }
 
+#if defined(USING_ST25R3916)
 static bool ntag_write_page(uint8_t page, const uint8_t data[4]) {
     uint8_t txBuf[6] = { 0xA2, page, data[0], data[1], data[2], data[3] };
     uint8_t rxBuf[4];
@@ -880,6 +1099,39 @@ static void do_write_tag(void) {
     } else {
         snprintf(write_status_msg, sizeof(write_status_msg), "INIT FAILED");
         Serial.println("[NFC-WRITE] Poller init failed");
+    }
+}
+#endif
+
+#if defined(ARDUINO_T_EMBED_CC1101)
+static void do_write_tag(void) {
+    stop_current();
+
+    const char* text_to_write = "";
+    if (selected_tag >= 0 && selected_tag < saved_count && strlen(saved_tags[selected_tag].ndef) > 0) {
+        text_to_write = saved_tags[selected_tag].ndef;
+    } else if (strlen(last_ndef_text) > 0) {
+        text_to_write = last_ndef_text;
+    } else {
+        snprintf(write_status_msg, sizeof(write_status_msg), "NO DATA SELECTED");
+        return;
+    }
+
+    if (!build_ndef_buffer(text_to_write, write_buffer, sizeof(write_buffer), write_buffer_len)) {
+        snprintf(write_status_msg, sizeof(write_status_msg), "ENCODE FAILED");
+        return;
+    }
+
+    write_total_pages = write_buffer_len / 4;
+    write_current_page = 0;
+    write_progress_val = 0;
+    snprintf(write_status_msg, sizeof(write_status_msg), "HOLD NFC TAG NEAR...");
+
+    if (pn532_is_ready() || pn532_init()) {
+        svc_mode = SVC_WRITING;
+        Serial.printf("[NFC-WRITE] PN532 polling to write %d pages\n", write_total_pages);
+    } else {
+        snprintf(write_status_msg, sizeof(write_status_msg), "INIT FAILED");
     }
 }
 #endif

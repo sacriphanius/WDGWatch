@@ -20,6 +20,20 @@
 #include "apps/gps_app.h"
 #include "hal/sound_settings.h"
 #include "hal/anti_thief_service.h"
+#ifdef ARDUINO_T_EMBED_CC1101
+#include <mbedtls/platform.h>
+#include <esp_heap_caps.h>
+static void *tembed_mbedtls_calloc(size_t n, size_t size) {
+    if (psramFound()) {
+        void *p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (p) return p;
+    }
+    return calloc(n, size);
+}
+static void tembed_mbedtls_free(void *ptr) {
+    free(ptr);
+}
+#endif
 
 #include <bosch/BoschSensorDataHelper.hpp>
 
@@ -47,19 +61,28 @@ void setup() {
     Serial.setTxTimeoutMs(0);
 #endif
     Serial.println("\n=================================");
-    Serial.println("  WDGWatch (PipBoy-3000) v2.7.1");
+#ifdef ARDUINO_T_EMBED_CC1101
+    Serial.println("  WDGWatch v" FW_VERSION " | T-Embed CC1101");
+#else
+    Serial.println("  WDGWatch (PipBoy-3000) v" FW_VERSION);
     Serial.println("  T-Watch Ultra | ESP32-S3");
+#endif
     Serial.println("=================================\n");
 
     instance.begin();
+#ifdef ARDUINO_T_EMBED_CC1101
+    mbedtls_platform_set_calloc_free(tembed_mbedtls_calloc, tembed_mbedtls_free);
+#endif
 
     instance.powerControl(POWER_GPS, false);
     instance.powerControl(POWER_RADIO, false);
     instance.powerControl(POWER_NFC, false);
     WiFi.mode(WIFI_OFF);
 
+#ifndef ARDUINO_T_EMBED_CC1101
     step_counter = new SensorStepCounter(instance.sensor);
     step_counter->enable(1.0f, 0);
+#endif
 
     Serial.println("[INIT] Hardware OK");
 
@@ -87,9 +110,14 @@ void setup() {
     prefs.begin("settings", true);
     uint8_t saved_brightness = prefs.getUChar("brightness", PIPBOY_DEFAULT_BRIGHTNESS);
     prefs.end();
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (saved_brightness < 25) saved_brightness = PIPBOY_DEFAULT_BRIGHTNESS;
+#endif
     instance.setBrightness(saved_brightness);
 
+#ifndef ARDUINO_T_EMBED_CC1101
     pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
+#endif
 
     instance.onEvent([](DeviceEvent_t event, void *params, void *user_data) {
         if (event == POWER_EVENT) {
@@ -139,9 +167,11 @@ void loop() {
 
     instance.loop();
 
+#ifndef ARDUINO_T_EMBED_CC1101
     if (digitalRead(SENSOR_INT) == HIGH) {
         instance.sensor.update();
     }
+#endif
 
     lv_timer_handler();
 
@@ -161,10 +191,12 @@ void loop() {
     ble_uart_loop();
     api_loop();
 
+#ifndef ARDUINO_T_EMBED_CC1101
     if (gps_app_is_enabled()) {
         instance.gps.loop();
         gps_app_background_update();
     }
+#endif
 
     anti_thief_loop();
 
@@ -184,6 +216,87 @@ void loop() {
         power_hal_reset_activity();
     }
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    if (tembed_consume_activity()) {
+        if (power_hal_screen_is_off()) {
+            power_hal_screen_toggle();
+        }
+        power_hal_reset_activity();
+    }
+    static lv_obj_t *poweroff_banner = nullptr;
+    static lv_obj_t *poweroff_lbl = nullptr;
+    uint32_t bk_held = 0;
+    TEmbedBackEvent bk_ev = tembed_poll_back_button(&bk_held);
+    if (bk_ev == TEMBED_BK_HOLDING) {
+        if (!poweroff_banner) {
+            poweroff_banner = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(poweroff_banner, 210, 34);
+            lv_obj_center(poweroff_banner);
+            lv_obj_set_style_bg_color(poweroff_banner, lv_color_hex(0x140000), 0);
+            lv_obj_set_style_bg_opa(poweroff_banner, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(poweroff_banner, lv_color_hex(0xFF3B30), 0);
+            lv_obj_set_style_border_width(poweroff_banner, 2, 0);
+            lv_obj_set_style_radius(poweroff_banner, 6, 0);
+            lv_obj_clear_flag(poweroff_banner, LV_OBJ_FLAG_SCROLLABLE);
+            poweroff_lbl = lv_label_create(poweroff_banner);
+            lv_obj_set_style_text_color(poweroff_lbl, lv_color_hex(0xFF3B30), 0);
+            lv_obj_set_style_text_font(poweroff_lbl, &tembed_font_bold_14, 0);
+            lv_obj_center(poweroff_lbl);
+        }
+        int rem = (int)((5000 - bk_held + 999) / 1000);
+        if (rem < 1) rem = 1;
+        char pbuf[32];
+        snprintf(pbuf, sizeof(pbuf), "POWER OFF IN %ds...", rem);
+        lv_label_set_text(poweroff_lbl, pbuf);
+        power_hal_reset_activity();
+    } else if (bk_ev == TEMBED_BK_LONG_POWEROFF) {
+        if (!poweroff_banner) {
+            poweroff_banner = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(poweroff_banner, 210, 34);
+            lv_obj_center(poweroff_banner);
+            lv_obj_set_style_bg_color(poweroff_banner, lv_color_hex(0x140000), 0);
+            lv_obj_set_style_bg_opa(poweroff_banner, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(poweroff_banner, lv_color_hex(0xFF3B30), 0);
+            lv_obj_set_style_border_width(poweroff_banner, 2, 0);
+            lv_obj_set_style_radius(poweroff_banner, 6, 0);
+            lv_obj_clear_flag(poweroff_banner, LV_OBJ_FLAG_SCROLLABLE);
+            poweroff_lbl = lv_label_create(poweroff_banner);
+            lv_obj_set_style_text_color(poweroff_lbl, lv_color_hex(0xFF3B30), 0);
+            lv_obj_set_style_text_font(poweroff_lbl, &tembed_font_bold_14, 0);
+            lv_obj_center(poweroff_lbl);
+        }
+        lv_label_set_text(poweroff_lbl, "POWERING OFF...");
+        lv_timer_handler();
+        delay(60);
+        lv_timer_handler();
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        tembed_power_off();
+    } else if (bk_ev == TEMBED_BK_SHORT) {
+        if (poweroff_banner) {
+            lv_obj_delete(poweroff_banner);
+            poweroff_banner = nullptr;
+            poweroff_lbl = nullptr;
+        }
+        if (power_hal_screen_is_off()) {
+            power_hal_screen_toggle();
+        } else {
+            lv_group_t *g = tembed_get_group();
+            if (g && lv_group_get_editing(g)) {
+                lv_group_set_editing(g, false);
+            } else if (!watchface_alarm_is_ringing()) {
+                app_manager_back();
+            }
+        }
+        power_hal_reset_activity();
+    } else {
+        if (poweroff_banner) {
+            lv_obj_delete(poweroff_banner);
+            poweroff_banner = nullptr;
+            poweroff_lbl = nullptr;
+        }
+    }
+#else
     bool boot_btn = digitalRead(BOOT_BUTTON_PIN);
     if (!boot_btn && boot_btn_last) {
         if (power_hal_screen_is_off()) {
@@ -194,6 +307,7 @@ void loop() {
         power_hal_reset_activity();
     }
     boot_btn_last = boot_btn;
+#endif
 
     power_hal_check_sleep();
 

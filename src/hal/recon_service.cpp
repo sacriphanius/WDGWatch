@@ -19,6 +19,9 @@
 #include "haptic.h"
 #include "wars_sync_service.h"
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <NimBLEDevice.h>
+#include "ble_uart_service.h"
 #include <ArduinoJson.h>
 
 #define MAX_WIFI_RESULTS 30
@@ -2729,6 +2732,11 @@ static void start_adsb_track(void) {
         web_server_stop();
     }
 
+    if (NimBLEDevice::isInitialized() && !ble_uart_is_active()) {
+        if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
+        NimBLEDevice::deinit(true);
+    }
+
     WiFi.setSleep(false);
 
     if (WiFi.status() == WL_CONNECTED) {
@@ -2794,11 +2802,16 @@ static void fetch_adsb_route(const char* flight) {
     String requestBody;
     serializeJson(requestDoc, requestBody);
 
+    WiFiClientSecure client;
+    client.setInsecure();
+    client.setTimeout(15000);
+    client.setHandshakeTimeout(15);
     HTTPClient http;
-    http.begin("http://api.adsb.lol/api/0/routeset");
+    http.setTimeout(6000);
+    http.useHTTP10(true);
+    http.begin(client, "https://api.adsb.lol/api/0/routeset");
     http.setUserAgent("WDGWatch-Scanner/1.0 (sacriphanius@github)");
     http.addHeader("Content-Type", "application/json");
-    http.setTimeout(4000);
     int httpCode = http.POST(requestBody);
     if (httpCode == HTTP_CODE_OK) {
         JsonDocument responseDoc;
@@ -2875,17 +2888,41 @@ static void poll_adsb_track(void) {
     if (now - adsb_last_poll_ms < 5000) return;
     adsb_last_poll_ms = now;
 
-    HTTPClient http;
-    char url[128];
-    snprintf(url, sizeof(url), "http://api.adsb.lol/v2/closest/%.6f/%.6f/50", adsb_target_lat, adsb_target_lon);
-    http.begin(url);
-    http.setUserAgent("WDGWatch-Scanner/1.0 (sacriphanius@github)");
-    http.setTimeout(4000);
-    int httpCode = http.GET();
+    String payload;
+    int httpCode = -1;
+    char tls_err[64] = "";
+    {
+        WiFiClientSecure client;
+        client.setInsecure();
+        client.setTimeout(15000);
+        client.setHandshakeTimeout(15);
+        HTTPClient http;
+        http.setTimeout(10000);
+        http.useHTTP10(true);
+        char url[128];
+        snprintf(url, sizeof(url), "https://api.adsb.lol/v2/closest/%.6f/%.6f/50", adsb_target_lat, adsb_target_lon);
+        if (http.begin(client, url)) {
+            http.setUserAgent("WDGWatch-Scanner/1.0 (sacriphanius@github)");
+            httpCode = http.GET();
+            if (httpCode == HTTP_CODE_OK) {
+                payload = http.getString();
+            } else {
+                client.lastError(tls_err, sizeof(tls_err));
+            }
+            http.end();
+        }
+        Serial.printf("[ADSB] GET %s -> %d (heap=%lu err=%s)\n", url, httpCode, (unsigned long)ESP.getFreeHeap(), tls_err);
+    }
+
     if (httpCode == HTTP_CODE_OK) {
         JsonDocument doc;
-        DeserializationError error = deserializeJson(doc, http.getStream());
-        if (!error && doc.containsKey("ac")) {
+        DeserializationError error = deserializeJson(doc, payload);
+        if (error) {
+            Serial.printf("[ADSB] JSON err: %s (len=%u)\n", error.c_str(), (unsigned)payload.length());
+            adsb_aircraft_count = 0;
+            adsb_has_aircraft = false;
+            snprintf(adsb_status_str, sizeof(adsb_status_str), "JSON Err: %s", error.c_str());
+        } else if (doc["ac"].is<JsonArray>()) {
             JsonArray ac_array = doc["ac"].as<JsonArray>();
             int count = 0;
             bool new_haptic_triggered = false;
@@ -2988,9 +3025,12 @@ static void poll_adsb_track(void) {
     } else {
         adsb_aircraft_count = 0;
         adsb_has_aircraft = false;
-        snprintf(adsb_status_str, sizeof(adsb_status_str), "API Error: %d", httpCode);
+        if (tls_err[0]) {
+            snprintf(adsb_status_str, sizeof(adsb_status_str), "API %d: %s", httpCode, tls_err);
+        } else {
+            snprintf(adsb_status_str, sizeof(adsb_status_str), "API Error: %d", httpCode);
+        }
     }
-    http.end();
 }
 
 void recon_request_adsb_track(double lat, double lon, const char* name) {

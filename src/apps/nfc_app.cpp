@@ -243,11 +243,127 @@ void nfc_app_set_initial_tab(int tab_idx) {
 void nfc_app_create(lv_obj_t *parent) {
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);
-    lv_obj_set_size(scr, 410, 502);
+    lv_obj_set_size(scr, SCREEN_WIDTH, SCREEN_HEIGHT);
     lv_obj_set_style_bg_color(scr, BG, 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_center(scr);
 
+#ifdef ARDUINO_T_EMBED_CC1101
+    initial_tab = 0;
+    tembed_make_topbar(scr, "[ NFC PN532 ]", &lbl_scan_status);
+    if (lbl_scan_status) {
+        lv_label_set_text(lbl_scan_status, nfc_svc_is_scanning() ? "SCANNING" : "READY");
+        lv_obj_set_style_text_color(lbl_scan_status, G, 0);
+    }
+
+    lv_obj_t *left = lv_obj_create(scr);
+    lv_obj_remove_style_all(left);
+    lv_obj_set_size(left, 122, 144);
+    lv_obj_set_pos(left, 4, 22);
+    lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(left, 3, 0);
+    lv_obj_set_style_pad_row(left, 4, 0);
+    lv_obj_set_scroll_dir(left, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(left, LV_SCROLLBAR_MODE_OFF);
+
+    lv_obj_t *btn_scan = tembed_make_btn(left, 114, 24, LV_SYMBOL_REFRESH " SCAN", scan_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_CLOSE " STOP", stop_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_SAVE " SAVE", save_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_RIGHT " NEXT TAG", select_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_UPLOAD " EMULATE", emit_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_EDIT " WRITE", write_cb);
+    tembed_make_btn(left, 114, 24, "DICT ATK", dict_cb);
+    tembed_make_btn(left, 114, 24, "EMV READ", emv_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_DOWNLOAD " EXPORT", export_cb);
+    tembed_make_btn(left, 114, 24, LV_SYMBOL_TRASH " DELETE", del_cb);
+
+    lv_obj_t *right = lv_obj_create(scr);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, 186, 144);
+    lv_obj_set_pos(right, 130, 22);
+    lv_obj_set_style_bg_color(right, APP_DARK, 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(right, D, 0);
+    lv_obj_set_style_border_width(right, 1, 0);
+    lv_obj_set_style_pad_all(right, 4, 0);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(right, 2, 0);
+    lv_obj_set_scroll_dir(right, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(right, LV_SCROLLBAR_MODE_AUTO);
+
+    lbl_tag_type = lv_label_create(right);
+    lv_label_set_text(lbl_tag_type, "TYPE: --");
+    lv_obj_set_style_text_color(lbl_tag_type, D, 0);
+    lv_obj_set_style_text_font(lbl_tag_type, &tembed_font_bold_12, 0);
+
+    lbl_uid = lv_label_create(right);
+    lv_label_set_text(lbl_uid, "UID: --");
+    lv_obj_set_width(lbl_uid, 174);
+    lv_label_set_long_mode(lbl_uid, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_uid, G, 0);
+    lv_obj_set_style_text_font(lbl_uid, &tembed_font_bold_12, 0);
+
+    lbl_ndef = lv_label_create(right);
+    lv_label_set_text(lbl_ndef, "");
+    lv_obj_set_width(lbl_ndef, 174);
+    lv_label_set_long_mode(lbl_ndef, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_ndef, D, 0);
+    lv_obj_set_style_text_font(lbl_ndef, &tembed_font_bold_12, 0);
+
+    lbl_dict_progress = lv_label_create(right);
+    lv_label_set_text(lbl_dict_progress, "");
+    lv_obj_set_style_text_color(lbl_dict_progress, D, 0);
+    lv_obj_set_style_text_font(lbl_dict_progress, &tembed_font_bold_12, 0);
+
+    bar_dict = lv_bar_create(right);
+    lv_obj_set_size(bar_dict, 172, 6);
+    lv_bar_set_range(bar_dict, 0, 100);
+    lv_obj_set_style_bg_color(bar_dict, BG, 0);
+    lv_obj_set_style_bg_color(bar_dict, G, LV_PART_INDICATOR);
+    lv_obj_add_flag(bar_dict, LV_OBJ_FLAG_HIDDEN);
+
+    lbl_emu_selected = lv_label_create(right);
+    lv_label_set_text(lbl_emu_selected, "SELECTED: --");
+    lv_obj_set_width(lbl_emu_selected, 174);
+    lv_obj_set_style_text_color(lbl_emu_selected, G, 0);
+    lv_obj_set_style_text_font(lbl_emu_selected, &tembed_font_bold_12, 0);
+
+    lbl_emu_status = lv_label_create(right);
+    lv_label_set_text(lbl_emu_status, "EMU: IDLE");
+    lv_obj_set_style_text_color(lbl_emu_status, D, 0);
+    lv_obj_set_style_text_font(lbl_emu_status, &tembed_font_bold_12, 0);
+
+    lbl_emv_status = lv_label_create(right);
+    lv_label_set_text(lbl_emv_status, "");
+    lv_obj_set_style_text_color(lbl_emv_status, D, 0);
+    lv_obj_set_style_text_font(lbl_emv_status, &tembed_font_bold_12, 0);
+
+    lbl_emv_brand = lv_label_create(right);
+    lv_label_set_text(lbl_emv_brand, "");
+    lv_obj_set_style_text_color(lbl_emv_brand, G, 0);
+    lv_obj_set_style_text_font(lbl_emv_brand, &tembed_font_bold_12, 0);
+
+    lbl_emv_pan = lv_label_create(right);
+    lv_label_set_text(lbl_emv_pan, "");
+    lv_obj_set_width(lbl_emv_pan, 174);
+    lv_label_set_long_mode(lbl_emv_pan, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_emv_pan, G, 0);
+    lv_obj_set_style_text_font(lbl_emv_pan, &tembed_font_bold_12, 0);
+
+    lbl_emv_exp = lv_label_create(right);
+    lv_label_set_text(lbl_emv_exp, "");
+    lv_obj_set_style_text_color(lbl_emv_exp, D, 0);
+    lv_obj_set_style_text_font(lbl_emv_exp, &tembed_font_bold_12, 0);
+
+    lbl_saved_list = lv_label_create(right);
+    lv_obj_set_width(lbl_saved_list, 174);
+    lv_label_set_long_mode(lbl_saved_list, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(lbl_saved_list, G, 0);
+    lv_obj_set_style_text_font(lbl_saved_list, &tembed_font_bold_12, 0);
+    lv_label_set_text(lbl_saved_list, "No saved tags");
+
+    tembed_focus_obj(btn_scan);
+#else
     tabview = lv_tabview_create(scr);
     lv_tabview_set_tab_bar_size(tabview, 32);
     lv_tabview_set_tab_bar_position(tabview, LV_DIR_TOP);
@@ -269,6 +385,7 @@ void nfc_app_create(lv_obj_t *parent) {
         lv_tabview_set_active(tabview, initial_tab, LV_ANIM_OFF);
     }
     initial_tab = 0;
+#endif
 }
 
 static void update_saved_list(void) {
