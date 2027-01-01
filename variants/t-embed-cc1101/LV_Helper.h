@@ -93,7 +93,6 @@ inline void beginLvglHelper(TEmbedInstance&) {
     digitalWrite(PIN_POWER_ON, HIGH);
     delay(100);
 
-    // Put all shared SPI bus slaves in unselected/standby state before display init
     pinMode(TFT_CS, OUTPUT);
     digitalWrite(TFT_CS, HIGH);
     pinMode(CC1101_CS, OUTPUT);

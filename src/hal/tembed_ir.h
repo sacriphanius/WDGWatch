@@ -52,7 +52,6 @@ bool tembed_ir_rx_poll(TembedIrCapture *out);
 bool tembed_ir_save_capture(const TembedIrCapture *cap, const char *remote_name,
                             const char *btn_name, char *saved_path_out, size_t path_sz);
 
-// Universal remote categories & built-in fallback tables
 const char *tembed_ir_cat_name(TembedIrCategory cat);
 const char *tembed_ir_cat_asset_path(TembedIrCategory cat);
 int tembed_ir_cat_btn_count(TembedIrCategory cat);
@@ -62,7 +61,6 @@ int tembed_ir_builtin_for_btn(TembedIrCategory cat, const char *flipper_btn_name
                               const TembedIrBuiltinCode **out_arr);
 bool tembed_ir_load_embedded_asset(TembedIrCategory cat, char **out_buf, size_t *out_len);
 
-// IR Jammer (FreeRTOS task on Core 0)
 void tembed_ir_jammer_start(TembedIrJamMode mode);
 void tembed_ir_jammer_stop(void);
 bool tembed_ir_jammer_is_active(void);

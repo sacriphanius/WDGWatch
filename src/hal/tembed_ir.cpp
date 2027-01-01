@@ -39,7 +39,7 @@ static void ir_set_freq(uint32_t hz) {
 }
 
 static inline void ir_mark(uint32_t us) {
-    ledcWrite(IR_TX_PIN, 85); // ~33% duty cycle
+    ledcWrite(IR_TX_PIN, 85);
     delayMicroseconds(us);
 }
 
@@ -112,7 +112,7 @@ static void ir_send_rc5(uint32_t address, uint32_t command, bool rc5x) {
     uint32_t toggle = 0;
     uint16_t frame = (uint16_t)((s1 << 13) | (s2 << 12) | (toggle << 11) |
                                 ((address & 0x1F) << 6) | (command & 0x3F));
-    // Manchester bi-phase (889us half-bit): 1 = low-high, 0 = high-low
+
     for (int i = 13; i >= 0; i--) {
         bool bit = ((frame >> i) & 1U) != 0;
         if (bit) {
@@ -129,18 +129,18 @@ static void ir_send_rc5(uint32_t address, uint32_t command, bool rc5x) {
 static void ir_send_rc6(uint32_t address, uint32_t command) {
     tembed_ir_init();
     ir_set_freq(36000);
-    // Leader pulse
+
     ir_mark(2666);
     ir_space(889);
-    // Start bit (1)
+
     ir_mark(444);
     ir_space(444);
-    // Mode bits (000)
+
     for (int i = 0; i < 3; i++) {
         ir_space(444);
         ir_mark(444);
     }
-    // Toggle bit (double width)
+
     ir_space(889);
     ir_mark(889);
     uint16_t payload = (uint16_t)(((address & 0xFF) << 8) | (command & 0xFF));
@@ -250,7 +250,6 @@ bool tembed_ir_send_parsed(const char *proto, uint32_t address, uint32_t command
         return true;
     }
 
-    // Unknown protocol fallback -> NECext attempt
     return false;
 }
 
@@ -299,7 +298,7 @@ bool tembed_ir_rx_poll(TembedIrCapture *out) {
     strncpy(out->proto, "RAW", sizeof(out->proto) - 1);
 
     uint16_t count = 0;
-    int expected = LOW; // active-low demodulator
+    int expected = LOW;
     uint32_t edge_start = micros();
 
     while (count < TEMBED_IR_MAX_RAW) {
@@ -320,7 +319,6 @@ done:
     if (count < 6) return false;
     out->count = count;
 
-    // Decode NEC / NECext / Samsung32 (LSB-first 32-bit)
     if (count >= 66) {
         uint16_t hm = out->raw[0];
         uint16_t hs = out->raw[1];
@@ -358,7 +356,6 @@ done:
         }
     }
 
-    // Decode Sony SIRC 12/15/20-bit
     if (out->raw[0] >= 2000 && out->raw[0] <= 2800 && out->raw[1] >= 350 && out->raw[1] <= 850) {
         int bits = 0;
         if (count >= 40) bits = 20;
@@ -458,7 +455,6 @@ bool tembed_ir_save_capture(const TembedIrCapture *cap, const char *remote_name,
     return true;
 }
 
-// --- Universal Remote Categories & Built-in Fallback Codes ---
 static const char *cat_names[IR_CAT_COUNT] = { "TV", "AUDIO", "PROJ", "LED", "FAN", "AC" };
 static const char *cat_assets[IR_CAT_COUNT] = {
     "/infrared/assets/tv.ir",
@@ -621,7 +617,6 @@ int tembed_ir_builtin_for_btn(TembedIrCategory cat, const char *flipper_btn_name
     return sizeof(builtin_misc_pwr) / sizeof(builtin_misc_pwr[0]);
 }
 
-// --- IR Jammer Engine ---
 static void ir_jammer_task(void *param) {
     (void)param;
     uint32_t rng = esp_random();
@@ -655,7 +650,7 @@ static void ir_jammer_task(void *param) {
             }
             vTaskDelay(1);
         } else {
-            // NEC STORM: rapid randomized valid-header NEC frames
+
             tembed_ir_send_nec(rng);
             jam_bursts++;
             vTaskDelay(pdMS_TO_TICKS(4));
@@ -744,4 +739,4 @@ bool tembed_ir_load_embedded_asset(TembedIrCategory cat, char **out_buf, size_t 
     return true;
 }
 
-#endif // ARDUINO_T_EMBED_CC1101
+#endif

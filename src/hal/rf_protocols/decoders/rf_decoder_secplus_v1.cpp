@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rf_decoder_secplus_v1.h"
 #include "../rf_config.h"
 
@@ -210,7 +209,6 @@ bool rf_encode_secplus_v1(const RfCodes& in, std::vector<int>& out) {
         data_array[i * 2 + 1] = acc % 3;
     }
 
-    // Packet 1 header
     out.push_back(-(SP1_TE_SHORT * (116 + 3)));
     out.push_back(SP1_TE_SHORT);
 
@@ -225,7 +223,6 @@ bool rf_encode_secplus_v1(const RfCodes& in, std::vector<int>& out) {
         }
     }
 
-    // Packet 2 header
     out.push_back(-(SP1_TE_SHORT * 116));
     out.push_back(SP1_TE_SHORT * 3);
 

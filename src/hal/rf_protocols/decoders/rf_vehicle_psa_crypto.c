@@ -1,8 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "rf_vehicle_support.h"
-
 
 #define TEA_DELTA  0x9E3779B9U
 #define TEA_ROUNDS 32

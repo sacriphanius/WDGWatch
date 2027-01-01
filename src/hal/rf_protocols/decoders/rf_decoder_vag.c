@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -8,7 +6,6 @@
 
 extern const RfStreamCodec vag_protocol;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_vag_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_vag_free(void* context);
 void rf_stream_protocol_decoder_vag_reset(void* context);
@@ -22,17 +19,12 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_vag_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_vag_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* rf_stream_protocol_encoder_vag_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_encoder_vag_free(void* context);
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_vag_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_encoder_vag_stop(void* context);
 LevelDuration rf_stream_protocol_encoder_vag_yield(void* context);
-
-
-
-
 
 #include <string.h>
 
@@ -590,7 +582,6 @@ void rf_stream_protocol_decoder_vag_reset(void* context) {
     instance->decoder.parser_step = VAGDecoderStepReset;
     instance->decrypted = false;
 
-    /* Reset decoder state to avoid stale parsing after external resets */
     instance->data_low = 0;
     instance->data_high = 0;
     instance->bit_count = 0;

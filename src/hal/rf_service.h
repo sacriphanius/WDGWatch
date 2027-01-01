@@ -33,7 +33,6 @@ bool rf_cc1101_is_ready(void);
 int16_t rf_cc1101_version(void);
 float rf_cc1101_read_rssi(float freq_mhz);
 
-// T-Embed CC1101 Sub-GHz extensions
 int rf_cc1101_scan_count(void);
 float rf_cc1101_scan_freq_mhz(int idx);
 float rf_cc1101_scan_channel(int idx);
@@ -53,7 +52,6 @@ bool rf_sub_inspect(const char *path, float *freq_out, char *proto_out, size_t p
                     uint32_t *key_out, uint16_t *count_out);
 bool rf_sub_load_and_tx(const char *path, char *info_out, size_t info_sz);
 
-// ProtoPirate (T-Embed CC1101)
 bool rf_proto_rx_start(float freq_mhz, const char *preset_name);
 void rf_proto_rx_stop(void);
 bool rf_proto_rx_is_active(void);

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -8,7 +6,6 @@
 
 extern const RfStreamCodec kia_protocol_v3_v4;
 
-// Decoder functions
 void* kia_protocol_decoder_v3_v4_alloc(RfStreamEnvironment* environment);
 void kia_protocol_decoder_v3_v4_free(void* context);
 void kia_protocol_decoder_v3_v4_reset(void* context);
@@ -21,25 +18,17 @@ RfStreamProtocolStatus
     kia_protocol_decoder_v3_v4_deserialize(void* context, RfRecord* flipper_format);
 void kia_protocol_decoder_v3_v4_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* kia_protocol_encoder_v3_v4_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     kia_protocol_encoder_v3_v4_deserialize(void* context, RfRecord* flipper_format);
 void kia_protocol_encoder_v3_v4_stop(void* context);
 LevelDuration kia_protocol_encoder_v3_v4_yield(void* context);
 
-// Encoder helper functions for UI
 void kia_protocol_encoder_v3_v4_set_button(void* context, uint8_t button);
 void kia_protocol_encoder_v3_v4_set_counter(void* context, uint16_t counter);
 void kia_protocol_encoder_v3_v4_increment_counter(void* context);
 uint16_t kia_protocol_encoder_v3_v4_get_counter(void* context);
 uint8_t kia_protocol_encoder_v3_v4_get_button(void* context);
-
-
-
-
-
-
 
 #define TAG "KiaV3V4"
 
@@ -53,7 +42,7 @@ static const char* kia_version_names[] = {"Kia V4", "Kia V3"};
 #define KIA_V3_V4_END_MARKER_US   800U
 #define KIA_V3_V4_DEFAULT_REPEAT  KIA_V3_V4_CRC_SWEEP_COUNT
 
-#define KIA_V3_V4_DATA_OFFSET   ((KIA_V3_V4_PREAMBLE_PAIRS * 2U) + 2U) // 26
+#define KIA_V3_V4_DATA_OFFSET   ((KIA_V3_V4_PREAMBLE_PAIRS * 2U) + 2U)
 #define KIA_V3_V4_CRC_OFFSET    (KIA_V3_V4_DATA_OFFSET + (KIA_V3_V4_BIT_COUNT * 2U))
 #define KIA_V3_V4_END_OFFSET    (KIA_V3_V4_CRC_OFFSET + (KIA_V3_V4_CRC_BIT_COUNT * 2U))
 #define KIA_V3_V4_BURST_ENTRIES (KIA_V3_V4_END_OFFSET + 2U)
@@ -241,9 +230,6 @@ const RfStreamCodec kia_protocol_v3_v4 = {
 #endif
 };
 
-// ============================================================================
-// ENCODER IMPLEMENTATION
-// ============================================================================
 #if RF_STREAM_WITH_ENCODER
 
 void* kia_protocol_encoder_v3_v4_alloc(RfStreamEnvironment* environment) {
@@ -418,7 +404,6 @@ RfStreamProtocolStatus
 
     instance->encoder.is_running = false;
     instance->encoder.front = 0;
-    //instance->encoder.repeat = 40;
 
     RfStreamProtocolStatus ret = RfStreamProtocolStatusError;
 
@@ -432,7 +417,6 @@ RfStreamProtocolStatus
             break;
         }
 
-        // Accept "Kia V3/V4", "Kia V3", or "Kia V4"
         const char* proto_str = rf_text_get_cstr(temp_str);
         if(!rf_text_equal(temp_str, instance->base.protocol->name) &&
            strcmp(proto_str, "Kia V3") != 0 && strcmp(proto_str, "Kia V4") != 0) {
@@ -441,7 +425,6 @@ RfStreamProtocolStatus
             break;
         }
 
-        // Set version based on protocol name if specific
         bool version_from_protocol_name = false;
 
         if(strcmp(proto_str, "Kia V3") == 0) {
@@ -476,7 +459,6 @@ RfStreamProtocolStatus
         instance->generic.btn = instance->btn;
         instance->generic.cnt = instance->cnt;
 
-        // Read version - ONLY use file version if protocol name didn't specify one
         rf_record_rewind(flipper_format);
         uint32_t version_temp;
         if(rf_record_read_uint32(flipper_format, "KIAVersion", &version_temp, 1)) {
@@ -626,10 +608,6 @@ uint8_t kia_protocol_encoder_v3_v4_get_button(void* context) {
 
 #endif
 
-// ============================================================================
-// DECODER IMPLEMENTATION
-// ============================================================================
-
 void* kia_protocol_decoder_v3_v4_alloc(RfStreamEnvironment* environment) {
     RfStreamProtocolDecoderKiaV3V4* instance = malloc(sizeof(RfStreamProtocolDecoderKiaV3V4));
 
@@ -750,37 +728,32 @@ RfStreamProtocolStatus kia_protocol_decoder_v3_v4_serialize(
     RfStreamProtocolStatus ret = RfStreamProtocolStatusError;
 
     do {
-        // Write frequency
+
         if(!rf_record_write_uint32(flipper_format, FF_FREQUENCY, &preset->frequency, 1)) {
             break;
         }
 
-        // Write preset
         if(!rf_record_write_string_cstr(
                flipper_format, FF_PRESET, rf_text_get_cstr(preset->name))) {
             break;
         }
 
-        // Write version-specific protocol name instead of generic "Kia V3/V4"
         const char* version_name = (instance->version == 0) ? "Kia V4" : "Kia V3";
         if(!rf_record_write_string_cstr(flipper_format, FF_PROTOCOL, version_name)) {
             break;
         }
 
-        // Write bit count
         uint32_t bits = instance->generic.data_count_bit;
         if(!rf_record_write_uint32(flipper_format, FF_BIT, &bits, 1)) {
             break;
         }
 
-        // Write key
         char key_str[20];
         snprintf(key_str, sizeof(key_str), "%016llX", (unsigned long long)instance->generic.data);
         if(!rf_record_write_string_cstr(flipper_format, FF_KEY, key_str)) {
             break;
         }
 
-        // Write all fields needed by encoder
         if(rf_stream_serialize_fields(
                flipper_format,
                RF_FIELD_SERIAL | RF_FIELD_BTN | RF_FIELD_CNT,
@@ -791,7 +764,6 @@ RfStreamProtocolStatus kia_protocol_decoder_v3_v4_serialize(
             break;
         }
 
-        // Write protocol-specific fields
         if(!rf_record_write_uint32(flipper_format, "Encrypted", &instance->encrypted, 1)) {
             break;
         }

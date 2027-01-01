@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -11,7 +9,6 @@ typedef struct RfStreamProtocolEncoderPSA RfStreamProtocolEncoderPSA;
 
 extern const RfStreamCodec psa_protocol;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_psa_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_psa_free(void* context);
 void rf_stream_protocol_decoder_psa_reset(void* context);
@@ -25,16 +22,12 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_psa_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_psa_get_string(void* context, RfText* output);
 
-// Encoder functions (not implemented yet)
 void* rf_stream_protocol_encoder_psa_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_encoder_psa_free(void* context);
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_psa_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_encoder_psa_stop(void* context);
 LevelDuration rf_stream_protocol_encoder_psa_yield(void* context);
-
-
-
 
 #define TAG "PSAProtocol"
 

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #if !defined(LITE_VERSION)
 #include "rf_stream.h"
 #include "rf_decode_limits.h"
@@ -19,13 +18,13 @@ void encoded(void *context, const int32_t *pulses, size_t count, const char *upd
     result.pulses.assign(pulses, pulses + count);
     result.updated = updated;
 }
-} // namespace
+}
 
 const char *rf_stream_read_frames(
     const RfStreamCodec *codec, const char *record, const std::vector<int> &pulses,
     std::vector<RfStreamResult> &frames
 ) {
-    // Merge consecutive equal levels exactly as the original pulse parser did.
+
     std::vector<int32_t> normalized;
     uint64_t duration = 0;
     if (pulses.size() > RF_DECODE_MAX_PULSES) return "RAW capture exceeds pulse limit";

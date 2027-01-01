@@ -1,4 +1,3 @@
-
 #include "KeyboardLayout.h"
 
 extern const uint8_t KeyboardLayout_tr_TR[128] PROGMEM = {

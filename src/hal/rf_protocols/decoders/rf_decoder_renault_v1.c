@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -52,9 +50,6 @@ void* rf_stream_protocol_encoder_renault_v1_alloc(RfStreamEnvironment* environme
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_renault_v1_deserialize(void* context, RfRecord* flipper_format);
 #endif
-
-
-
 
 #include <stdlib.h>
 #include <string.h>

@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Part of Bruce (AGPL-3.0-or-later). Extended protocol registry for
-// callback-based decoders that do not fit the classic factor-based OOK model
-// (e.g. Manchester, rolling code, pulse-train, FSK). Protocol timing
-// definitions are DERIVED FROM the Flipper Zero firmware (GPL-3.0-or-later).
-// See THIRD_PARTY.md for full attribution.
 #include "rf_registry_ext.h"
 #include "decoders/rf_decoder_faac_slh.h"
 #include "decoders/rf_decoder_power_smart.h"
@@ -13,7 +6,7 @@
 #include "decoders/rf_decoder_smc5326.h"
 #include "decoders/rf_decoder_honeywell_wdb.h"
 #include "decoders/rf_decoder_linear_delta3.h"
-// Phase 3 — Rolling code decoders
+
 #include "decoders/rf_decoder_secplus_v1.h"
 #include "decoders/rf_decoder_secplus_v2.h"
 #include "decoders/rf_decoder_somfy_telis.h"
@@ -25,18 +18,18 @@
 #include "decoders/rf_decoder_ido.h"
 #include "decoders/rf_decoder_nero_radio.h"
 #include "decoders/rf_decoder_nero_sketch.h"
-// Phase 2 — Additional simple OOK decoders
+
 #include "decoders/rf_decoder_bett.h"
 #include "decoders/rf_decoder_feron.h"
 #include "decoders/rf_decoder_roger.h"
 #include "decoders/rf_decoder_elplast.h"
-// Phase 4 — TPMS decoders
+
 #include "decoders/rf_decoder_schrader_tpms.h"
 #include "decoders/rf_decoder_ford_tpms.h"
 #include "decoders/rf_decoder_renault_tpms.h"
 #include "decoders/rf_decoder_citroen_tpms.h"
 #include "decoders/rf_decoder_toyota_tpms.h"
-// Phase 5 — Flipper ported OOK decoders
+
 #include "decoders/rf_decoder_doitrand.h"
 #include "decoders/rf_decoder_magellan.h"
 #include "decoders/rf_decoder_dooya.h"
@@ -58,7 +51,7 @@
 
 static const RfProtocolDef rf_ext_protocols[] = {
 #if !defined(LITE_VERSION)
-    // Specific vehicle framing is tested before broad generic matches.
+
     rf_stream_definition<&chrysler_protocol_v0>("Chrysler V0"),
     rf_stream_definition<&fiat_protocol_v0>("Fiat V0"),
     rf_stream_definition<&fiat_v1_protocol>("Fiat V1"),
@@ -87,7 +80,6 @@ static const RfProtocolDef rf_ext_protocols[] = {
     rf_stream_definition<&vag_protocol>("VAG"),
 #endif
 
-    // name                   te    sync    zero     one     bits  inv  flags                decode                           encode
     {"FAAC_SLH",              255,  {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_faac_slh,           rf_encode_faac_slh},
     {"PowerSmart",            225,  {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
@@ -102,7 +94,7 @@ static const RfProtocolDef rf_ext_protocols[] = {
      rf_decode_honeywell_wdb,      rf_encode_honeywell_wdb},
     {"Linear_Delta3",         500,  {0, 0}, {0, 0},  {0, 0}, 8,    false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_linear_delta3,      rf_encode_linear_delta3},
-    // Phase 3 — Rolling code decoders
+
     {"SecPlus_v1",            500,  {0, 0}, {0, 0},  {0, 0}, 42,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_secplus_v1,         rf_encode_secplus_v1},
     {"SecPlus_v2",            250,  {0, 0}, {0, 0},  {0, 0}, 62,   false, DECODE | RF_PF_FIXED_LEN,
@@ -126,7 +118,7 @@ static const RfProtocolDef rf_ext_protocols[] = {
     {"Nero_Sketch",           330,  {0, 0}, {0, 0},  {0, 0}, 40,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_nero_sketch,        rf_encode_nero_sketch},
 #if 0
-    // Phase 2 — Additional simple OOK decoders
+
     {"Bett",                  340,  {0, 0}, {0, 0},  {0, 0}, 18,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_bett,               rf_encode_bett},
     {"Feron",                 350,  {0, 0}, {0, 0},  {0, 0}, 32,   false, DECODE | RF_PF_FIXED_LEN,
@@ -135,7 +127,7 @@ static const RfProtocolDef rf_ext_protocols[] = {
      rf_decode_roger,              rf_encode_roger},
     {"Elplast",               230,  {0, 0}, {0, 0},  {0, 0}, 18,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_elplast,            rf_encode_elplast},
-    // Phase 4 — TPMS decoders
+
     {"Schrader_TPMS",         120,  {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_schrader_tpms,      nullptr},
     {"Ford_TPMS",             52,   {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
@@ -146,7 +138,7 @@ static const RfProtocolDef rf_ext_protocols[] = {
      rf_decode_citroen_tpms,       nullptr},
     {"Toyota_TPMS",           48,   {0, 0}, {0, 0},  {0, 0}, 72,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_toyota_tpms,        nullptr},
-    // Phase 5 — Flipper ported OOK decoders
+
     {"Doitrand",              400,  {0, 0}, {0, 0},  {0, 0}, 37,   false, DECODE | RF_PF_FIXED_LEN,
      rf_decode_doitrand,           rf_encode_doitrand},
     {"Magellan",              200,  {0, 0}, {0, 0},  {0, 0}, 32,   false, DECODE | RF_PF_FIXED_LEN,

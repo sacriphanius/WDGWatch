@@ -1,5 +1,5 @@
 #include "manchester_helpers.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later
+
 #include "rf_decoder_somfy_telis.h"
 #include "../rf_config.h"
 
@@ -20,8 +20,6 @@ static uint8_t somfy_crc(uint64_t data) {
     }
     return crc & 0xf;
 }
-
-
 
 bool rf_decode_somfy_telis(const std::vector<int>& durations, RfCodes& out) {
     if (durations.size() < 4) return false;
@@ -146,6 +144,6 @@ bool rf_decode_somfy_telis(const std::vector<int>& durations, RfCodes& out) {
 
 bool rf_encode_somfy_telis(const RfCodes& in, std::vector<int>& out) {
     (void)in; (void)out;
-    // Somfy Telis encoder requires rolling code increment; use saved .sub file
+
     return false;
 }

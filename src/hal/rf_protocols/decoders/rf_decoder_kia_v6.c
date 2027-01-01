@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -13,7 +11,6 @@ extern const RfStreamProtocolDecoder kia_protocol_v6_decoder;
 extern const RfStreamProtocolEncoder kia_protocol_v6_encoder;
 extern const RfStreamCodec kia_protocol_v6;
 
-// Decoder functions
 void* kia_protocol_decoder_v6_alloc(RfStreamEnvironment* environment);
 void kia_protocol_decoder_v6_free(void* context);
 void kia_protocol_decoder_v6_reset(void* context);
@@ -32,11 +29,6 @@ void* kia_protocol_encoder_v6_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     kia_protocol_encoder_v6_deserialize(void* context, RfRecord* flipper_format);
 #endif
-
-
-
-
-
 
 #include <string.h>
 
@@ -377,8 +369,8 @@ static void get_kia_v6_aes_key(uint8_t* aes_key) {
     uint32_t keystore_a_hi = (keystore_a >> 32) & 0xFFFFFFFF;
     uint32_t keystore_a_lo = keystore_a & 0xFFFFFFFF;
 
-    uint32_t uVar15_a = keystore_a_lo ^ KIA_V6_XOR_MASK_LOW; // low part
-    uint32_t uVar5_a = KIA_V6_XOR_MASK_HIGH ^ keystore_a_hi; // high part
+    uint32_t uVar15_a = keystore_a_lo ^ KIA_V6_XOR_MASK_LOW;
+    uint32_t uVar5_a = KIA_V6_XOR_MASK_HIGH ^ keystore_a_hi;
 
     uint64_t val64_a = ((uint64_t)uVar5_a << 32) | uVar15_a;
     for(int i = 0; i < 8; i++) {
@@ -482,7 +474,6 @@ static bool kia_v6_decrypt(RfStreamProtocolDecoderKiaV6* instance) {
     uint8_t calculated_crc = kia_v6_crc8(decrypted, 15);
     uint8_t stored_crc = decrypted[15];
 
-    // Serial: bytes 4-6 as 24-bit big-endian
     instance->generic.serial = ((uint32_t)decrypted[4] << 16) | ((uint32_t)decrypted[5] << 8) |
                                decrypted[6];
 
@@ -528,7 +519,7 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
     uint32_t step_value;
 
     switch(instance->decoder.parser_step) {
-    case KiaV6DecoderStepReset: // case 0
+    case KiaV6DecoderStepReset:
         if(level == 0) {
             return;
         }
@@ -545,7 +536,7 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
         }
         return;
 
-    case KiaV6DecoderStepWaitFirstHigh: // case 1
+    case KiaV6DecoderStepWaitFirstHigh:
         if(level != 0) {
             return;
         }
@@ -555,7 +546,7 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
         uint32_t diff = (diff_long < diff_short) ? diff_long : diff_short;
 
         if(diff_long < kia_protocol_v6_const.te_delta && diff_long < diff_short) {
-            if(instance->header_count >= 0x259) { // 601 decimal
+            if(instance->header_count >= 0x259) {
                 instance->header_count = 0;
                 instance->decoder.te_last = duration;
                 instance->decoder.parser_step = KiaV6DecoderStepWaitLongHigh;
@@ -578,7 +569,7 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
             goto LAB_reset;
         }
 
-    case KiaV6DecoderStepWaitLongHigh: // case 2
+    case KiaV6DecoderStepWaitLongHigh:
         if(level == 0) {
             step_value = KiaV6DecoderStepReset;
             goto LAB_reset;
@@ -613,7 +604,7 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
         instance->decoder.parser_step = KiaV6DecoderStepData;
         return;
 
-    case KiaV6DecoderStepData: // case 3
+    case KiaV6DecoderStepData:
         if(DURATION_DIFF(duration, kia_protocol_v6_const.te_short) <
            kia_protocol_v6_const.te_delta) {
             event = (level & 0x7F) << 1;
@@ -1019,6 +1010,6 @@ RfStreamProtocolStatus
     return RfStreamProtocolStatusOk;
 }
 
-#endif // RF_STREAM_WITH_ENCODER
+#endif
 
 #endif

@@ -33,7 +33,6 @@
 #define SDCARD_CS 13
 #endif
 
-// --- PMU State ---
 static bool has_bq27220 = false;
 static bool has_bq25896 = false;
 static uint8_t pmu_pct = 100;
@@ -43,18 +42,15 @@ static bool pmu_vbus = false;
 static float pmu_temp_c = 28.0f;
 static uint32_t pmu_last_ms = 0;
 
-// --- RGB State ---
 static bool rgb_ready = false;
 static bool rgb_flashlight_active = false;
 static bool rgb_flash_active = false;
 static uint32_t rgb_flash_until_ms = 0;
 
-// --- Audio State ---
 static I2SClass tembed_i2s;
 static bool audio_ready = false;
 static uint32_t current_audio_rate = 0;
 
-// --- SD State ---
 static bool sd_mounted = false;
 static uint32_t sd_mb = 0;
 
@@ -208,7 +204,6 @@ float tembed_pmu_temperature(void) {
     return pmu_temp_c;
 }
 
-// --- WS2812B 8-LED Ring (RMT TX @ 10MHz: 1 tick = 100ns) ---
 void tembed_rgb_init(void) {
     rgb_ready = rmtInit(RGB_LED_PIN, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
     if (rgb_ready) {
@@ -268,7 +263,6 @@ void tembed_rgb_set_flashlight(bool on) {
     }
 }
 
-// --- I2S Speaker (MAX98357A) ---
 static void tembed_audio_init(void) {
     tembed_i2s.setPins(I2S_BCLK_PIN, I2S_LRCLK_PIN, I2S_DIN_PIN);
     audio_ready = tembed_i2s.begin(I2S_MODE_STD, 44100, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
@@ -344,12 +338,10 @@ void tembed_audio_beep(uint16_t freq_hz, uint16_t duration_ms, uint8_t gain_pct)
         pos += n;
     }
 
-    // Trailing silence to eliminate pop
     memset(buf, 0, sizeof(buf));
     tembed_i2s.write((const uint8_t *)buf, 64 * 4);
 }
 
-// --- microSD Card ---
 static void tembed_sd_init(void) {
     instance.lockSPI(portMAX_DELAY);
     sd_mounted = SD.begin(SDCARD_CS, tft.getSPIinstance(), 10000000);
@@ -395,6 +387,6 @@ void tembed_periph_loop(void) {
     }
 }
 
-} // extern "C"
+}
 
-#endif // ARDUINO_T_EMBED_CC1101
+#endif

@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Port of Flipper Zero SMC5326/AX5326 protocol decoder (GPL-3.0-or-later),
-// lib/subghz/protocols/smc5326.c — PWM 25-bit rolling/static code with
-// auto-calibrated TE and DIP-switch encoding (2 bits per switch: +/o/-).
 #include "rf_decoder_smc5326.h"
 #include "../rf_config.h"
 

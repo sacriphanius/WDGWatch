@@ -1,5 +1,5 @@
 #include "manchester_helpers.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later
+
 #include "rf_decoder_came_twee.h"
 #include "../rf_config.h"
 
@@ -26,8 +26,6 @@ static uint16_t reverse_key_16(uint16_t data) {
     }
     return rev;
 }
-
-
 
 bool rf_decode_came_twee(const std::vector<int>& durations, RfCodes& out) {
     if (durations.size() < 4) return false;
@@ -134,7 +132,6 @@ bool rf_encode_came_twee(const RfCodes& in, std::vector<int>& out) {
         ManchesterHalfState enc_state;
         manchester_half_reset(enc_state);
 
-        // Manchester encode
         uint8_t man_bits[200];
         int man_idx = 0;
         bool mid_bit = false;
@@ -160,7 +157,7 @@ bool rf_encode_came_twee(const RfCodes& in, std::vector<int>& out) {
             } else {
                 out.push_back(CT_TE_SHORT);
             }
-            // Add low duration
+
             if (i + 1 < man_idx) {
                 out.push_back(-CT_TE_SHORT);
             } else {

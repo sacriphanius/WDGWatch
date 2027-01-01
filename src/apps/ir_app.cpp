@@ -30,12 +30,10 @@ static lv_obj_t *btn_main_saved = nullptr;
 static lv_obj_t *btn_main_learn = nullptr;
 static lv_obj_t *btn_main_jam = nullptr;
 
-// Active timers
 static lv_timer_t *univ_timer = nullptr;
 static lv_timer_t *rx_timer = nullptr;
 static lv_timer_t *jam_ui_timer = nullptr;
 
-// Universal sweep state
 static TembedIrCategory active_cat = IR_CAT_TV;
 static char active_btn_name[24] = "";
 static bool univ_using_sd = false;
@@ -50,7 +48,6 @@ static int univ_builtin_total = 0;
 static const TembedIrBuiltinCode *univ_builtin_arr = nullptr;
 static lv_obj_t *univ_stat_lbl = nullptr;
 
-// Saved remotes state
 struct SavedIrBtn {
     char name[20];
     bool is_raw;
@@ -68,13 +65,11 @@ static SavedIrBtn *saved_btns = nullptr;
 static int saved_btn_count = 0;
 static lv_obj_t *saved_stat_lbl = nullptr;
 
-// Learn RX state
 static TembedIrCapture last_cap;
 static bool has_cap = false;
 static lv_obj_t *learn_stat_lbl = nullptr;
 static lv_obj_t *learn_btn_listen_lbl = nullptr;
 
-// Jammer state
 static TembedIrJamMode selected_jam_mode = IR_JAM_38K_FLOOD;
 static uint32_t jam_start_ms = 0;
 static lv_obj_t *jam_stat_lbl = nullptr;
@@ -240,9 +235,6 @@ static lv_obj_t *make_telemetry_box(lv_obj_t *parent, int x, int y, int w, int h
     return lbl;
 }
 
-// =========================================================================
-// 1. UNIVERSAL REMOTES
-// =========================================================================
 static void open_universal_picker(void);
 
 static bool parse_next_ir_signal(const char *target_btn, bool *is_raw_out,
@@ -535,9 +527,6 @@ static void open_universal_picker(void) {
     if (first) tembed_focus_obj(first);
 }
 
-// =========================================================================
-// 2. SAVED REMOTES (.ir)
-// =========================================================================
 static void open_saved_list(void);
 
 static void load_saved_buttons(const char *path) {
@@ -761,9 +750,6 @@ static void open_saved_list(void) {
     if (first) tembed_focus_obj(first);
 }
 
-// =========================================================================
-// 3. LEARN RX
-// =========================================================================
 static void learn_rx_tick(lv_timer_t *t) {
     (void)t;
     TembedIrCapture cap;
@@ -864,9 +850,6 @@ static void open_learn_rx(void) {
     tembed_focus_obj(btn_listen);
 }
 
-// =========================================================================
-// 4. IR JAMMER
-// =========================================================================
 static void update_jam_ui(void) {
     bool active = tembed_ir_jammer_is_active();
     if (jam_mode_lbl) {
@@ -968,9 +951,6 @@ static void open_ir_jammer(void) {
     tembed_focus_obj(jam_toggle_btn);
 }
 
-// =========================================================================
-// MAIN IR APP ENTRY
-// =========================================================================
 void ir_app_create(lv_obj_t *parent) {
     tembed_ir_init();
 
@@ -1029,4 +1009,4 @@ void ir_app_destroy(void) {
 void ir_app_create(lv_obj_t *parent) { (void)parent; }
 void ir_app_destroy(void) {}
 
-#endif // ARDUINO_T_EMBED_CC1101
+#endif

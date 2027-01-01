@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #include "rf_keeloq_core.h"
 uint32_t keeloq_encrypt(const uint32_t data, const uint64_t key) {
     uint32_t x = data, r;
@@ -35,8 +33,6 @@ uint64_t keeloq_normal_learning(uint32_t data, const uint64_t key) {
 
     return ((uint64_t)k2 << 32) | k1;
 }
-
-// --- Manufacturer-specific learning schemes (ported from keeloq_common) ------
 
 uint64_t keeloq_secure_learning(uint32_t data, uint32_t seed, const uint64_t key) {
     data &= 0x0FFFFFFF;
@@ -109,8 +105,7 @@ uint64_t keeloq_derive_man(uint32_t type, uint32_t fix, uint32_t seed, uint64_t 
         case KEELOQ_AERF_LEARNING: return keeloq_learning_aerf(fix, key);
         case KEELOQ_ERREKA_LEARNING: return keeloq_learning_erreka(fix, seed, key);
         case KEELOQ_PUJOL_LEARNING: return keeloq_learning_pujol(fix, key);
-        // SIMPLE, SIMPLE_JCM, UNKNOWN and any unhandled type encrypt with the
-        // manufacturer key directly.
+
         default: return key;
     }
 }

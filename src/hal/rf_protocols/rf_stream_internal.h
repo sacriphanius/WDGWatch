@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #pragma once
 #include "decoders/manchester_helpers.h"
 #ifdef __cplusplus
@@ -54,7 +52,7 @@ void rf_text_printf(RfText *s, const char *fmt, ...);
 void rf_text_cat_printf(RfText *s, const char *fmt, ...);
 int rf_text_cmp_str(const RfText *s, const char *v);
 bool rf_text_equal(const RfText *s, const char *v);
-/* Flipper allocations are zero initialized. Keep this behavior in the port. */
+
 #ifndef __cplusplus
 #define malloc(n) rf_stream_malloc(n)
 #endif
@@ -173,14 +171,11 @@ typedef struct RfStreamEnvironment {
     RfStreamKeystore *keystore;
 } RfStreamEnvironment;
 RfStreamKeystore *rf_stream_environment_get_keystore(RfStreamEnvironment *e);
-// The single built-in keystore backing the default decode/encode environment.
-// Filled on demand from the KeeLoq /mfcodes reader by keeloq_engine_keystore_load()
-// (rf_keeloq.cpp) while ProtoPirate is open.
+
 RfStreamKeystore *rf_stream_default_keystore(void);
 
 typedef struct RfStreamEnvironment RfStreamEnvironment;
 
-// Radio Preset
 typedef struct {
     RfText *name;
     uint32_t frequency;
@@ -190,44 +185,40 @@ typedef struct {
 
 typedef enum {
     RfStreamProtocolStatusOk = 0,
-    // Errors
-    RfStreamProtocolStatusError = (-1), ///< General unclassified error
-    // Serialize/De-serialize
-    RfStreamProtocolStatusErrorParserHeader = (-2),       ///< Missing or invalid file header
-    RfStreamProtocolStatusErrorParserFrequency = (-3),    ///< Missing `Frequency`
-    RfStreamProtocolStatusErrorParserPreset = (-4),       ///< Missing `Preset`
-    RfStreamProtocolStatusErrorParserCustomPreset = (-5), ///< Missing `Custom_preset_module`
-    RfStreamProtocolStatusErrorParserProtocolName = (-6), ///< Missing `Protocol` name
-    RfStreamProtocolStatusErrorParserBitCount = (-7),     ///< Missing `Bit`
-    RfStreamProtocolStatusErrorParserKey = (-8),          ///< Missing `Key`
-    RfStreamProtocolStatusErrorParserTe = (-9),           ///< Missing `Te`
-    RfStreamProtocolStatusErrorParserOthers = (-10),      ///< Missing some other mandatory keys
-    // Invalid data
-    RfStreamProtocolStatusErrorValueBitCount = (-11), ///< Invalid bit count value
-    // Encoder issue
-    RfStreamProtocolStatusErrorEncoderGetUpload = (-12), ///< Payload encoder failure
-    // Special Values
-    RfStreamProtocolStatusErrorProtocolNotFound = (-13), ///< Protocol not found
-    RfStreamProtocolStatusReserved = 0x7FFFFFFF,         ///< Prevents enum down-size compiler optimization.
+
+    RfStreamProtocolStatusError = (-1),
+
+    RfStreamProtocolStatusErrorParserHeader = (-2),
+    RfStreamProtocolStatusErrorParserFrequency = (-3),
+    RfStreamProtocolStatusErrorParserPreset = (-4),
+    RfStreamProtocolStatusErrorParserCustomPreset = (-5),
+    RfStreamProtocolStatusErrorParserProtocolName = (-6),
+    RfStreamProtocolStatusErrorParserBitCount = (-7),
+    RfStreamProtocolStatusErrorParserKey = (-8),
+    RfStreamProtocolStatusErrorParserTe = (-9),
+    RfStreamProtocolStatusErrorParserOthers = (-10),
+
+    RfStreamProtocolStatusErrorValueBitCount = (-11),
+
+    RfStreamProtocolStatusErrorEncoderGetUpload = (-12),
+
+    RfStreamProtocolStatusErrorProtocolNotFound = (-13),
+    RfStreamProtocolStatusReserved = 0x7FFFFFFF,
 } RfStreamProtocolStatus;
 
-// Allocator and Deallocator
 typedef void *(*RfStreamAlloc)(RfStreamEnvironment *environment);
 typedef void (*RfStreamFree)(void *context);
 
-// Serialize and Deserialize
 typedef RfStreamProtocolStatus (*RfStreamSerialize)(
     void *context, RfRecord *flipper_format, RfStreamRadioPreset *preset
 );
 typedef RfStreamProtocolStatus (*RfStreamDeserialize)(void *context, RfRecord *flipper_format);
 
-// Decoder specific
 typedef void (*RfStreamDecoderFeed)(void *decoder, bool level, uint32_t duration);
 typedef void (*RfStreamDecoderReset)(void *decoder);
 typedef uint8_t (*RfStreamGetHashData)(void *decoder);
 typedef void (*RfStreamGetString)(void *decoder, RfText *output);
 
-// Encoder specific
 typedef void (*RfStreamEncoderStop)(void *encoder);
 typedef LevelDuration (*RfStreamEncoderYield)(void *context);
 
@@ -371,10 +362,9 @@ typedef void (*RfStreamProtocolDecoderBaseSerialize)(
 );
 
 struct RfStreamProtocolDecoderBase {
-    // Decoder general section
+
     const RfStreamCodec *protocol;
 
-    // Callback section
     RfStreamProtocolDecoderBaseRxCallback callback;
     void *context;
 };
@@ -395,20 +385,17 @@ RfStreamProtocolStatus rf_stream_protocol_decoder_base_deserialize(
 
 uint8_t rf_stream_protocol_decoder_base_get_hash_data(RfStreamProtocolDecoderBase *decoder_base);
 
-// Encoder Base
 typedef struct RfStreamProtocolEncoderBase RfStreamProtocolEncoderBase;
 
 struct RfStreamProtocolEncoderBase {
-    // Decoder general section
+
     const RfStreamCodec *protocol;
 
-    // Callback section
 };
 
 #define RF_STREAM_WITH_ENCODER 1
 #define RF_STREAM_WITH_DECODER 1
 
-// On-disk field names shared by the stateful vehicle codecs.
 #define FF_BIT "Bit"
 #define FF_KEY "Key"
 #define FF_SERIAL "Serial"

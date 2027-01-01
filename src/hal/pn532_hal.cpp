@@ -52,25 +52,25 @@ static bool pn532_wait_ready(uint16_t timeout_ms) {
 }
 
 static bool pn532_write_cmd(const uint8_t *cmd, uint8_t len) {
-    uint8_t frame_len = len + 1; // TFI + cmd
+    uint8_t frame_len = len + 1;
     uint8_t lcs = (uint8_t)(~frame_len + 1);
     uint8_t sum = 0xD4;
 
     instance.lockI2C(portMAX_DELAY);
     Wire.beginTransmission((uint8_t)PN532_I2C_ADDR);
-    Wire.write((uint8_t)0x00); // Preamble
-    Wire.write((uint8_t)0x00); // Start code 1
-    Wire.write((uint8_t)0xFF); // Start code 2
+    Wire.write((uint8_t)0x00);
+    Wire.write((uint8_t)0x00);
+    Wire.write((uint8_t)0xFF);
     Wire.write(frame_len);
     Wire.write(lcs);
-    Wire.write((uint8_t)0xD4); // TFI Host -> PN532
+    Wire.write((uint8_t)0xD4);
     for (uint8_t i = 0; i < len; i++) {
         Wire.write(cmd[i]);
         sum = (uint8_t)(sum + cmd[i]);
     }
     uint8_t dcs = (uint8_t)(~sum + 1);
     Wire.write(dcs);
-    Wire.write((uint8_t)0x00); // Postamble
+    Wire.write((uint8_t)0x00);
     uint8_t err = Wire.endTransmission();
     instance.unlockI2C();
     return (err == 0);
@@ -111,7 +111,6 @@ static bool pn532_read_resp(uint8_t *out, uint8_t max_len, uint8_t *out_len, uin
     instance.unlockI2C();
     if (got < 8) return false;
 
-    // Check RDY byte and preamble
     uint8_t idx = 0;
     if (raw[0] != 0x01) return false;
     idx = 1;
@@ -119,7 +118,7 @@ static bool pn532_read_resp(uint8_t *out, uint8_t max_len, uint8_t *out_len, uin
         idx++;
     }
     if (idx + 5 >= got) return false;
-    idx += 2; // skip 0x00 0xFF
+    idx += 2;
 
     uint8_t len = raw[idx++];
     uint8_t lcs = raw[idx++];
@@ -162,7 +161,6 @@ bool pn532_init(void) {
     uint8_t resp[32];
     uint8_t rlen = 0;
 
-    // GetFirmwareVersion (0x02)
     uint8_t cmd_fw[] = {0x02};
     bool ok = false;
     for (int attempt = 0; attempt < 3 && !ok; attempt++) {
@@ -184,11 +182,9 @@ bool pn532_init(void) {
     uint8_t support = resp[4];
     pn532_fw_ver = ((uint32_t)ic << 24) | ((uint32_t)ver << 16) | ((uint32_t)rev << 8) | support;
 
-    // SAMConfiguration (normal mode, timeout 1s, use IRQ)
     uint8_t cmd_sam[] = {0x14, 0x01, 0x14, 0x01};
     pn532_cmd_exchange(cmd_sam, sizeof(cmd_sam), resp, sizeof(resp), &rlen, 200);
 
-    // RFConfiguration MaxRetries (keep polling fast and non-blocking)
     uint8_t cmd_retries[] = {0x32, 0x05, 0xFF, 0x01, 0x01};
     pn532_cmd_exchange(cmd_retries, sizeof(cmd_retries), resp, sizeof(resp), &rlen, 200);
 
@@ -217,15 +213,14 @@ bool pn532_poll_iso14443a(PN532TagInfo *out, uint16_t timeout_ms) {
     if (!pn532_ready || !out) return false;
     memset(out, 0, sizeof(PN532TagInfo));
 
-    uint8_t cmd[] = {0x4A, 0x01, 0x00}; // InListPassiveTarget: 1 card, 106 kbps Type A
+    uint8_t cmd[] = {0x4A, 0x01, 0x00};
     uint8_t resp[40];
     uint8_t rlen = 0;
     if (!pn532_cmd_exchange(cmd, sizeof(cmd), resp, sizeof(resp), &rlen, timeout_ms)) {
         return false;
     }
-    if (rlen < 7 || resp[1] == 0) return false; // NbTg == 0
+    if (rlen < 7 || resp[1] == 0) return false;
 
-    // resp[0]=0x4B, resp[1]=NbTg, resp[2]=Tg, resp[3..4]=SENS_RES(ATQA), resp[5]=SEL_RES(SAK), resp[6]=NFCIDLen, resp[7..]=UID
     out->atqa[0] = resp[3];
     out->atqa[1] = resp[4];
     out->sak = resp[5];
@@ -247,7 +242,7 @@ bool pn532_read_ndef_text(char *out_text, size_t max_len) {
     uint8_t rlen = 0;
 
     for (uint8_t page = 4; page <= 39 && (pos + 4) <= sizeof(user_data); page++) {
-        uint8_t cmd[] = {0x40, 0x01, 0x30, page}; // InDataExchange READ 4 pages (16 bytes)
+        uint8_t cmd[] = {0x40, 0x01, 0x30, page};
         if (!pn532_cmd_exchange(cmd, sizeof(cmd), resp, sizeof(resp), &rlen, 100)) {
             break;
         }
@@ -336,9 +331,9 @@ bool pn532_ntag_write_page(uint8_t page, const uint8_t data[4]) {
 bool pn532_mifare_auth(uint8_t block, uint8_t key_type, const uint8_t key[6], const uint8_t *uid, uint8_t uid_len) {
     if (!pn532_ready || !key || !uid || uid_len < 4) return false;
     uint8_t cmd[14];
-    cmd[0] = 0x40; // InDataExchange
-    cmd[1] = 0x01; // Tg 1
-    cmd[2] = (key_type == 0) ? 0x60 : 0x61; // Auth A / B
+    cmd[0] = 0x40;
+    cmd[1] = 0x01;
+    cmd[2] = (key_type == 0) ? 0x60 : 0x61;
     cmd[3] = block;
     memcpy(&cmd[4], key, 6);
     memcpy(&cmd[10], uid, 4);
@@ -369,8 +364,8 @@ bool pn532_apdu_transceive(const uint8_t *apdu, uint8_t apdu_len, uint8_t *resp,
     *resp_len = 0;
 
     uint8_t cmd[96];
-    cmd[0] = 0x40; // InDataExchange
-    cmd[1] = 0x01; // Tg 1
+    cmd[0] = 0x40;
+    cmd[1] = 0x01;
     memcpy(&cmd[2], apdu, apdu_len);
 
     uint8_t raw[110];
@@ -388,17 +383,17 @@ bool pn532_apdu_transceive(const uint8_t *apdu, uint8_t apdu_len, uint8_t *resp,
 bool pn532_tg_init_as_target_step(const uint8_t uid[4], uint8_t sak, const uint8_t atqa[2], uint16_t timeout_ms) {
     if (!pn532_ready || !uid || !atqa) return false;
     uint8_t cmd[] = {
-        0x8C,       // TgInitAsTarget
-        0x01,       // PassiveOnly
+        0x8C,
+        0x01,
         atqa[0], atqa[1],
         uid[0], uid[1], uid[2],
         sak,
-        0x01, 0xFE, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, // NFCID2t
-        0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, // PAD
-        0xFF, 0xFF,                                     // SystemCode
-        0xAA, 0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, // NFCID3t
-        0x00,       // Gt len
-        0x00        // Tk len
+        0x01, 0xFE, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7,
+        0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7,
+        0xFF, 0xFF,
+        0xAA, 0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+        0x00,
+        0x00
     };
     uint8_t resp[48];
     uint8_t rlen = 0;

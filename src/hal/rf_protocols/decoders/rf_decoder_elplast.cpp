@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rf_decoder_elplast.h"
 #include "../rf_config.h"
 

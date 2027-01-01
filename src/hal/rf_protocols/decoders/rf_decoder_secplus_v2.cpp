@@ -1,5 +1,5 @@
 #include "manchester_helpers.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later
+
 #include "rf_decoder_secplus_v2.h"
 #include "../rf_config.h"
 
@@ -146,9 +146,6 @@ static bool sp2_check_packet(uint64_t data, uint64_t& packet_1) {
     return false;
 }
 
-// Manchester helpers for decoding
-
-
 bool rf_decode_secplus_v2(const std::vector<int>& durations, RfCodes& out) {
     if (durations.size() < 4) return false;
 
@@ -169,8 +166,8 @@ bool rf_decode_secplus_v2(const std::vector<int>& durations, RfCodes& out) {
                 data = 0; bits = 0; packet_1 = 0;
                 manchester_half_reset(man_state);
                 bool dummy = false;
-                manchester_half_advance(man_state, true, dummy);  // prime with long high
-                manchester_half_advance(man_state, false, dummy); // then short low
+                manchester_half_advance(man_state, true, dummy);
+                manchester_half_advance(man_state, false, dummy);
                 step = ST_DATA;
             }
             break;
@@ -241,6 +238,6 @@ bool rf_decode_secplus_v2(const std::vector<int>& durations, RfCodes& out) {
 
 bool rf_encode_secplus_v2(const RfCodes& in, std::vector<int>& out) {
     (void)in; (void)out;
-    // Encoder requires two interdependent half-messages; use the saved .sub file
+
     return false;
 }

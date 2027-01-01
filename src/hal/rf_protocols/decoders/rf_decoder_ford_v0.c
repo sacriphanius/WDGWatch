@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -7,7 +5,6 @@
 
 extern const RfStreamCodec ford_protocol_v0;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_ford_v0_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_ford_v0_free(void* context);
 void rf_stream_protocol_decoder_ford_v0_reset(void* context);
@@ -20,22 +17,11 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_ford_v0_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_ford_v0_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* rf_stream_protocol_encoder_ford_v0_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_ford_v0_deserialize(void* context, RfRecord* flipper_format);
 
-
-
-
 #define TAG "FordProtocolV0"
-
-// =============================================================================
-// PROTOCOL CONSTANTS
-// =============================================================================
-
-// Uncomment to enable bit-level debug logging (WARNING: 80 log calls per signal)
-// #define FORD_V0_DEBUG_BITS
 
 static const RfStreamBlockConst rf_stream_protocol_ford_v0_const = {
     .te_short = 250,
@@ -52,21 +38,12 @@ _Static_assert(
     FORD_V0_UPLOAD_CAPACITY <= RF_SHARED_UPLOAD_CAPACITY,
     "FORD_V0_UPLOAD_CAPACITY exceeds shared upload slab");
 
-// =============================================================================
-// CRC MATRIX
-// Ford V0 uses matrix multiplication in GF(2) for CRC calculation
-// =============================================================================
-
 static const uint8_t ford_v0_crc_matrix[64] = {
     0xDA, 0xB5, 0x55, 0x6A, 0xAA, 0xAA, 0xAA, 0xD5, 0xB6, 0x6C, 0xCC, 0xD9, 0x99, 0x99, 0x99, 0xB3,
     0x71, 0xE3, 0xC3, 0xC7, 0x87, 0x87, 0x87, 0x8F, 0x0F, 0xE0, 0x3F, 0xC0, 0x7F, 0x80, 0x7F, 0x80,
     0x00, 0x1F, 0xFF, 0xC0, 0x00, 0x7F, 0xFF, 0x80, 0x00, 0x00, 0x00, 0x3F, 0xFF, 0xFF, 0xFF, 0x80,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F, 0x23, 0x12, 0x94, 0x84, 0x35, 0xF4, 0x55, 0x84,
 };
-
-// =============================================================================
-// STRUCT DEFINITIONS
-// =============================================================================
 
 typedef struct RfStreamProtocolDecoderFordV0 {
     RfStreamProtocolDecoderBase base;
@@ -109,10 +86,6 @@ typedef enum {
     FordV0DecoderStepData,
 } FordV0DecoderStep;
 
-// =============================================================================
-// FUNCTION PROTOTYPES
-// =============================================================================
-
 static void ford_v0_add_bit(RfStreamProtocolDecoderFordV0* instance, bool bit);
 static void decode_ford_v0(
     uint64_t key1,
@@ -130,10 +103,6 @@ static void encode_ford_v0(
     uint64_t* key1);
 #endif
 static bool ford_v0_process_data(RfStreamProtocolDecoderFordV0* instance);
-
-// =============================================================================
-// PROTOCOL INTERFACE DEFINITIONS
-// =============================================================================
 
 const RfStreamProtocolDecoder rf_stream_protocol_ford_v0_decoder = {
     .alloc = rf_stream_protocol_decoder_ford_v0_alloc,
@@ -178,9 +147,6 @@ const RfStreamCodec ford_protocol_v0 = {
 #endif
 };
 
-// =============================================================================
-// CHECKSUM CALCULATION
-// =============================================================================
 #if RF_STREAM_WITH_ENCODER
 static uint8_t ford_v0_calculate_checksum(uint32_t serial, uint32_t count, uint8_t button) {
     return (uint8_t)((((count >> 24) & 0xFF) + ((count >> 16) & 0xFF) + ((count >> 8) & 0xFF) +
@@ -189,9 +155,6 @@ static uint8_t ford_v0_calculate_checksum(uint32_t serial, uint32_t count, uint8
                      0xFF);
 }
 #endif
-// =============================================================================
-// CRC FUNCTIONS
-// =============================================================================
 
 static uint8_t ford_v0_calculate_crc(uint8_t* buf) {
     uint8_t crc = 0;
@@ -237,10 +200,6 @@ static bool ford_v0_verify_crc(uint64_t key1, uint16_t key2) {
 
     return ((calculated_crc & 0x7F) == (received_crc & 0x7F));
 }
-
-// =============================================================================
-// DECODE FUNCTION
-// =============================================================================
 
 static void decode_ford_v0(
     uint64_t key1,
@@ -301,9 +260,6 @@ static void decode_ford_v0(
     *count = ((buf[5] & 0x07) << 16) | (buf[6] << 8) | buf[7];
 }
 
-// =============================================================================
-// ENCODE FUNCTION
-// =============================================================================
 #if RF_STREAM_WITH_ENCODER
 static void encode_ford_v0(
     uint8_t header_byte,
@@ -381,10 +337,6 @@ static void encode_ford_v0(
         (unsigned long)(*key1 & 0xFFFFFFFF));
 }
 
-// =============================================================================
-// ENCODER IMPLEMENTATION
-// =============================================================================
-
 void* rf_stream_protocol_encoder_ford_v0_alloc(RfStreamEnvironment* environment) {
     UNUSED(environment);
     RfStreamProtocolEncoderFordV0* instance = calloc(1, sizeof(RfStreamProtocolEncoderFordV0));
@@ -444,8 +396,7 @@ static void rf_stream_protocol_encoder_ford_v0_get_upload(RfStreamProtocolEncode
 
         bool first_bit = (tx_key1 >> 62) & 1;
         if(first_bit) {
-            // Finish the implicit leading 1, then emit another 1. A single
-            // long HIGH is invalid from RfManchesterStateMid1 and loses bit 62.
+
             ADD_LEVEL(true, te_short);
             ADD_LEVEL(false, te_short);
             ADD_LEVEL(true, te_short);
@@ -528,7 +479,7 @@ RfStreamProtocolStatus
         uint32_t serial = UINT32_MAX;
         uint32_t btn = UINT32_MAX;
         uint32_t cnt = UINT32_MAX;
-        // A full-width serial (0xFFFFFFFF) is data, not a missing-field sentinel.
+
         rf_record_rewind(flipper_format);
         if(!rf_record_read_uint32(flipper_format, FF_SERIAL, &serial, 1)) break;
         rf_record_rewind(flipper_format);
@@ -544,7 +495,6 @@ RfStreamProtocolStatus
         instance->generic.btn = instance->button;
         instance->generic.cnt = instance->count;
 
-        // Calculate Checksum from counter and button.
         instance->checksum =
             ford_v0_calculate_checksum(instance->serial, instance->count, instance->button);
         RF_STREAM_LOG_I(
@@ -588,8 +538,6 @@ RfStreamProtocolStatus
             break;
         }
 
-        //Update the PSF file, since we have overwritten the COUNTER and BUTTON
-        //This makes the file's nummers wrong, and fails tests. It wasnt causing a TX bug, but manual tests failed.
         rf_record_rewind(flipper_format);
         uint32_t temp = calculated_crc;
         rf_record_insert_or_update_uint32(flipper_format, "CRC", &temp, 1);
@@ -612,9 +560,6 @@ RfStreamProtocolStatus
 }
 
 #endif
-// =============================================================================
-// DECODER IMPLEMENTATION
-// =============================================================================
 
 static void ford_v0_add_bit(RfStreamProtocolDecoderFordV0* instance, bool bit) {
 #ifdef FORD_V0_DEBUG_BITS

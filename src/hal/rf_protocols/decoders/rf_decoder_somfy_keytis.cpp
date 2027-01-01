@@ -1,5 +1,5 @@
 #include "manchester_helpers.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later
+
 #include "rf_decoder_somfy_keytis.h"
 #include "../rf_config.h"
 
@@ -20,8 +20,6 @@ static uint8_t keytis_crc(uint64_t data) {
     }
     return crc & 0xf;
 }
-
-
 
 bool rf_decode_somfy_keytis(const std::vector<int>& durations, RfCodes& out) {
     if (durations.size() < 4) return false;

@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Port of Flipper Zero Marantec protocol decoder (GPL-3.0-or-later),
-// lib/subghz/protocols/marantec.c — Manchester-encoded 49-bit garage door
-// protocol with CRC-8 (poly 0x1D).
 #include "rf_decoder_marantec.h"
 #include "manchester_helpers.h"
 #include "../rf_config.h"

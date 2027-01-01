@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -7,7 +5,6 @@
 
 extern const RfStreamCodec subaru_protocol;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_subaru_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_subaru_free(void* context);
 void rf_stream_protocol_decoder_subaru_reset(void* context);
@@ -20,13 +17,9 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_subaru_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_subaru_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* rf_stream_protocol_encoder_subaru_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_subaru_deserialize(void* context, RfRecord* flipper_format);
-
-
-
 
 #define TAG "SubaruProtocol"
 
@@ -126,10 +119,6 @@ const RfStreamCodec subaru_protocol = {
     .encoder = NULL,
 #endif
 };
-
-// ============================================================================
-// DECODER HELPER FUNCTIONS
-// ============================================================================
 
 static void subaru_rotate_left_3bytes(uint8_t* b0, uint8_t* b1, uint8_t* b2, uint8_t count) {
     for(uint8_t i = 0; i < count; i++) {
@@ -234,9 +223,6 @@ static uint8_t rf_stream_protocol_decoder_subaru_get_hash_data(void* context) {
     return hash;
 }
 
-// ============================================================================
-// ENCODER IMPLEMENTATION
-// ============================================================================
 #if RF_STREAM_WITH_ENCODER
 
 static void subaru_encode_count(uint8_t* KB, uint16_t count) {
@@ -450,9 +436,6 @@ RfStreamProtocolStatus
 }
 
 #endif
-// ============================================================================
-// DECODER IMPLEMENTATION
-// ============================================================================
 
 void* rf_stream_protocol_decoder_subaru_alloc(RfStreamEnvironment* environment) {
     UNUSED(environment);

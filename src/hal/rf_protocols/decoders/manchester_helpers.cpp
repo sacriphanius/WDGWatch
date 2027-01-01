@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Manchester decode helpers ported from Flipper Zero firmware
-// (GPL-3.0-or-later), lib/subghz/blocks/decoder.c / manchester_advance.
 #include "manchester_helpers.h"
 
 static inline unsigned int mh_diff(unsigned int a, unsigned int b) {
@@ -12,8 +8,6 @@ void manchester_reset(ManchesterState &s) {
     s.state = 0;
 }
 
-// Transition byte: low two bits = next state, bit 4 = emit, bit 5 = value.
-// One interpreter serves both phase conventions; tables preserve legacy RX.
 static bool advance_table(const uint8_t *table, uint8_t &state, unsigned event, bool *data) {
     const uint8_t transition = table[state * 5 + event];
     state = transition & 3;
@@ -64,7 +58,6 @@ bool rf_manchester_advance(RfManchesterState state, RfManchesterEvent event,
     *next_state = (RfManchesterState)current;
     return result;
 }
-
 
 void rf_manchester_encoder_reset(RfManchesterEncoderState* state) {
     if(!state) rf_stream_memory_fail();

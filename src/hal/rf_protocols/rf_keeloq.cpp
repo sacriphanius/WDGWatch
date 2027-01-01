@@ -1,17 +1,9 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Part of Bruce (AGPL-3.0-or-later). This file is DERIVED FROM and modified
-// after the Flipper Zero firmware (KeeLoq cipher + keeloq_common learning
-// schemes), Copyright (C) Flipper Devices Inc. and the flipperzero-firmware
-// contributors, licensed GPL-3.0-or-later. The encrypted built-in keystore
-// mirrors Momentum firmware's keeloq_mfcodes (GPL-3.0-or-later).
-// See THIRD_PARTY.md for full attribution.
 #include "rf_keeloq.h"
-// WDGWatch: SD/LittleFS keystore lookup without Bruce core/sd_functions.h
-#include "rf_config.h"         // RF_DEBUG, RF_DBG
+
+#include "rf_config.h"
 #include "rf_keeloq_mfcodes_data.h"
 #if !defined(LITE_VERSION)
-#include "rf_stream.h" // engine keystore primitives (add_key/clear_keys)
+#include "rf_stream.h"
 #endif
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -47,11 +39,11 @@ static void parse_keystore(const String &content, std::vector<KeeloqKey> &keys) 
         String line = (nl < 0) ? content.substring(start) : content.substring(start, nl);
         start = (nl < 0) ? len : nl + 1;
 
-        line.trim(); // also drops a trailing '\r'
+        line.trim();
         if (line.isEmpty()) continue;
 
         auto cols = split_string(line, ';');
-        if (cols.size() != 3) continue; // skip malformed lines, keep the rest
+        if (cols.size() != 3) continue;
 
         keys.push_back({cols[0], std::strtoull(cols[1].c_str(), NULL, 16), (uint8_t)cols[2].toInt()});
     }
@@ -69,7 +61,7 @@ static String keeloq_embedded_plaintext() {
     }
 
     uint8_t iv[16];
-    memcpy(iv, KEELOQ_MFCODES_IV, sizeof(iv)); // CBC mutates the IV in place
+    memcpy(iv, KEELOQ_MFCODES_IV, sizeof(iv));
     int rc = mbedtls_aes_crypt_cbc(
         &ctx, MBEDTLS_AES_DECRYPT, KEELOQ_MFCODES_ENC_LEN, iv, KEELOQ_MFCODES_ENC, out.data()
     );
@@ -104,10 +96,7 @@ FS *keeloq_mfcodes_fs() {
 
 #if !defined(LITE_VERSION)
 void keeloq_engine_keystore_load() {
-    // One pass through the existing KeeLoq reader (/mfcodes or the embedded
-    // blob), copied into the engine keystore. No second parser, no second
-    // decrypt, no duplicate key table — the ProtoPirate decoders see exactly
-    // what keeloq_identify sees.
+
     rf_stream_keystore_clear_keys();
     KeeloqKeystore keeloq{keeloq_mfcodes_fs()};
     for (const KeeloqKey &k : keeloq.get_keys())
@@ -151,29 +140,11 @@ uint32_t keeloq_build_hop(const String &mf_name, uint8_t btn, uint32_t serial, u
         return b | (dea_serial & 0xFFF) << 16 | cnt;
     }
 
-    // Default route (Unknown and the plain manufacturers): 10-bit serial.
     return b | (serial & 0x3FF) << 16 | cnt;
 }
 
 #if RF_DEBUG
-// ---------------------------------------------------------------------------
-// KeeLoq golden self-test (`subghz keeloqtest`).
-//
-// Cipher fidelity is already pinned by code-equivalence to the reference
-// (identical NLF 0x3A5C742E, 528 rounds, taps), so this validates the *routes*:
-// for every manufacturer family, build the hop, encrypt it (simple AND normal
-// learning) exactly as the TX side does, then decrypt it back through the real
-// `keeloq_check_decrypt[_centurion]` exactly as `keeloq_identify` does, and
-// confirm the button/serial/counter survive the round-trip.
-//
-// Normal learning derives the manufacturer key from `fix` (button|serial) on
-// BOTH sides — matching the reference encoder (keeloq.c). The test also probes
-// the legacy `man = normal_learning(hop)` derivation to show it does NOT survive
-// the round-trip (the bug this milestone fixes in keeloq_step).
-// ---------------------------------------------------------------------------
 
-// An arbitrary manufacturer key (value is irrelevant to a round-trip; we only
-// require encrypt/decrypt to use the same derived key).
 #define RF_KL_TESTKEY 0x5cec6701b79fd949ULL
 
 static bool kl_check(const String &mf, uint32_t dec, uint8_t btn, uint32_t serial, uint16_t cnt) {
@@ -190,19 +161,19 @@ bool rf_keeloq_selftest() {
     struct KlCase {
         const char *mf;
         uint32_t serial;
-    }; // one per distinct hop route + the user-named families
+    };
     static const KlCase cases[] = {
-        {"Unknown",    0x4D5E6}, // default 10-bit serial
-        {"Rossi",      0x4D5E6}, // 12-bit serial
-        {"Pecinin",    0x4D5E6}, // 12-bit serial
-        {"Peccinin",   0x4D5E6}, // 12-bit serial
-        {"FAAC_RC,XT", 0x4D5E6}, // 12-bit serial
-        {"Aprimatic",  0x4D5E6}, // parity-derived serial
-        {"NICE_Smilo", 0x4D5E6}, // 8-bit serial
-        {"Merlin",     0x4D5E6}, // fixed 0x000
-        {"Monarch",    0x4D5E6}, // fixed 0x100
-        {"Dea_Mio",    0x4D5E6}, // derived serial
-        {"Centurion",  0x4D5E6}, // fixed 0x1CE + dedicated check
+        {"Unknown",    0x4D5E6},
+        {"Rossi",      0x4D5E6},
+        {"Pecinin",    0x4D5E6},
+        {"Peccinin",   0x4D5E6},
+        {"FAAC_RC,XT", 0x4D5E6},
+        {"Aprimatic",  0x4D5E6},
+        {"NICE_Smilo", 0x4D5E6},
+        {"Merlin",     0x4D5E6},
+        {"Monarch",    0x4D5E6},
+        {"Dea_Mio",    0x4D5E6},
+        {"Centurion",  0x4D5E6},
     };
 
     const uint8_t btn = 0x5;
@@ -215,16 +186,13 @@ bool rf_keeloq_selftest() {
         uint32_t fix = ((uint32_t)btn << 28) | c.serial;
         uint32_t hop = keeloq_build_hop(mf, btn, c.serial, cnt);
 
-        // Simple learning: key used directly on both sides.
         uint32_t enc_s = keeloq_encrypt(hop, key);
         bool simple_ok = kl_check(mf, keeloq_decrypt(enc_s, key), btn, c.serial, cnt);
 
-        // Normal learning, reference-correct: man derived from fix on both sides.
         uint64_t man = keeloq_normal_learning(fix, key);
         uint32_t enc_n = keeloq_encrypt(hop, man);
         bool normal_ok = kl_check(mf, keeloq_decrypt(enc_n, man), btn, c.serial, cnt);
 
-        // Legacy buggy derivation (man from hop on TX): proves why it failed.
         uint64_t man_bug = keeloq_normal_learning(hop, key);
         uint32_t enc_b = keeloq_encrypt(hop, man_bug);
         bool legacy_ok = kl_check(mf, keeloq_decrypt(enc_b, man), btn, c.serial, cnt);
@@ -239,10 +207,7 @@ bool rf_keeloq_selftest() {
             legacy_ok ? "PASS" : "FAIL"
         );
     }
-    // --- Learning-type round-trip --------------------------------------------
-    // For every supported learning type, encrypt the hop with the derived
-    // manufacturer key (encode side) and decrypt it back with the same
-    // derivation (decode side), exactly as keeloq_step / keeloq_identify do.
+
     struct LtCase {
         const char *name;
         uint32_t type;
@@ -263,7 +228,7 @@ bool rf_keeloq_selftest() {
 
     const uint32_t serial = 0x4D5E6;
     const uint32_t fix = ((uint32_t)btn << 28) | serial;
-    const uint32_t seed = fix & 0x0FFFFFFF; // serial-derived fallback
+    const uint32_t seed = fix & 0x0FFFFFFF;
     const uint32_t hop = keeloq_build_hop("Unknown", btn, serial, cnt);
 
     for (const auto &lt : lts) {
@@ -279,9 +244,6 @@ bool rf_keeloq_selftest() {
     return allok;
 }
 
-// A learning type whose algorithm we actually implement (round-trip is
-// meaningful). FAAC/KingGates/Jarolift live in separate protocols and would
-// only trivially "pass" as plain simple learning, so we flag them instead.
 static bool kl_type_supported(uint32_t type) {
     switch (type) {
         case KEELOQ_UNKNOWN_LEARNING:
@@ -296,7 +258,7 @@ static bool kl_type_supported(uint32_t type) {
         case KEELOQ_PUJOL_LEARNING:
         case KEELOQ_AERF_LEARNING:
         case KEELOQ_SIMPLE_JCM_LEARNING: return true;
-        default: return false; // 5 FAAC, 10 KingGates, 11 Jarolift, ...
+        default: return false;
     }
 }
 
@@ -340,4 +302,4 @@ bool rf_keeloq_filetest() {
     );
     return fail == 0;
 }
-#endif // RF_DEBUG
+#endif

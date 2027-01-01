@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Port of Flipper Zero Linear Delta-3 protocol decoder (GPL-3.0-or-later),
-// lib/subghz/protocols/linear_delta3.c — Simple PWM 8-bit DIP switch protocol.
-// te_short=500, bit1=short+7*short, bit0=long+long.
 #include "rf_decoder_linear_delta3.h"
 #include "../rf_config.h"
 

@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Part of Bruce (AGPL-3.0-or-later). Intertechno V3 decoder ported from
-// Flipper Zero firmware (GPL-3.0-or-later),
-// lib/subghz/protocols/intertechno_v3.c.
 #include "rf_decoder_intertechno_v3.h"
 #include "../rf_config.h"
 
@@ -85,12 +80,12 @@ bool rf_decode_intertechno_v3(const std::vector<int>& durations, RfCodes& out) {
                 bool short_high = itv3_diff(dur, ITV3_TE_SHORT) < ITV3_TE_DELTA;
 
                 if (short_low && short_high) {
-                    // bit 0: previous LOW was SHORT, current HIGH is SHORT
+
                     data = (data << 1) | 0ULL;
                     bits++;
                     step = ST_END;
                 } else if (long_low && short_high) {
-                    // bit 1: previous LOW was LONG, current HIGH is SHORT
+
                     data = (data << 1) | 1ULL;
                     bits++;
                     step = ST_END;

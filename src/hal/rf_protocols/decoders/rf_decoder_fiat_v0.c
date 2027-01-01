@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -10,7 +8,6 @@ typedef struct RfStreamProtocolEncoderFiatV0 RfStreamProtocolEncoderFiatV0;
 
 extern const RfStreamCodec fiat_protocol_v0;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_fiat_v0_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_fiat_v0_reset(void* context);
 void rf_stream_protocol_decoder_fiat_v0_feed(void* context, bool level, uint32_t duration);
@@ -23,13 +20,9 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_fiat_v0_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_fiat_v0_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* rf_stream_protocol_encoder_fiat_v0_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_fiat_v0_deserialize(void* context, RfRecord* flipper_format);
-
-
-
 
 #define TAG                     "FiatProtocolV0"
 #define FIAT_V0_PREAMBLE_PAIRS  150
@@ -147,9 +140,6 @@ const RfStreamCodec fiat_protocol_v0 = {
 #endif
 };
 
-// ============================================================================
-// ENCODER IMPLEMENTATION
-// ============================================================================
 #if RF_STREAM_WITH_ENCODER
 
 void* rf_stream_protocol_encoder_fiat_v0_alloc(RfStreamEnvironment* environment) {
@@ -313,9 +303,6 @@ RfStreamProtocolStatus
 }
 
 #endif
-// ============================================================================
-// DECODER IMPLEMENTATION
-// ============================================================================
 
 void* rf_stream_protocol_decoder_fiat_v0_alloc(RfStreamEnvironment* environment) {
     UNUSED(environment);

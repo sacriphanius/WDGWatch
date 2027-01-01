@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -29,10 +27,6 @@ void* kia_protocol_encoder_v5_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     kia_protocol_encoder_v5_deserialize(void* context, RfRecord* flipper_format);
 
-
-
-
-
 #define TAG "KiaV5"
 
 static const RfStreamBlockConst kia_protocol_v5_const = {
@@ -57,7 +51,6 @@ static uint16_t mixer_decode(uint32_t encrypted) {
     uint8_t s2 = (encrypted >> 16) & 0xFF;
     uint8_t s3 = (encrypted >> 24) & 0xFF;
 
-    // Prepare key
     build_keystore_from_mfkey(keystore_bytes);
 
     int round_index = 1;
@@ -628,7 +621,7 @@ RfStreamProtocolStatus kia_protocol_decoder_v5_serialize(
     ret = rf_stream_block_generic_serialize(&instance->generic, flipper_format, preset);
 
     if(ret == RfStreamProtocolStatusOk) {
-        // Save decoded fields
+
         rf_stream_serialize_fields(
             flipper_format,
             RF_FIELD_SERIAL | RF_FIELD_BTN | RF_FIELD_CNT,
@@ -640,7 +633,6 @@ RfStreamProtocolStatus kia_protocol_decoder_v5_serialize(
         uint32_t crc_temp = instance->crc;
         rf_record_write_uint32(flipper_format, "CRC", &crc_temp, 1);
 
-        // Save raw bit data for exact reproduction (since V5 has complex bit reversal)
         uint32_t raw_high = (uint32_t)(instance->generic.data >> 32);
         uint32_t raw_low = (uint32_t)(instance->generic.data & 0xFFFFFFFF);
         rf_record_write_uint32(flipper_format, "DataHi", &raw_high, 1);

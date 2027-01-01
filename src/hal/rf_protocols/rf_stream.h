@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -6,8 +5,6 @@
 
 typedef struct RfStreamCodec RfStreamCodec;
 
-// C lifecycle boundary for stateful pulse codecs. The native RF registry owns
-// discovery and dispatch; this layer has no registry, JSON, UI or radio access.
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -15,10 +12,6 @@ typedef void (*RfStreamFrame)(void *, const char *, const char *, bool, bool);
 typedef void (*RfStreamEncoded)(void *, const int32_t *, size_t, const char *);
 bool rf_stream_has_encoder(const RfStreamCodec *codec);
 
-// Engine keystore storage primitive (implemented in rf_stream_support.c, backed
-// by the default keystore in rf_stream.c). Filled on demand from the single
-// KeeLoq /mfcodes reader by keeloq_engine_keystore_load() (rf_keeloq.cpp) while
-// ProtoPirate is open.
 bool rf_stream_keystore_add_key(const char *name, uint64_t key, uint16_t type);
 void rf_stream_keystore_clear_keys(void);
 const char *rf_stream_read(
@@ -37,8 +30,7 @@ struct RfStreamResult {
     String data, text;
     bool encoder = false, invalid = false;
 };
-// These wrappers serialize use of the bounded C allocation arena. A busy
-// caller receives an error rather than corrupting another operation's state.
+
 const char *rf_stream_read_frames(
     const RfStreamCodec *, const char *, const std::vector<int> &, std::vector<RfStreamResult> &
 );

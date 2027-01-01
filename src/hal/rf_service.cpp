@@ -57,11 +57,11 @@ static void cc1101_ensure(void) {
 static void cc1101_select_antenna(float freq_mhz) {
     int8_t band;
     if (freq_mhz <= 350.0f) {
-        band = 0; // 315 MHz: SW1=HIGH, SW0=LOW
+        band = 0;
     } else if (freq_mhz < 500.0f) {
-        band = 1; // 433/434 MHz: SW1=HIGH, SW0=HIGH
+        band = 1;
     } else {
-        band = 2; // 868/915 MHz: SW1=LOW, SW0=HIGH
+        band = 2;
     }
     if (band == cc_last_ant_band) return;
     if (band == 0) {
@@ -314,7 +314,6 @@ float rf_cc1101_read_rssi(float freq_mhz) {
     return r;
 }
 
-// --- Frequency Analyzer ---
 static const float RF_SCAN_FREQS[10] = {
     315.00f, 318.00f, 390.00f, 433.42f, 433.92f,
     434.42f, 438.90f, 868.35f, 868.95f, 915.00f
@@ -350,7 +349,6 @@ float rf_cc1101_scan_channel(int idx) {
     return rssi;
 }
 
-// --- Read RAW OOK Capture (GDO0 interrupt) ---
 static volatile bool raw_rx_active = false;
 static volatile uint16_t raw_rx_idx = 0;
 static volatile uint32_t raw_rx_last_us = 0;
@@ -368,7 +366,7 @@ static void IRAM_ATTR raw_rx_isr(void) {
     uint16_t idx = raw_rx_idx;
     if (idx >= RF_RAW_MAX_PULSES) return;
     int lvl = digitalRead(CC1101_GDO0);
-    // If pin is now LOW, the pulse that just ended was HIGH (+)
+
     raw_rx_buf[idx] = (lvl == LOW) ? (int32_t)dur : -(int32_t)dur;
     raw_rx_idx = idx + 1;
 }
@@ -443,7 +441,7 @@ float rf_raw_rx_rssi(void) {
 }
 
 static bool try_decode_princeton(const int32_t *p, uint16_t n, uint32_t *key_out, uint16_t *te_out) {
-    // Princeton 24-bit: 24 pairs of (+short, -long)=0 or (+long, -short)=1, ratio ~1:3
+
     for (uint16_t i = 0; i + 48 <= n; i++) {
         if (p[i] <= 0) continue;
         uint32_t key = 0;
@@ -473,7 +471,7 @@ static bool try_decode_princeton(const int32_t *p, uint16_t n, uint32_t *key_out
 }
 
 static bool try_decode_came(const int32_t *p, uint16_t n, uint32_t *key_out, uint16_t *te_out) {
-    // CAME 12-bit: 12 pairs of (-long, +short)=0 or (-short, +long)=1, ratio ~1:2
+
     for (uint16_t i = 0; i + 24 <= n; i++) {
         if (p[i] >= 0) continue;
         uint32_t key = 0;
@@ -793,7 +791,6 @@ bool rf_sub_load_and_tx(const char *path, char *info_out, size_t info_sz) {
     return ok;
 }
 
-// --- ProtoPirate Engine Integration (T-Embed CC1101) ---
 static char proto_rx_preset[32] = "Ook650Async";
 
 static bool cc1101_tx_pulses_preset(float freq_mhz, const char *preset_name,

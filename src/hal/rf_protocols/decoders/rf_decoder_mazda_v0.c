@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -23,13 +21,7 @@ void* rf_stream_protocol_encoder_mazda_v0_alloc(RfStreamEnvironment* environment
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_mazda_v0_deserialize(void* context, RfRecord* flipper_format);
 
-
-
 #include <string.h>
-
-// =============================================================================
-// PROTOCOL CONSTANTS
-// =============================================================================
 
 static const RfStreamBlockConst rf_stream_protocol_mazda_v0_const = {
     .te_short = 250,
@@ -46,10 +38,6 @@ _Static_assert(
 #define MAZDA_V0_SYNC_BYTE     0xD7
 #define MAZDA_V0_TAIL_BYTE     0x5A
 #define MAZDA_V0_PREAMBLE_ONES 16
-
-// =============================================================================
-// STRUCT DEFINITIONS
-// =============================================================================
 
 typedef struct RfStreamProtocolDecoderMazdaV0 {
     RfStreamProtocolDecoderBase base;
@@ -83,10 +71,6 @@ typedef enum {
     MazdaV0DecoderStepData = 6,
 } MazdaV0DecoderStep;
 
-// =============================================================================
-// FUNCTION PROTOTYPES
-// =============================================================================
-
 static bool mazda_v0_get_event(uint32_t duration, bool level, RfManchesterEvent* event);
 static void mazda_v0_decode_key(RfStreamBlockGeneric* generic);
 #if RF_STREAM_WITH_ENCODER
@@ -104,10 +88,6 @@ static RfStreamProtocolStatus mazda_v0_write_display(
     RfRecord* flipper_format,
     const char* protocol_name,
     uint8_t button);
-
-// =============================================================================
-// PROTOCOL INTERFACE DEFINITIONS
-// =============================================================================
 
 const RfStreamProtocolDecoder rf_stream_protocol_mazda_v0_decoder = {
     .alloc = rf_stream_protocol_decoder_mazda_v0_alloc,
@@ -151,10 +131,6 @@ const RfStreamCodec mazda_v0_protocol = {
     .encoder = NULL,
 #endif
 };
-
-// =============================================================================
-// HELPERS
-// =============================================================================
 
 static uint8_t mazda_v0_calculate_checksum(uint32_t serial, uint8_t button, uint32_t counter) {
     counter &= 0xFFFFFU;
@@ -327,10 +303,6 @@ static RfStreamProtocolStatus mazda_v0_write_display(
     return rf_stream_write_display(flipper_format, protocol_name, mazda_v0_get_button_name(button));
 }
 
-// =============================================================================
-// ENCODER
-// =============================================================================
-
 #if RF_STREAM_WITH_ENCODER
 void* rf_stream_protocol_encoder_mazda_v0_alloc(RfStreamEnvironment* environment) {
     UNUSED(environment);
@@ -418,10 +390,6 @@ RfStreamProtocolStatus
 }
 
 #endif
-
-// =============================================================================
-// DECODER
-// =============================================================================
 
 void* rf_stream_protocol_decoder_mazda_v0_alloc(RfStreamEnvironment* environment) {
     UNUSED(environment);

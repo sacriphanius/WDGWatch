@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -27,10 +25,6 @@ void kia_protocol_decoder_v2_get_string(void* context, RfText* output);
 void* kia_protocol_encoder_v2_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     kia_protocol_encoder_v2_deserialize(void* context, RfRecord* flipper_format);
-
-
-
-
 
 #define TAG "KiaV2"
 
@@ -114,10 +108,9 @@ const RfStreamCodec kia_protocol_v2 = {
 };
 
 static uint8_t kia_v2_calculate_crc(uint64_t data) {
-    // Remove the CRC nibble (last 4 bits) to get the actual data
+
     uint64_t data_without_crc = data >> 4;
 
-    // Extract 6 bytes from the data
     uint8_t bytes[6];
     bytes[0] = (uint8_t)(data_without_crc);
     bytes[1] = (uint8_t)(data_without_crc >> 8);
@@ -155,8 +148,6 @@ static void kia_protocol_encoder_v2_get_upload(RfStreamProtocolEncoderKiaV2* ins
 
         index = rf_stream_emit(up, index, cap, false, te_short);
 
-        // Include the leading Manchester 1 before the 52 payload bits. Its
-        // short HIGH is the decoder's preamble-to-data boundary.
         index = rf_stream_emit(up, index, cap, true, te_short);
         index = rf_stream_emit(up, index, cap, false, te_short);
 
@@ -232,7 +223,7 @@ RfStreamProtocolStatus
         uint32_t serial = UINT32_MAX;
         uint32_t btn = UINT32_MAX;
         uint32_t cnt = UINT32_MAX;
-        // A full-width serial (0xFFFFFFFF) is data, not a missing-field sentinel.
+
         rf_record_rewind(flipper_format);
         if(!rf_record_read_uint32(flipper_format, FF_SERIAL, &serial, 1)) break;
         rf_record_rewind(flipper_format);
@@ -336,7 +327,7 @@ void kia_protocol_decoder_v2_feed(void* context, bool level, uint32_t duration) 
         break;
 
     case KiaV2DecoderStepCheckPreamble:
-        if(level) // HIGH pulse
+        if(level)
         {
             if(DURATION_DIFF(duration, kia_protocol_v2_const.te_long) <
                kia_protocol_v2_const.te_delta) {
@@ -348,7 +339,7 @@ void kia_protocol_decoder_v2_feed(void* context, bool level, uint32_t duration) 
                 if(instance->header_count >= 100) {
                     instance->header_count = 0;
                     instance->decoder.decode_data = 0;
-                    // add_bit already counts the seeded leading bit.
+
                     instance->decoder.decode_count_bit = 0;
                     instance->decoder.parser_step = KiaV2DecoderStepCollectRawBits;
                     rf_stream_protocol_blocks_add_bit(&instance->decoder, 1);

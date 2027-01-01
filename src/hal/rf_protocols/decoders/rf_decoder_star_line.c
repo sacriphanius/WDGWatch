@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -12,87 +10,30 @@ extern const RfStreamProtocolDecoder rf_stream_protocol_star_line_decoder;
 extern const RfStreamProtocolEncoder rf_stream_protocol_star_line_encoder;
 extern const RfStreamCodec rf_stream_protocol_star_line;
 
-/**
- * Allocate RfStreamProtocolEncoderStarLine.
- * @param environment Pointer to a RfStreamEnvironment instance
- * @return RfStreamProtocolEncoderStarLine* pointer to a RfStreamProtocolEncoderStarLine instance
- */
 void* rf_stream_protocol_encoder_star_line_alloc(RfStreamEnvironment* environment);
 
-/**
- * Free RfStreamProtocolEncoderStarLine.
- * @param context Pointer to a RfStreamProtocolEncoderStarLine instance
- */
 void rf_stream_protocol_encoder_star_line_free(void* context);
 
-/**
- * Deserialize and generating an upload to send.
- * @param context Pointer to a RfStreamProtocolEncoderStarLine instance
- * @param flipper_format Pointer to a RfRecord instance
- * @return true On success
- */
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_star_line_deserialize(void* context, RfRecord* flipper_format);
 
-/**
- * Allocate RfStreamProtocolDecoderStarLine.
- * @param environment Pointer to a RfStreamEnvironment instance
- * @return RfStreamProtocolDecoderStarLine* pointer to a RfStreamProtocolDecoderStarLine instance
- */
 void* rf_stream_protocol_decoder_star_line_alloc(RfStreamEnvironment* environment);
 
-/**
- * Free RfStreamProtocolDecoderStarLine.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- */
 void rf_stream_protocol_decoder_star_line_free(void* context);
 
-/**
- * Reset decoder RfStreamProtocolDecoderStarLine.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- */
 void rf_stream_protocol_decoder_star_line_reset(void* context);
 
-/**
- * Parse a raw sequence of levels and durations received from the air.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- * @param level Signal level true-high false-low
- * @param duration Duration of this level in, us
- */
 void rf_stream_protocol_decoder_star_line_feed(void* context, bool level, uint32_t duration);
 
-/**
- * Serialize data RfStreamProtocolDecoderStarLine.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- * @param flipper_format Pointer to a RfRecord instance
- * @param preset The modulation on which the signal was received, RfStreamRadioPreset
- * @return status
- */
 RfStreamProtocolStatus rf_stream_protocol_decoder_star_line_serialize(
     void* context,
     RfRecord* flipper_format,
     RfStreamRadioPreset* preset);
 
-/**
- * Deserialize data RfStreamProtocolDecoderStarLine.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- * @param flipper_format Pointer to a RfRecord instance
- * @return status
- */
 RfStreamProtocolStatus
     rf_stream_protocol_decoder_star_line_deserialize(void* context, RfRecord* flipper_format);
 
-/**
- * Getting a textual representation of the received data.
- * @param context Pointer to a RfStreamProtocolDecoderStarLine instance
- * @param output Resulting text
- */
 void rf_stream_protocol_decoder_star_line_get_string(void* context, RfText* output);
-
-
-
-
-
 
 #define TAG "SubGhzProtocolStarLine"
 
@@ -192,12 +133,6 @@ const RfStreamCodec rf_stream_protocol_star_line = {
 #endif
 };
 
-/**
- * Analysis of received data
- * @param instance Pointer to a RfStreamBlockGeneric* instance
- * @param keystore Pointer to a RfStreamKeystore* instance
- * @param manufacture_name
- */
 static void rf_stream_protocol_star_line_check_remote_controller(
     RfStreamBlockGeneric* instance,
     RfStreamKeystore* keystore,
@@ -231,14 +166,9 @@ void rf_stream_protocol_encoder_star_line_free(void* context) {
 
 #endif
 
-/**
- * Key generation from simple data
- * @param instance Pointer to a RfStreamProtocolEncoderKeeloq* instance
- * @param btn Button number, 4 bit
- */
 static bool
     rf_stream_protocol_star_line_gen_data(RfStreamProtocolEncoderStarLine* instance, uint8_t btn) {
-    // Increase counter
+
     if((instance->generic.cnt + 1) > 0xFFFF) {
         instance->generic.cnt = 0;
     } else {
@@ -272,12 +202,12 @@ static bool
                 if(res == 0) {
                     switch(manufacture_code->type) {
                     case KEELOQ_SIMPLE_LEARNING:
-                        //Simple Learning
+
                         hop =
                             keeloq_encrypt(decrypt, manufacture_code->key);
                         break;
                     case KEELOQ_NORMAL_LEARNING:
-                        //Normal Learning
+
                         man = keeloq_normal_learning(
                             fix, manufacture_code->key);
                         hop = keeloq_encrypt(decrypt, man);
@@ -330,16 +260,11 @@ bool rf_stream_protocol_star_line_create_data(
     return res;
 }
 
-/**
- * Generating an upload from data.
- * @param instance Pointer to a RfStreamProtocolEncoderKeeloq instance
- * @return true On success
- */
 #if RF_STREAM_WITH_ENCODER
 static bool rf_stream_protocol_encoder_star_line_get_upload(
     RfStreamProtocolEncoderStarLine* instance,
     uint8_t btn) {
-    // Gen new key
+
     if(!rf_stream_protocol_star_line_gen_data(instance, btn)) {
         return false;
     }
@@ -421,7 +346,7 @@ static RfStreamProtocolStatus rf_stream_protocol_encoder_star_line_serialize(
     } while(false);
 
     return ret;
-    //RfStreamProtocolStatus ret = rf_stream_block_generic_serialize(&instance->generic, flipper_format, preset);
+
 }
 
 #endif
@@ -502,7 +427,7 @@ void rf_stream_protocol_decoder_star_line_free(void* context) {
 void rf_stream_protocol_decoder_star_line_reset(void* context) {
     RfStreamProtocolDecoderStarLine* instance = context;
     instance->decoder.parser_step = StarLineDecoderStepReset;
-    // TODO
+
     instance->keystore->mfname = "";
     instance->keystore->kl_type = 0;
 }
@@ -530,7 +455,7 @@ void rf_stream_protocol_decoder_star_line_feed(void* context, bool level, uint32
     case StarLineDecoderStepCheckPreambula:
         if((!level) && (DURATION_DIFF(duration, rf_stream_protocol_star_line_const.te_long * 2) <
                         rf_stream_protocol_star_line_const.te_delta * 2)) {
-            //Found Preambula
+
             instance->decoder.parser_step = StarLineDecoderStepReset;
         } else {
             instance->header_count = 0;
@@ -602,14 +527,6 @@ void rf_stream_protocol_decoder_star_line_feed(void* context, bool level, uint32
     }
 }
 
-/**
- * Validation of decrypt data.
- * @param instance Pointer to a RfStreamBlockGeneric instance
- * @param decrypt Decrypd data
- * @param btn Button number, 4 bit
- * @param end_serial decrement the last 10 bits of the serial number
- * @return true On success
- */
 static inline bool rf_stream_protocol_star_line_check_decrypt(
     RfStreamBlockGeneric* instance,
     uint32_t decrypt,
@@ -622,15 +539,6 @@ static inline bool rf_stream_protocol_star_line_check_decrypt(
     return false;
 }
 
-/**
- * Checking the accepted code against the database manafacture key
- * @param instance Pointer to a RfStreamBlockGeneric* instance
- * @param fix Fix part of the parcel
- * @param hop Hop encrypted part of the parcel
- * @param keystore Pointer to a RfStreamKeystore* instance
- * @param manufacture_name
- * @return true on successful search
- */
 static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
     RfStreamBlockGeneric* instance,
     uint32_t fix,
@@ -642,10 +550,6 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
     uint32_t decrypt = 0;
     uint64_t man_normal_learning;
     bool mf_not_set = false;
-    // TODO:
-    // if(mfname == 0x0) {
-    //     mfname = "";
-    // }
 
     const char* mfname = keystore->mfname;
 
@@ -659,7 +563,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
             if(mf_not_set || (strcmp(rf_text_get_cstr(manufacture_code->name), mfname) == 0)) {
                 switch(manufacture_code->type) {
                 case KEELOQ_SIMPLE_LEARNING:
-                    // Simple Learning
+
                     decrypt = keeloq_decrypt(hop, manufacture_code->key);
                     if(rf_stream_protocol_star_line_check_decrypt(
                            instance, decrypt, btn, end_serial)) {
@@ -669,8 +573,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
                     }
                     break;
                 case KEELOQ_NORMAL_LEARNING:
-                    // Normal Learning
-                    // https://phreakerclub.com/forum/showpost.php?p=43557&postcount=37
+
                     man_normal_learning =
                         keeloq_normal_learning(fix, manufacture_code->key);
                     decrypt = keeloq_decrypt(hop, man_normal_learning);
@@ -682,7 +585,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
                     }
                     break;
                 case KEELOQ_UNKNOWN_LEARNING:
-                    // Simple Learning
+
                     decrypt = keeloq_decrypt(hop, manufacture_code->key);
                     if(rf_stream_protocol_star_line_check_decrypt(
                            instance, decrypt, btn, end_serial)) {
@@ -691,7 +594,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
                         keystore->kl_type = 1;
                         return 1;
                     }
-                    // Check for mirrored man
+
                     uint64_t man_rev = 0;
                     uint64_t man_rev_byte = 0;
                     for(uint8_t i = 0; i < 64; i += 8) {
@@ -706,9 +609,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
                         keystore->kl_type = 1;
                         return 1;
                     }
-                    //###########################
-                    // Normal Learning
-                    // https://phreakerclub.com/forum/showpost.php?p=43557&postcount=37
+
                     man_normal_learning =
                         keeloq_normal_learning(fix, manufacture_code->key);
                     decrypt = keeloq_decrypt(hop, man_normal_learning);
@@ -719,7 +620,7 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
                         keystore->kl_type = 2;
                         return 1;
                     }
-                    // Check for mirrored man
+
                     man_normal_learning =
                         keeloq_normal_learning(fix, man_rev);
                     decrypt = keeloq_decrypt(hop, man_normal_learning);
@@ -742,12 +643,6 @@ static uint8_t rf_stream_protocol_star_line_check_remote_controller_selector(
     return 0;
 }
 
-/**
- * Analysis of received data
- * @param instance Pointer to a RfStreamBlockGeneric* instance
- * @param keystore Pointer to a RfStreamKeystore* instance
- * @param manufacture_name
- */
 static void rf_stream_protocol_star_line_check_remote_controller(
     RfStreamBlockGeneric* instance,
     RfStreamKeystore* keystore,
@@ -828,7 +723,7 @@ RfStreamProtocolStatus rf_stream_protocol_decoder_star_line_serialize(
     } while(false);
 
     return ret;
-    //RfStreamProtocolStatus ret = rf_stream_block_generic_serialize(&instance->generic, flipper_format, preset);
+
 }
 
 RfStreamProtocolStatus
@@ -890,7 +785,7 @@ RfStreamProtocolStatus
             RF_STREAM_LOG_E(TAG, "Rewind error");
             break;
         }
-        // Read manufacturer from file
+
         if(rf_record_read_string(
                flipper_format, FF_MANUFACTURE, instance->manufacture_from_file)) {
             instance->manufacture_name = rf_text_get_cstr(instance->manufacture_from_file);

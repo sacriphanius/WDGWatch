@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rf_protocol_engine.h"
 #include "rf_codec.h"
 #include "rf_decode_limits.h"
@@ -63,8 +62,7 @@ bool parse(
     while (std::getline(stream, line)) {
         line = trim(line);
         if (line.empty() || line[0] == '#') continue;
-        // Older Bruce captures omitted the colon in this one header field.
-        // Accept those saved files without weakening other field validation.
+
         if (line == "Version 1") {
             const auto filetype = fields.find("Filetype");
             if (filetype != fields.end() && filetype->second == "Bruce SubGhz File")
@@ -193,7 +191,7 @@ bool nativeDecode(const std::vector<int> &pulses, uint32_t frequency, const Stri
         if (!rf_decode_ook(pulses, result, true)) return false;
     }
     result.frequency = frequency;
-    // Keep the profile used by the receiver, not a decoder's nominal default.
+
     result.preset = preset;
     result.encoderAvailable = rf_protocol_has_encoder(result.protocol);
     out = result;
@@ -204,8 +202,7 @@ void addNativeFrame(JsonArray frames, const RfCodes &code, const char *original 
     frame["protocol"] = std::string(code.protocol.c_str());
     frame["encoder"] = rf_protocol_has_encoder(code.protocol);
     frame["validation"] = "not-verified";
-    // Beta encoders replay Key (CAME Twee uses Serial); editing decoded
-    // Button/Counter alone would not regenerate a corresponding payload.
+
     frame["fieldEditing"] = false;
     frame["data"] = std::string(original ? original : rf_protocol_serialize(code).c_str());
     frame["text"] = std::string(rf_protocol_serialize(code).c_str());
@@ -219,7 +216,7 @@ bool fromFrame(JsonObjectConst frame, RfCodes &out) {
     if (nativeName(frame["protocol"] | "") && !(definition && definition->stream)) {
         if (!nativeFields(fields, result)) return false;
     } else {
-        // Wide payload/counter and protocol-specific fields are never narrowed.
+
         result.protocol = frame["protocol"] | "";
         result.preset = fields["Preset"].c_str();
         result.frequency = strtoul(fields["Frequency"].c_str(), nullptr, 10);
@@ -231,14 +228,14 @@ bool fromFrame(JsonObjectConst frame, RfCodes &out) {
     out = result;
     return true;
 }
-} // namespace
+}
 
 bool rf_protocol_has_encoder(const String &name) {
     if (name == "KeeLoq") return true;
     if (const auto *def = rf_find_protocol(name))
         return def->decode ? def->encode != nullptr
                            : def->zero.high && def->zero.low && def->one.high && def->one.low;
-    return false; // Extended vehicle capability is returned by its decoder/catalogue.
+    return false;
 }
 
 String rf_protocol_catalog_json() {
@@ -288,8 +285,7 @@ String rf_protocol_decode_json(const char *input) {
     if (!input) return failure("Missing SubGhz file");
     const size_t inputSize = strnlen(input, RF_DECODE_MAX_FILE_BYTES + 1);
     if (inputSize > RF_DECODE_MAX_FILE_BYTES) return failure("SubGhz file exceeds 1 MiB import limit");
-    // The text parser and pulse normalization use temporary buffers. Check
-    // headroom before larger imports so boards without enough RAM fail cleanly.
+
     if (inputSize > 65536 &&
         (heap_caps_get_free_size(MALLOC_CAP_8BIT) <
              inputSize * 4 + RF_DECODE_MAX_PULSES * sizeof(int) * 2 + 131072 ||
@@ -407,7 +403,7 @@ String rf_protocol_encode_json(const char *input) {
             return failure(error);
         String raw =
             rawFile(pulses, strtoul(fields["Frequency"].c_str(), nullptr, 10), fields["Preset"].c_str());
-        // Preserve custom CC1101 register data, exactly as the capture recorded it.
+
         if (fields.count("Custom_preset_data")) {
             std::string text = raw.c_str();
             const auto at = text.find("RAW_Data:");
@@ -439,6 +435,6 @@ String rf_protocol_encode_json(const char *input) {
     doc["ok"] = true;
     doc["pulses"] = pulses.size();
     doc["raw"] = std::string(rawFile(pulses, code.frequency, code.preset).c_str());
-    doc["updated"] = input; // Preserve all extra fields; encoding never advances counters implicitly.
+    doc["updated"] = input;
     return doc.overflowed() ? failure("Not enough memory") : jsonString(doc);
 }

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "rf_stream_internal.h"
 #include "rf_decode_limits.h"
@@ -243,15 +241,6 @@ RfStreamKeystore *rf_stream_environment_get_keystore(RfStreamEnvironment *e) {
 }
 RfStreamKeyArray_t *rf_stream_keystore_get_data(RfStreamKeystore *k) { return k ? &k->data : NULL; }
 
-// ---------------------------------------------------------------------------
-// Engine keystore storage primitive.
-//
-// The single default keystore (rf_stream_default_keystore()) is filled on
-// demand by keeloq_engine_keystore_load() (rf_keeloq.cpp), which reuses the one
-// KeeLoq /mfcodes reader. Star Line manufacturer ID, the KIA vehicle keys
-// (types 10..13) and the KeeLoq families therefore all share that one source.
-// ---------------------------------------------------------------------------
-
 bool rf_stream_keystore_add_key(const char *name, uint64_t key, uint16_t type) {
     RfStreamKeystore *k = rf_stream_default_keystore();
     if (!k || !name) return false;
@@ -279,7 +268,6 @@ void rf_stream_keystore_clear_keys(void) {
     k->data.count = 0;
 }
 
-/* Device-encrypted Flipper keystores cannot be treated as plaintext on ESP32. */
 bool rf_stream_keystore_raw_get_data(const char *name, size_t off, uint8_t *out, size_t n) {
     (void)name;
     (void)off;
@@ -602,7 +590,7 @@ uint8_t rf_stream_protocol_blocks_get_parity(uint64_t key, uint8_t bit_count) {
 
 uint8_t
 rf_stream_protocol_blocks_crc4(uint8_t const message[], size_t size, uint8_t polynomial, uint8_t init) {
-    uint8_t remainder = init << 4; // LSBs are unused
+    uint8_t remainder = init << 4;
     uint8_t poly = polynomial << 4;
     uint8_t bit;
 
@@ -616,12 +604,12 @@ rf_stream_protocol_blocks_crc4(uint8_t const message[], size_t size, uint8_t pol
             }
         }
     }
-    return remainder >> 4 & 0x0f; // discard the LSBs
+    return remainder >> 4 & 0x0f;
 }
 
 uint8_t
 rf_stream_protocol_blocks_crc7(uint8_t const message[], size_t size, uint8_t polynomial, uint8_t init) {
-    uint8_t remainder = init << 1; // LSB is unused
+    uint8_t remainder = init << 1;
     uint8_t poly = polynomial << 1;
 
     for (size_t byte = 0; byte < size; ++byte) {
@@ -634,7 +622,7 @@ rf_stream_protocol_blocks_crc7(uint8_t const message[], size_t size, uint8_t pol
             }
         }
     }
-    return remainder >> 1 & 0x7f; // discard the LSB
+    return remainder >> 1 & 0x7f;
 }
 
 uint8_t
@@ -712,11 +700,9 @@ rf_stream_protocol_blocks_lfsr_digest8(uint8_t const message[], size_t size, uin
     for (size_t byte = 0; byte < size; ++byte) {
         uint8_t data = message[byte];
         for (int i = 7; i >= 0; --i) {
-            // XOR key into sum if data bit is set
+
             if ((data >> i) & 1) sum ^= key;
 
-            // roll the key right (actually the LSB is dropped here)
-            // and apply the gen (needs to include the dropped LSB as MSB)
             if (key & 1) key = (key >> 1) ^ gen;
             else key = (key >> 1);
         }
@@ -728,16 +714,14 @@ uint8_t rf_stream_protocol_blocks_lfsr_digest8_reflect(
     uint8_t const message[], size_t size, uint8_t gen, uint8_t key
 ) {
     uint8_t sum = 0;
-    // Process message from last byte to first byte (reflected)
+
     for (int byte = size - 1; byte >= 0; --byte) {
         uint8_t data = message[byte];
-        // Process individual bits of each byte (reflected)
+
         for (uint8_t i = 0; i < 8; ++i) {
-            // XOR key into sum if data bit is set
+
             if ((data >> i) & 1) { sum ^= key; }
 
-            // roll the key left (actually the LSB is dropped here)
-            // and apply the gen (needs to include the dropped lsb as MSB)
             if (key & 0x80) key = (key << 1) ^ gen;
             else key = (key << 1);
         }
@@ -751,11 +735,9 @@ rf_stream_protocol_blocks_lfsr_digest16(uint8_t const message[], size_t size, ui
     for (size_t byte = 0; byte < size; ++byte) {
         uint8_t data = message[byte];
         for (int8_t i = 7; i >= 0; --i) {
-            // if data bit is set then xor with key
+
             if ((data >> i) & 1) sum ^= key;
 
-            // roll the key right (actually the LSB is dropped here)
-            // and apply the gen (needs to include the dropped LSB as MSB)
             if (key & 1) key = (key >> 1) ^ gen;
             else key = (key >> 1);
         }

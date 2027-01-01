@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Stateful protocol lifecycle; derived from ProtoPirate. See THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "rf_stream.h"
 #include "rf_decode_limits.h"
@@ -65,7 +63,7 @@ typedef struct {
 static void decoded(RfStreamProtocolDecoderBase *base, void *opaque) {
     Decode *d = opaque;
     if (d->count >= RF_STREAM_MAX_FRAMES) return;
-    // Record storage belongs to the bounded stream allocation scope, not loopTask.
+
     RfRecord *record = calloc(1, sizeof(*record));
     if (d->codec->decoder->serialize(base, record, &d->preset) != RfStreamProtocolStatusOk) {
         d->failed = true;
@@ -107,7 +105,7 @@ static const char *read_impl(
     if (!codec || !input || strnlen(input, RF_DECODE_MAX_FILE_BYTES + 1) > RF_DECODE_MAX_FILE_BYTES ||
         count > RF_DECODE_MAX_PULSES)
         return "Invalid protocol input";
-    // Record storage belongs to the bounded stream allocation scope, not loopTask.
+
     RfRecord *record = calloc(1, sizeof(*record));
     if (!rf_stream_ff_parse(record, input)) return "Malformed or duplicate fields";
     Decode d = {.codec = codec, .frame = frame, .context = context};
@@ -137,7 +135,7 @@ static const char *
 write_impl(const RfStreamCodec *codec, const char *input, RfStreamEncoded encoded, void *context) {
     if (!input || strlen(input) > 16384 || !rf_stream_has_encoder(codec))
         return "Encoder unavailable or invalid file size";
-    // Record storage belongs to the bounded stream allocation scope, not loopTask.
+
     RfRecord *record = calloc(1, sizeof(*record));
     if (!rf_stream_ff_parse(record, input)) return "Malformed or duplicate fields";
     if (!rf_stream_ff_get(record, "Repeat")) {
@@ -173,7 +171,6 @@ write_impl(const RfStreamCodec *codec, const char *input, RfStreamEncoded encode
     return NULL;
 }
 
-// longjmp is confined to C frames; C++ callers own their result vectors.
 #define RF_STREAM_RUN(expression)                                                                            \
     rf_stream_memory_begin();                                                                                \
     empty_keystore = (RfStreamKeystore){.mfname = ""};                                                       \

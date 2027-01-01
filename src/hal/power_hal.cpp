@@ -92,7 +92,7 @@ void power_hal_light_sleep(void) {
 
     screen_off = true;
     instance.setBrightness(0);
-    tft.writecommand(0x10); // ST7789 SLPIN
+    tft.writecommand(0x10);
     tembed_rgb_off();
 
     if (web_server_is_active() || ble_uart_is_active() ||
@@ -157,7 +157,7 @@ void power_hal_light_sleep(void) {
 
     last_wakeup_ms = millis();
     screen_off = false;
-    tft.writecommand(0x11); // ST7789 SLPOUT
+    tft.writecommand(0x11);
     delay(120);
 
     if (was_hid_active) {

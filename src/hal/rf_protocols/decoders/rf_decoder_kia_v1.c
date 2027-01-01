@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -12,7 +10,6 @@ extern const RfStreamProtocolDecoder kia_protocol_v1_decoder;
 extern const RfStreamProtocolEncoder kia_protocol_v1_encoder;
 extern const RfStreamCodec kia_protocol_v1;
 
-// Decoder functions
 void* kia_protocol_decoder_v1_alloc(RfStreamEnvironment* environment);
 void kia_protocol_decoder_v1_free(void* context);
 void kia_protocol_decoder_v1_reset(void* context);
@@ -25,21 +22,15 @@ RfStreamProtocolStatus
     kia_protocol_decoder_v1_deserialize(void* context, RfRecord* flipper_format);
 void kia_protocol_decoder_v1_get_string(void* context, RfText* output);
 
-// Encoder functions
 void* kia_protocol_encoder_v1_alloc(RfStreamEnvironment* environment);
 RfStreamProtocolStatus
     kia_protocol_encoder_v1_deserialize(void* context, RfRecord* flipper_format);
 
-// Encoder helper functions for UI
 void kia_protocol_encoder_v1_set_button(void* context, uint8_t button);
 void kia_protocol_encoder_v1_set_counter(void* context, uint16_t counter);
 void kia_protocol_encoder_v1_increment_counter(void* context);
 uint16_t kia_protocol_encoder_v1_get_counter(void* context);
 uint8_t kia_protocol_encoder_v1_get_button(void* context);
-
-
-
-
 
 #define TAG "KiaV1"
 
@@ -213,7 +204,7 @@ void* kia_protocol_encoder_v1_alloc(RfStreamEnvironment* environment) {
 #if RF_STREAM_WITH_ENCODER
 
 static void kia_protocol_encoder_v1_get_upload(RfStreamProtocolEncoderKiaV1* instance) {
-    if(instance->encoder.upload == NULL) return; // lazy buffer not yet allocated
+    if(instance->encoder.upload == NULL) return;
     size_t index = 0;
     LevelDuration* up = instance->encoder.upload;
     const size_t cap = KIA_V1_UPLOAD_CAPACITY;
@@ -249,8 +240,6 @@ static void kia_protocol_encoder_v1_get_upload(RfStreamProtocolEncoderKiaV1* ins
 
         index = rf_stream_emit(up, index, cap, false, te_short);
 
-        // Explicit leading Manchester 1. Without this, a zero MSB merges with
-        // the short LOW delimiter and the receiver starts inside the payload.
         index = rf_stream_emit(up, index, cap, true, te_short);
         index = rf_stream_emit(up, index, cap, false, te_short);
 
@@ -304,7 +293,7 @@ RfStreamProtocolStatus
         uint32_t serial = UINT32_MAX;
         uint32_t btn = UINT32_MAX;
         uint32_t cnt = UINT32_MAX;
-        // A full-width serial (0xFFFFFFFF) is data, not a missing-field sentinel.
+
         rf_record_rewind(flipper_format);
         if(!rf_record_read_uint32(flipper_format, FF_SERIAL, &serial, 1)) break;
         rf_record_rewind(flipper_format);
@@ -451,7 +440,7 @@ void kia_protocol_decoder_v1_feed(void* context, bool level, uint32_t duration) 
                 kia_protocol_v1_const.te_delta) &&
                (DURATION_DIFF(instance->decoder.te_last, kia_protocol_v1_const.te_long) <
                 kia_protocol_v1_const.te_delta)) {
-                // add_bit increments the count; the seeded 1 is one bit.
+
                 instance->decoder.decode_count_bit = 0;
                 rf_stream_protocol_blocks_add_bit(&instance->decoder, 1);
                 instance->header_count = 0;

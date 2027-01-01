@@ -58,7 +58,7 @@ static inline uint32_t tpms_convert_from_line_code(
     uint32_t byte_pos = 0;
 
     while (offset + symlen <= maxbits && byte_pos < buflen) {
-        // Check for zero pattern
+
         bool is_zero = true;
         for (uint32_t j = 0; j < symlen; j++) {
             bool expected = (zero_pattern[j] == '1');
@@ -73,7 +73,6 @@ static inline uint32_t tpms_convert_from_line_code(
             continue;
         }
 
-        // Check for one pattern
         bool is_one = true;
         for (uint32_t j = 0; j < symlen; j++) {
             bool expected = (one_pattern[j] == '1');
@@ -88,7 +87,6 @@ static inline uint32_t tpms_convert_from_line_code(
             continue;
         }
 
-        // Neither pattern matched - stop
         break;
     }
 
@@ -105,24 +103,16 @@ static inline uint32_t tpms_convert_from_diff_manchester(
     int bitpos = 0;
 
     while (offset + 2 <= maxbits && byte_pos < buflen) {
-        // Differential Manchester: bit is encoded by the TRANSITION
-        // at the start of the symbol period.
-        // Level at offset is the start level.
-        // If level toggles at offset+1, bit = 0 (transition at start)
-        // If level stays same at offset+1, bit = 1 (no transition at start)
-        // Reference: previous == level at start of symbol
-        
+
         bool start_level = bits[offset];
         bool mid_level = bits[offset + 1];
-        
-        // In differential Manchester, if level changes from start to mid,
-        // that's our transition detection
+
         bool bit_val;
         if (start_level != previous) {
-            // Transition at start of symbol = data 0
+
             bit_val = false;
         } else {
-            // No transition at start = data 1
+
             bit_val = true;
         }
         previous = mid_level;

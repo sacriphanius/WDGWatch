@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Part of Bruce (AGPL-3.0-or-later). PowerSmart decoder ported from
-// Flipper Zero firmware (GPL-3.0-or-later), lib/subghz/protocols/power_smart.c.
 #include "rf_decoder_power_smart.h"
 #include "manchester_helpers.h"
 #include "../rf_config.h"
@@ -11,7 +7,6 @@
 #define PS_TE_DELTA 100
 #define PS_MIN_BITS 64
 
-// Sync word: 0xFDxxxxxxxxAAxxxxxxxx
 #define PS_HEADER 0xFD000000AA000000ULL
 #define PS_HEADER_MASK 0xFF000000FF000000ULL
 
@@ -72,20 +67,17 @@ bool rf_encode_power_smart(const RfCodes& in, std::vector<int>& out) {
     out.clear();
     out.reserve(in.Bit * 2 + 4);
 
-    // Use Flipper-style Manchester encoder: each data bit produces a
-    // (short,long) or (long,short) HIGH/LOW pair. The data bits are
-    // inverted before Manchester encoding.
     for (int i = in.Bit - 1; i >= 0; i--) {
         bool bit_val = !((in.key >> i) & 1ULL);
-        if (!bit_val) { // Manchester 0: ShortHigh + LongLow
+        if (!bit_val) {
             out.push_back(PS_TE_SHORT);
             out.push_back(-PS_TE_LONG);
-        } else { // Manchester 1: LongHigh + ShortLow
+        } else {
             out.push_back(PS_TE_LONG);
             out.push_back(-PS_TE_SHORT);
         }
     }
-    // Trailing gap
+
     out.push_back(-(PS_TE_LONG * 1111));
     return true;
 }

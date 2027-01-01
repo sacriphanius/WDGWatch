@@ -45,7 +45,7 @@ static const RfFreqOpt RF_FREQ_OPTS[] = {
     { "915.0M", 915.00f, 915000000 },
 };
 static const int RF_FREQ_OPT_COUNT = sizeof(RF_FREQ_OPTS) / sizeof(RF_FREQ_OPTS[0]);
-static int sel_freq_idx = 2; // 433.92 MHz default
+static int sel_freq_idx = 2;
 static float active_freq_mhz = 433.92f;
 static uint32_t active_freq_hz = 433920000;
 
@@ -55,14 +55,13 @@ static const DurationPreset DURATIONS[] = {
     { "1m",  60 }, { "3m",  180 }, { "5m", 300 }
 };
 static const int DURATION_COUNT = sizeof(DURATIONS) / sizeof(DURATIONS[0]);
-static int sel_dur_idx = 2; // 30s default
+static int sel_dur_idx = 2;
 static uint32_t jam_start_ms = 0;
 static uint32_t jam_duration_secs = 30;
 static uint32_t last_rssi_poll_ms = 0;
 static float last_main_rssi = -110.0f;
 static char last_rf_event[40] = "READY";
 
-// Analyzer state
 static lv_timer_t *an_timer = nullptr;
 static lv_obj_t *an_bars[10] = {};
 static lv_obj_t *an_peak_lbl = nullptr;
@@ -70,7 +69,6 @@ static int an_idx = 0;
 static float an_peak_rssi = -120.0f;
 static float an_peak_mhz = 433.92f;
 
-// Read RAW state
 static lv_timer_t *rx_ui_timer = nullptr;
 static lv_obj_t *rx_rec_lbl = nullptr;
 static lv_obj_t *rx_rssi_bar = nullptr;
@@ -78,20 +76,17 @@ static lv_obj_t *rx_stat_lbl = nullptr;
 static RfRawCapture last_cap = { 433.92f, nullptr, 0, "RAW", 0, 0, 0 };
 static bool has_cap = false;
 
-// Saved .sub state
 static char sub_files[24][32];
 static int sub_file_count = 0;
 static char current_sub_path[64] = "";
 static lv_obj_t *sub_stat_lbl = nullptr;
 
-// TX/Jam state
 static lv_obj_t *jam_freq_lbl = nullptr;
 static lv_obj_t *jam_dur_lbl = nullptr;
 static lv_obj_t *jam_toggle_btn = nullptr;
 static lv_obj_t *jam_toggle_lbl = nullptr;
 static lv_obj_t *jam_stat_lbl = nullptr;
 
-// ProtoPirate state
 struct PpPresetOpt { const char *short_lbl; const char *preset; };
 static const PpPresetOpt PP_PRESETS[] = {
     { "AM650", "Ook650Async" },
@@ -102,7 +97,7 @@ static const PpPresetOpt PP_PRESETS[] = {
 static const int PP_PRESET_COUNT = sizeof(PP_PRESETS) / sizeof(PP_PRESETS[0]);
 static int pp_preset_idx = 0;
 static bool pp_inc_cnt = true;
-static int pp_btn_override = -1; // -1 = AUTO
+static int pp_btn_override = -1;
 static lv_timer_t *pp_timer = nullptr;
 static lv_obj_t *pp_rec_lbl = nullptr;
 static lv_obj_t *pp_preset_lbl = nullptr;
@@ -292,9 +287,6 @@ static void refresh_main_ui(void) {
     }
 }
 
-// =========================================================================
-// 1. FREQUENCY ANALYZER
-// =========================================================================
 static void an_tick(lv_timer_t *t) {
     (void)t;
     int ch = an_idx;
@@ -381,9 +373,6 @@ static void open_analyzer(void) {
     tembed_focus_obj(btn_lock);
 }
 
-// =========================================================================
-// 2. READ RAW
-// =========================================================================
 static void update_rx_ui(void) {
     bool rec = rf_raw_rx_is_active();
     if (rx_rec_lbl) lv_label_set_text(rx_rec_lbl, rec ? "STOP RX" : "START RX");
@@ -541,9 +530,6 @@ static void open_read_raw(void) {
     tembed_focus_obj(btn_rec);
 }
 
-// =========================================================================
-// 3. SAVED .sub
-// =========================================================================
 static void open_saved_sub(void);
 
 static void open_sub_actions(const char *fname) {
@@ -681,9 +667,6 @@ static void open_saved_sub(void) {
     if (first) tembed_focus_obj(first);
 }
 
-// =========================================================================
-// 4. TX / JAM
-// =========================================================================
 static void update_jam_modal_ui(void) {
     bool active = rf_jammer_is_active();
     if (jam_freq_lbl) {
@@ -800,9 +783,6 @@ static void open_tx_jam(void) {
     tembed_focus_obj(jam_toggle_btn);
 }
 
-// =========================================================================
-// SUB-SCREEN 5: PROTOPIRATE (DECODE + EMULATE + SAVE)
-// =========================================================================
 static void update_pp_ui(void) {
     if (pp_rec_lbl) {
         lv_label_set_text(pp_rec_lbl, rf_proto_rx_is_active() ? "STOP RX" : "REC RX");
@@ -1027,9 +1007,6 @@ static void open_protopirate(void) {
     tembed_focus_obj(b_rec);
 }
 
-// =========================================================================
-// MAIN RF APP ENTRY
-// =========================================================================
 void rf_app_create(lv_obj_t *parent) {
     scr = lv_obj_create(parent);
     lv_obj_remove_style_all(scr);

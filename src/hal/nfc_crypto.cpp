@@ -1,4 +1,3 @@
-
 #include "nfc_crypto.h"
 #include <string.h>
 

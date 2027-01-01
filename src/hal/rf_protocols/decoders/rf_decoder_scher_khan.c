@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -11,68 +9,23 @@ extern const RfStreamProtocolDecoder rf_stream_protocol_scher_khan_decoder;
 extern const RfStreamProtocolEncoder rf_stream_protocol_scher_khan_encoder;
 extern const RfStreamCodec rf_stream_protocol_scher_khan;
 
-/**
- * Allocate RfStreamProtocolDecoderScherKhan.
- * @param environment Pointer to a RfStreamEnvironment instance
- * @return RfStreamProtocolDecoderScherKhan* pointer to a RfStreamProtocolDecoderScherKhan instance
- */
 void* rf_stream_protocol_decoder_scher_khan_alloc(RfStreamEnvironment* environment);
 
-/**
- * Free RfStreamProtocolDecoderScherKhan.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- */
 void rf_stream_protocol_decoder_scher_khan_free(void* context);
 
-/**
- * Reset decoder RfStreamProtocolDecoderScherKhan.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- */
 void rf_stream_protocol_decoder_scher_khan_reset(void* context);
 
-/**
- * Parse a raw sequence of levels and durations received from the air.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- * @param level Signal level true-high false-low
- * @param duration Duration of this level in, us
- */
 void rf_stream_protocol_decoder_scher_khan_feed(void* context, bool level, uint32_t duration);
 
-/**
- * Serialize data RfStreamProtocolDecoderScherKhan.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- * @param flipper_format Pointer to a RfRecord instance
- * @param preset The modulation on which the signal was received, RfStreamRadioPreset
- * @return status
- */
 RfStreamProtocolStatus rf_stream_protocol_decoder_scher_khan_serialize(
     void* context,
     RfRecord* flipper_format,
     RfStreamRadioPreset* preset);
 
-/**
- * Deserialize data RfStreamProtocolDecoderScherKhan.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- * @param flipper_format Pointer to a RfRecord instance
- * @return status
- */
 RfStreamProtocolStatus
     rf_stream_protocol_decoder_scher_khan_deserialize(void* context, RfRecord* flipper_format);
 
-/**
- * Getting a textual representation of the received data.
- * @param context Pointer to a RfStreamProtocolDecoderScherKhan instance
- * @param output Resulting text
- */
 void rf_stream_protocol_decoder_scher_khan_get_string(void* context, RfText* output);
-
-
-
-
-//https://phreakerclub.com/72
-//https://phreakerclub.com/forum/showthread.php?t=7&page=2
-//https://phreakerclub.com/forum/showthread.php?t=274&highlight=magicar
-//!!!  https://phreakerclub.com/forum/showthread.php?t=489&highlight=magicar&page=5
 
 #define TAG "SubGhzProtocolScherKhan"
 
@@ -188,14 +141,14 @@ void rf_stream_protocol_decoder_scher_khan_feed(void* context, bool level, uint3
             if(DURATION_DIFF(
                    instance->decoder.te_last, rf_stream_protocol_scher_khan_const.te_short * 2) <
                rf_stream_protocol_scher_khan_const.te_delta) {
-                // Found header
+
                 instance->header_count++;
                 break;
             } else if(
                 DURATION_DIFF(
                     instance->decoder.te_last, rf_stream_protocol_scher_khan_const.te_short) <
                 rf_stream_protocol_scher_khan_const.te_delta) {
-                // Found start bit
+
                 if(instance->header_count >= 2) {
                     instance->decoder.parser_step = ScherKhanDecoderStepSaveDuration;
                     instance->decoder.decode_data = 0;
@@ -214,7 +167,7 @@ void rf_stream_protocol_decoder_scher_khan_feed(void* context, bool level, uint3
         if(level) {
             if(duration >= (rf_stream_protocol_scher_khan_const.te_delta * 2UL +
                             rf_stream_protocol_scher_khan_const.te_long)) {
-                //Found stop bit
+
                 instance->decoder.parser_step = ScherKhanDecoderStepReset;
                 if(instance->decoder.decode_count_bit >=
                    rf_stream_protocol_scher_khan_const.min_count_bit_for_found) {
@@ -262,56 +215,43 @@ void rf_stream_protocol_decoder_scher_khan_feed(void* context, bool level, uint3
     }
 }
 
-/**
- * Analysis of received data
- * @param instance Pointer to a RfStreamBlockGeneric* instance
- * @param protocol_name
- */
 static void rf_stream_protocol_scher_khan_check_remote_controller(
     RfStreamBlockGeneric* instance,
     const char** protocol_name) {
-    /*
-    * MAGICAR 51 bit 00000001A99121DE83C3 MAGIC CODE, Dynamic
-    * 0E8C1619E830C -> 000011101000110000010110 0001 1001 1110 1000001100001100
-    * 0E8C1629D830D -> 000011101000110000010110 0010 1001 1101 1000001100001101
-    * 0E8C1649B830E -> 000011101000110000010110 0100 1001 1011 1000001100001110
-    * 0E8C16897830F -> 000011101000110000010110 1000 1001 0111 1000001100001111
-    *                             Serial         Key  Ser ~Key   CNT
-    */
 
     switch(instance->data_count_bit) {
-    case 35: //MAGIC CODE, Static
+    case 35:
         *protocol_name = "MAGIC CODE, Static";
         instance->serial = 0;
         instance->btn = 0;
         instance->cnt = 0;
         break;
-    case 51: //MAGIC CODE, Dynamic
+    case 51:
         *protocol_name = "MAGIC CODE, Dynamic";
         instance->serial = ((instance->data >> 24) & 0xFFFFFF0) | ((instance->data >> 20) & 0x0F);
         instance->btn = (instance->data >> 24) & 0x0F;
         instance->cnt = instance->data & 0xFFFF;
         break;
-    case 57: //MAGIC CODE PRO / PRO2
+    case 57:
         *protocol_name = "MAGIC CODE PRO/PRO2";
         instance->serial = 0;
         instance->btn = 0;
         instance->cnt = 0;
         break;
-    case 63: //MAGIC CODE, Dynamic Response
+    case 63:
         *protocol_name = "MAGIC CODE, Response";
         instance->serial = 0;
         instance->btn = 0;
         instance->cnt = 0;
         break;
-    case 64: //MAGICAR, Response ???
+    case 64:
         *protocol_name = "MAGICAR, Response";
         instance->serial = 0;
         instance->btn = 0;
         instance->cnt = 0;
         break;
-    case 81: // MAGIC CODE PRO / PRO2 Response ???
-    case 82: // MAGIC CODE PRO / PRO2 Response ???
+    case 81:
+    case 82:
         *protocol_name = "MAGIC CODE PRO,\n Response";
         instance->serial = 0;
         instance->btn = 0;

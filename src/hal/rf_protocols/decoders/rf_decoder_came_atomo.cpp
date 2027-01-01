@@ -1,5 +1,5 @@
 #include "manchester_helpers.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later
+
 #include "rf_decoder_came_atomo.h"
 #include "../rf_config.h"
 
@@ -11,8 +11,6 @@
 static inline unsigned int ca_diff(unsigned int a, unsigned int b) {
     return (a > b) ? (a - b) : (b - a);
 }
-
-
 
 static const uint64_t ca_default_xor[32] = {
     0x1fafef3ed0f7d9efULL, 0x185fcc1531ee86e7ULL, 0x184fa96912c567ffULL, 0x187f8a42f3dc38f7ULL,

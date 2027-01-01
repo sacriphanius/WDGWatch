@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include <Arduino.h>
 #include <stdint.h>
@@ -12,7 +11,7 @@ struct RfCodes {
     uint32_t fix = 0;
     uint32_t hop = 0;
     uint32_t encrypted = 0;
-    uint32_t seed = 0; // secure/erreka learning; 0 = derive from serial
+    uint32_t seed = 0;
     uint8_t btn = 0;
     String mf_name = "Unknown";
     String protocol = "";
@@ -23,8 +22,7 @@ struct RfCodes {
     String filepath = "";
     int Bit = 0;
     int BitRAW = 0;
-    // Full decoded record for variants wider than the legacy 64-bit key or
-    // 16-bit counter. Never reconstruct these files from the legacy fields.
+
     String decodedFile;
     String decodedText;
     bool encoderAvailable = false;
@@ -36,6 +34,6 @@ struct RfCodes {
 };
 
 struct HighLow {
-    uint8_t high; // 1
-    uint8_t low;  // 31
+    uint8_t high;
+    uint8_t low;
 };

@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Port of Flipper Zero Honeywell Wireless Doorbell protocol decoder
-// (GPL-3.0-or-later), lib/subghz/protocols/honeywell_wdb.c — PWM 48-bit
-// protocol with parity LSB. te_short=160, te_long=320.
-// https://github.com/klohner/honeywell-wireless-doorbell
 #include "rf_decoder_honeywell_wdb.h"
 #include "../rf_config.h"
 

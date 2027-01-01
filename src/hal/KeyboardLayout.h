@@ -1,4 +1,3 @@
-
 #include <Arduino.h>
 
 #define SHIFT 0x80

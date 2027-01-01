@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rf_decoder_revers_rb2.h"
 #include "../rf_config.h"
 #include "manchester_helpers.h"

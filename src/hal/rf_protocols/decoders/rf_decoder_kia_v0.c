@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -12,7 +10,6 @@ extern const RfStreamProtocolDecoder rf_stream_protocol_kia_decoder;
 extern const RfStreamProtocolEncoder rf_stream_protocol_kia_encoder;
 extern const RfStreamCodec kia_protocol_v0;
 
-// Decoder functions
 void* rf_stream_protocol_decoder_kia_alloc(RfStreamEnvironment* environment);
 void rf_stream_protocol_decoder_kia_free(void* context);
 void rf_stream_protocol_decoder_kia_reset(void* context);
@@ -25,15 +22,11 @@ RfStreamProtocolStatus
     rf_stream_protocol_decoder_kia_deserialize(void* context, RfRecord* flipper_format);
 void rf_stream_protocol_decoder_kia_get_string(void* context, RfText* output);
 
-// Encoder helper functions
 void rf_stream_protocol_encoder_kia_set_button(void* context, uint8_t button);
 void rf_stream_protocol_encoder_kia_set_counter(void* context, uint16_t counter);
 void rf_stream_protocol_encoder_kia_increment_counter(void* context);
 uint16_t rf_stream_protocol_encoder_kia_get_counter(void* context);
 uint8_t rf_stream_protocol_encoder_kia_get_button(void* context);
-
-
-
 
 #include <string.h>
 
@@ -827,8 +820,6 @@ RfStreamProtocolStatus
     uint64_t key_from_hex = 0;
     bool have_key = rf_stream_flipper_read_hex_u64(flipper_format, FF_KEY, &key_from_hex);
 
-    // Need to know which fields were actually present because the encoder
-    // switches between "apply SBC overrides" and "use raw key" based on that.
     uint32_t ser_u32 = 0;
     uint32_t btn_u32 = 0;
     uint32_t cnt_u32 = 0;

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rf_decoder_nice_flor_s.h"
 #include "../rf_config.h"
 
@@ -22,8 +21,6 @@ static uint64_t nfs_decrypt(uint64_t data) {
     k = ~p[4]; p[5] = ~p[5]; p[4] = ~p[2]; p[2] = ~p[0]; p[0] = k;
     k = ~p[3]; p[3] = ~p[1]; p[1] = k;
 
-    // Simplified decryption without rainbow table - uses XOR with fixed constants
-    // Full decryption requires external rainbow table file
     for (uint8_t y = 0; y < 2; y++) {
         k = 0x25;
         nfs_magic_xor(p, k);

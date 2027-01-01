@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from ProtoPirate and Flipper Zero; see THIRD_PARTY.md.
 #if !defined(LITE_VERSION)
 #include "../rf_stream_internal.h"
 #include "../rf_keeloq_core.h"
@@ -28,9 +26,6 @@ void* rf_stream_protocol_encoder_honda_static_alloc(RfStreamEnvironment* environ
 RfStreamProtocolStatus
     rf_stream_protocol_encoder_honda_static_deserialize(void* context, RfRecord* flipper_format);
 #endif
-
-
-
 
 #define HONDA_STATIC_BIT_COUNT       64
 #define HONDA_STATIC_MIN_SYMBOLS     36
