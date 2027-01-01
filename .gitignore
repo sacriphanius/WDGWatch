@@ -27,6 +27,7 @@ create_release.sh
 
 # Excluded directories
 firmwares/
+html/
 
 
 
