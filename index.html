@@ -362,9 +362,13 @@
                     </ul>
                 </div>
 
-                <div class="button-wrapper">
+                <div class="button-wrapper" style="display:flex; flex-direction:column; gap:12px; align-items:center;">
                     <esp-web-install-button manifest="manifest.json">
-                        <button slot="activate" class="btn-primary">CONNECT & FLASH</button>
+                        <button slot="activate" class="btn-primary">FLASH T-WATCH ULTRA</button>
+                        <span slot="unsupported" class="unsupported-msg">Your browser does not support Web Serial API. Please use Google Chrome or MS Edge.</span>
+                    </esp-web-install-button>
+                    <esp-web-install-button manifest="manifest_tembed.json">
+                        <button slot="activate" class="btn-primary" style="border-color:#ffb300; color:#ffb300;">FLASH T-EMBED CC1101 &amp; PLUS</button>
                         <span slot="unsupported" class="unsupported-msg">Your browser does not support Web Serial API. Please use Google Chrome or MS Edge.</span>
                     </esp-web-install-button>
                 </div>
@@ -519,7 +523,7 @@
             });
 
         // Listen to ESP Web Tools installation events and print to console log
-        const button = document.querySelector('esp-web-install-button');
+        const buttons = document.querySelectorAll('esp-web-install-button');
         const consoleLog = document.querySelector('.console-log');
         const statusText = document.querySelector('.status-text');
         const statusIndicator = document.querySelector('.status-indicator');
@@ -533,7 +537,7 @@
             AudioSynth.click();
         }
 
-        if (button) {
+        buttons.forEach((button) => {
             button.addEventListener('state-changed', (ev) => {
                 const state = ev.detail.state;
                 addLog(`SYS_STATE_CHANGED: ${state}`);
@@ -577,7 +581,7 @@
                         break;
                 }
             });
-        }
+        });
 
         // Live Simulated Terminal Feed
         const terminalSequences = [

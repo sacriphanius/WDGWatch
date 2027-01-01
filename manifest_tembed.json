@@ -1,0 +1,16 @@
+{
+  "name": "SCR Terminal — T-Embed CC1101 & Plus",
+  "version": "v2.7.3-tembed",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "firmware/tembed_bootloader.bin", "offset": 0 },
+        { "path": "firmware/tembed_partitions.bin", "offset": 32768 },
+        { "path": "firmware/boot_app0.bin", "offset": 57344 },
+        { "path": "firmware/tembed_firmware.bin", "offset": 65536 }
+      ]
+    }
+  ]
+}
